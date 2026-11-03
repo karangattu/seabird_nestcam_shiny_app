@@ -2,6 +2,15 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 const config = JSON.parse(readFileSync("package.json", "utf8"));
+test("packs the standalone server's node_modules", () => {
+  // electron-builder silently skips a directory named exactly "node_modules"
+  // when its parent is copied via extraResources, so it needs its own entry.
+  expect(config.build.extraResources).toContainEqual({
+    from: "desktop-runtime/server/node_modules",
+    to: "server/node_modules",
+  });
+});
+
 test("uses installer names that GitHub uploads without changing update URLs", () => {
   const names = new Set<string>();
   for (const [platform, arch, ext] of [["win","x64","exe"],["mac","x64","zip"],["mac","arm64","zip"],["mac","x64","dmg"],["mac","arm64","dmg"]]) {

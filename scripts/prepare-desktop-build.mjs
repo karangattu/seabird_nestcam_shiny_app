@@ -13,6 +13,10 @@ if (!existsSync(standaloneDirectory)) {
   fail("Missing .next/standalone. Run `npm run build` before preparing the desktop app.");
 }
 
+if (!existsSync(path.join(standaloneDirectory, "node_modules", "next", "package.json"))) {
+  fail("The standalone build is missing node_modules/next, so the bundled server cannot start.");
+}
+
 rmSync(runtimeDirectory, { recursive: true, force: true });
 mkdirSync(serverDirectory, { recursive: true });
 
