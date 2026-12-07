@@ -1,0 +1,2654 @@
+{
+  "cameras": [
+    {
+      "name": "KDOFAW015"
+    },
+    {
+      "name": "LEH003"
+    },
+    {
+      "name": "KDOFAW033"
+    },
+    {
+      "name": "NU001"
+    },
+    {
+      "name": "WPS03"
+    },
+    {
+      "name": "KDOFAW031"
+    },
+    {
+      "name": "WPS02"
+    },
+    {
+      "name": "LEH002"
+    },
+    {
+      "name": "LEH004"
+    },
+    {
+      "name": "LEH006"
+    },
+    {
+      "name": "LEH007"
+    },
+    {
+      "name": "LEH008"
+    },
+    {
+      "name": "LEH009"
+    },
+    {
+      "name": "LEH010"
+    },
+    {
+      "name": "IC04"
+    },
+    {
+      "name": "IC05"
+    },
+    {
+      "name": "IC06"
+    },
+    {
+      "name": "IC08"
+    },
+    {
+      "name": "KDOFAW002"
+    },
+    {
+      "name": "KDOFAW003"
+    },
+    {
+      "name": "KDOFAW005"
+    },
+    {
+      "name": "KDOFAW006"
+    },
+    {
+      "name": "KDOFAW007"
+    },
+    {
+      "name": "KDOFAW008"
+    },
+    {
+      "name": "KDOFAW009"
+    },
+    {
+      "name": "KDOFAW010"
+    },
+    {
+      "name": "KDOFAW011"
+    },
+    {
+      "name": "KDOFAW012"
+    },
+    {
+      "name": "KDOFAW013"
+    },
+    {
+      "name": "KDOFAW016"
+    },
+    {
+      "name": "KDOFAW018"
+    },
+    {
+      "name": "KDOFAW035"
+    },
+    {
+      "name": "KDOFAW019"
+    },
+    {
+      "name": "KDOFAW020"
+    },
+    {
+      "name": "KDOFAW022"
+    },
+    {
+      "name": "KDOFAW023"
+    },
+    {
+      "name": "KDOFAW024"
+    },
+    {
+      "name": "KDOFAW026"
+    },
+    {
+      "name": "KDOFAW027"
+    },
+    {
+      "name": "KDOFAW028"
+    },
+    {
+      "name": "KDOFAW029"
+    },
+    {
+      "name": "KDOFAW030"
+    },
+    {
+      "name": "KDOFAW004"
+    },
+    {
+      "name": "KESRP169"
+    },
+    {
+      "name": "KESRP213"
+    },
+    {
+      "name": "KESRP214"
+    },
+    {
+      "name": "KESRP215"
+    },
+    {
+      "name": "KESRP216"
+    },
+    {
+      "name": "KESRP217"
+    },
+    {
+      "name": "KESRP218"
+    },
+    {
+      "name": "KESRP219"
+    },
+    {
+      "name": "KESRP220"
+    },
+    {
+      "name": "KESRP221"
+    },
+    {
+      "name": "KESRP222"
+    },
+    {
+      "name": "KESRP223"
+    },
+    {
+      "name": "KESRP224"
+    },
+    {
+      "name": "KESRP225"
+    },
+    {
+      "name": "KESRP226"
+    },
+    {
+      "name": "KESRP227"
+    },
+    {
+      "name": "KESRP228"
+    },
+    {
+      "name": "KESRP229"
+    },
+    {
+      "name": "KESRP230"
+    },
+    {
+      "name": "KESRP231"
+    },
+    {
+      "name": "KESRP232"
+    },
+    {
+      "name": "KESRP233"
+    },
+    {
+      "name": "KESRP234"
+    },
+    {
+      "name": "KESRP235"
+    },
+    {
+      "name": "KESRP236"
+    },
+    {
+      "name": "KESRP237"
+    },
+    {
+      "name": "KESRP238"
+    },
+    {
+      "name": "KESRP239"
+    },
+    {
+      "name": "KESRP240"
+    },
+    {
+      "name": "KESRP241"
+    },
+    {
+      "name": "KESRP243"
+    },
+    {
+      "name": "KESRP244"
+    },
+    {
+      "name": "KESRP245"
+    },
+    {
+      "name": "KESRP246"
+    },
+    {
+      "name": "KESRP247"
+    },
+    {
+      "name": "KESRP248"
+    },
+    {
+      "name": "KESRP249"
+    },
+    {
+      "name": "KESRP250"
+    },
+    {
+      "name": "KESRP251"
+    },
+    {
+      "name": "KESRP252"
+    },
+    {
+      "name": "KESRP253"
+    },
+    {
+      "name": "KESRP254"
+    },
+    {
+      "name": "KESRP242"
+    },
+    {
+      "name": "KESRP170"
+    },
+    {
+      "name": "KESRP171"
+    },
+    {
+      "name": "KESRP172"
+    },
+    {
+      "name": "KESRP173"
+    },
+    {
+      "name": "KESRP174"
+    },
+    {
+      "name": "KESRP175"
+    },
+    {
+      "name": "KESRP176"
+    },
+    {
+      "name": "KESRP177"
+    },
+    {
+      "name": "KESRP178"
+    },
+    {
+      "name": "KESRP179"
+    },
+    {
+      "name": "KESRP180"
+    },
+    {
+      "name": "KESRP181"
+    },
+    {
+      "name": "KESRP182"
+    },
+    {
+      "name": "KESRP183"
+    },
+    {
+      "name": "KESRP184"
+    },
+    {
+      "name": "KESRP185"
+    },
+    {
+      "name": "KESRP186"
+    },
+    {
+      "name": "KESRP187"
+    },
+    {
+      "name": "KESRP188"
+    },
+    {
+      "name": "KESRP189"
+    },
+    {
+      "name": "KESRP190"
+    },
+    {
+      "name": "KESRP191"
+    },
+    {
+      "name": "KESRP192"
+    },
+    {
+      "name": "KESRP193"
+    },
+    {
+      "name": "KESRP194"
+    },
+    {
+      "name": "KESRP195"
+    },
+    {
+      "name": "KESRP196"
+    },
+    {
+      "name": "KESRP197"
+    },
+    {
+      "name": "KESRP198"
+    },
+    {
+      "name": "KESRP199"
+    },
+    {
+      "name": "KESRP200"
+    },
+    {
+      "name": "KESRP201"
+    },
+    {
+      "name": "KESRP202"
+    },
+    {
+      "name": "KESRP203"
+    },
+    {
+      "name": "KESRP204"
+    },
+    {
+      "name": "KESRP205"
+    },
+    {
+      "name": "KESRP206"
+    },
+    {
+      "name": "KESRP207"
+    },
+    {
+      "name": "KESRP208"
+    },
+    {
+      "name": "KESRP209"
+    },
+    {
+      "name": "KESRP210"
+    },
+    {
+      "name": "KESRP211"
+    },
+    {
+      "name": "KESRP212"
+    },
+    {
+      "name": "KESRP035"
+    },
+    {
+      "name": "Kesrp020"
+    },
+    {
+      "name": "."
+    },
+    {
+      "name": "KESRP167"
+    },
+    {
+      "name": "KESRP118"
+    },
+    {
+      "name": "CUCH01"
+    },
+    {
+      "name": "CUCH02"
+    },
+    {
+      "name": "CUCH03"
+    },
+    {
+      "name": "CUCH04"
+    },
+    {
+      "name": "CUCH05"
+    },
+    {
+      "name": "IC09"
+    },
+    {
+      "name": "KCell01"
+    },
+    {
+      "name": "KESRP074"
+    },
+    {
+      "name": "KESRP075"
+    },
+    {
+      "name": "KESRP076"
+    },
+    {
+      "name": "KESRP077"
+    },
+    {
+      "name": "KESRP078"
+    },
+    {
+      "name": "KESRP079"
+    },
+    {
+      "name": "KESRP080"
+    },
+    {
+      "name": "KESRP081"
+    },
+    {
+      "name": "KESRP082"
+    },
+    {
+      "name": "KESRP083"
+    },
+    {
+      "name": "KESRP084"
+    },
+    {
+      "name": "KESRP085"
+    },
+    {
+      "name": "KESRP086"
+    },
+    {
+      "name": "KESRP087"
+    },
+    {
+      "name": "KESRP088"
+    },
+    {
+      "name": "KESRP089"
+    },
+    {
+      "name": "KESRP090"
+    },
+    {
+      "name": "KESRP091"
+    },
+    {
+      "name": "KESRP092"
+    },
+    {
+      "name": "KESRP093"
+    },
+    {
+      "name": "KESRP094"
+    },
+    {
+      "name": "KESRP095"
+    },
+    {
+      "name": "KESRP096"
+    },
+    {
+      "name": "KESRP097"
+    },
+    {
+      "name": "KESRP098"
+    },
+    {
+      "name": "KESRP099"
+    },
+    {
+      "name": "KESRP100"
+    },
+    {
+      "name": "KESRP101"
+    },
+    {
+      "name": "KESRP102"
+    },
+    {
+      "name": "KESRP103"
+    },
+    {
+      "name": "KESRP104"
+    },
+    {
+      "name": "KESRP105"
+    },
+    {
+      "name": "KESRP106"
+    },
+    {
+      "name": "KESRP107"
+    },
+    {
+      "name": "KESRP108"
+    },
+    {
+      "name": "KESRP109"
+    },
+    {
+      "name": "KESRP110"
+    },
+    {
+      "name": "KESRP111"
+    },
+    {
+      "name": "KESRP112"
+    },
+    {
+      "name": "KESRP113"
+    },
+    {
+      "name": "KESRP114"
+    },
+    {
+      "name": "KESRP115"
+    },
+    {
+      "name": "KESRP116"
+    },
+    {
+      "name": "KESRP117"
+    },
+    {
+      "name": "KESRP119"
+    },
+    {
+      "name": "KESRP120"
+    },
+    {
+      "name": "KESRP121"
+    },
+    {
+      "name": "KESRP122"
+    },
+    {
+      "name": "KESRP123"
+    },
+    {
+      "name": "KESRP124"
+    },
+    {
+      "name": "KESRP125"
+    },
+    {
+      "name": "KESRP126"
+    },
+    {
+      "name": "KESRP127"
+    },
+    {
+      "name": "KESRP128"
+    },
+    {
+      "name": "KESRP129"
+    },
+    {
+      "name": "KESRP130"
+    },
+    {
+      "name": "KESRP131"
+    },
+    {
+      "name": "KESRP132"
+    },
+    {
+      "name": "KESRP133"
+    },
+    {
+      "name": "KESRP134"
+    },
+    {
+      "name": "KESRP135"
+    },
+    {
+      "name": "KESRP136"
+    },
+    {
+      "name": "KESRP137"
+    },
+    {
+      "name": "KESRP138"
+    },
+    {
+      "name": "KESRP139"
+    },
+    {
+      "name": "KESRP140"
+    },
+    {
+      "name": "KESRP141"
+    },
+    {
+      "name": "KESRP142"
+    },
+    {
+      "name": "KESRP143"
+    },
+    {
+      "name": "KESRP144"
+    },
+    {
+      "name": "KESRP145"
+    },
+    {
+      "name": "KESRP146"
+    },
+    {
+      "name": "KESRP147"
+    },
+    {
+      "name": "KESRP148"
+    },
+    {
+      "name": "KESRP149"
+    },
+    {
+      "name": "KESRP150"
+    },
+    {
+      "name": "KESRP151"
+    },
+    {
+      "name": "KESRP152"
+    },
+    {
+      "name": "KESRP153"
+    },
+    {
+      "name": "KESRP154"
+    },
+    {
+      "name": "KESRP155"
+    },
+    {
+      "name": "KESRP156"
+    },
+    {
+      "name": "KESRP157"
+    },
+    {
+      "name": "KESRP158"
+    },
+    {
+      "name": "KESRP159"
+    },
+    {
+      "name": "KESRP160"
+    },
+    {
+      "name": "KESRP161"
+    },
+    {
+      "name": "KESRP162"
+    },
+    {
+      "name": "KESRP163"
+    },
+    {
+      "name": "KESRP164"
+    },
+    {
+      "name": "KESRP165"
+    },
+    {
+      "name": "KESRP166"
+    },
+    {
+      "name": "EP04"
+    },
+    {
+      "name": "EP03"
+    },
+    {
+      "name": "EP02"
+    },
+    {
+      "name": "EP01"
+    },
+    {
+      "name": "EP05"
+    },
+    {
+      "name": "EP06"
+    },
+    {
+      "name": "EP07"
+    },
+    {
+      "name": "EP08"
+    },
+    {
+      "name": "EP09"
+    },
+    {
+      "name": "EP10"
+    },
+    {
+      "name": "OfficeAdd"
+    },
+    {
+      "name": "KDOFAW034"
+    },
+    {
+      "name": "KDOFAW017"
+    },
+    {
+      "name": "LEH005"
+    },
+    {
+      "name": "LEH011"
+    },
+    {
+      "name": "LEH012"
+    },
+    {
+      "name": "KDOFAW001"
+    },
+    {
+      "name": "KESRP073"
+    },
+    {
+      "name": "KESRP072"
+    },
+    {
+      "name": "KESRP071"
+    },
+    {
+      "name": "KESRP070"
+    },
+    {
+      "name": "KESRP069"
+    },
+    {
+      "name": "KESRP068"
+    },
+    {
+      "name": "KESRP067"
+    },
+    {
+      "name": "KESRP066"
+    },
+    {
+      "name": "KESRP065"
+    },
+    {
+      "name": "KESRP064"
+    },
+    {
+      "name": "KESRP063"
+    },
+    {
+      "name": "KESRP062"
+    },
+    {
+      "name": "KESRP061"
+    },
+    {
+      "name": "KESRP060"
+    },
+    {
+      "name": "KESRP059"
+    },
+    {
+      "name": "KESRP058"
+    },
+    {
+      "name": "KESRP057"
+    },
+    {
+      "name": "KESRP056"
+    },
+    {
+      "name": "KESRP055"
+    },
+    {
+      "name": "KESRP054"
+    },
+    {
+      "name": "KESRP053"
+    },
+    {
+      "name": "KESRP052"
+    },
+    {
+      "name": "KESRP051"
+    },
+    {
+      "name": "KESRP050"
+    },
+    {
+      "name": "KESRP049"
+    },
+    {
+      "name": "KESRP048"
+    },
+    {
+      "name": "KESRP047"
+    },
+    {
+      "name": "KESRP046"
+    },
+    {
+      "name": "KESRP045"
+    },
+    {
+      "name": "KESRP044"
+    },
+    {
+      "name": "KESRP043"
+    },
+    {
+      "name": "KESRP042"
+    },
+    {
+      "name": "KESRP041"
+    },
+    {
+      "name": "KESRP040"
+    },
+    {
+      "name": "KESRP039"
+    },
+    {
+      "name": "KESRP038"
+    },
+    {
+      "name": "KESRP037"
+    },
+    {
+      "name": "KESRP036"
+    },
+    {
+      "name": "Solar10"
+    },
+    {
+      "name": "Solar09"
+    },
+    {
+      "name": "Solar08"
+    },
+    {
+      "name": "Solar07"
+    },
+    {
+      "name": "Solar06"
+    },
+    {
+      "name": "Solar05"
+    },
+    {
+      "name": "Solar04"
+    },
+    {
+      "name": "Solar03"
+    },
+    {
+      "name": "Solar02"
+    },
+    {
+      "name": "Solar01"
+    },
+    {
+      "name": "KESRP034"
+    },
+    {
+      "name": "KESRP033"
+    },
+    {
+      "name": "KESRP032"
+    },
+    {
+      "name": "KESRP031"
+    },
+    {
+      "name": "KESRP030"
+    },
+    {
+      "name": "KESRP029"
+    },
+    {
+      "name": "KESRP028"
+    },
+    {
+      "name": "KESRP027"
+    },
+    {
+      "name": "KESRP026"
+    },
+    {
+      "name": "KESRP025"
+    },
+    {
+      "name": "KESRP024"
+    },
+    {
+      "name": "KESRP023"
+    },
+    {
+      "name": "KESRP022"
+    },
+    {
+      "name": "KESRP021"
+    },
+    {
+      "name": "KESRP020"
+    },
+    {
+      "name": "KESRP019"
+    },
+    {
+      "name": "KESRP018"
+    },
+    {
+      "name": "KESRP017"
+    },
+    {
+      "name": "KESRP016"
+    },
+    {
+      "name": "KESRP015"
+    },
+    {
+      "name": "KESRP014"
+    },
+    {
+      "name": "KESRP013"
+    },
+    {
+      "name": "KESRP012"
+    },
+    {
+      "name": "KESRP011"
+    },
+    {
+      "name": "KESRP010"
+    },
+    {
+      "name": "KESRP009"
+    },
+    {
+      "name": "KESRP008"
+    },
+    {
+      "name": "KESRP007"
+    },
+    {
+      "name": "KESRP006"
+    },
+    {
+      "name": "KESRP005"
+    },
+    {
+      "name": "KESRP004"
+    },
+    {
+      "name": "KESRP003"
+    },
+    {
+      "name": "KESRP002"
+    },
+    {
+      "name": "KESRP001"
+    }
+  ],
+  "site_locations": [
+    {
+      "name": "WAIA_TC_RED1884"
+    },
+    {
+      "name": "WAIA_TC_RED1856"
+    },
+    {
+      "name": "WAIA_TC_RED1834"
+    },
+    {
+      "name": "WAIA_TC_RED1833"
+    },
+    {
+      "name": "WAIA_TC_RED1830"
+    },
+    {
+      "name": "WAIA_TC_RED1828"
+    },
+    {
+      "name": "WAIA_TC_RED1769"
+    },
+    {
+      "name": "WAIA_TC_RED1758"
+    },
+    {
+      "name": "WAIA_TC_RED1754"
+    },
+    {
+      "name": "WAIA_TC_RED1748"
+    },
+    {
+      "name": "WAIA_TC_RED1682"
+    },
+    {
+      "name": "WAIA_TC_PRED_03"
+    },
+    {
+      "name": "WAIA_TC_PRED_02"
+    },
+    {
+      "name": "WAIA_TC_PRED_01"
+    },
+    {
+      "name": "WAIA_TC_NARS078"
+    },
+    {
+      "name": "WAIA_TC_NARS061"
+    },
+    {
+      "name": "WAIA_TC_NARS005"
+    },
+    {
+      "name": "WAIA_TC_NARS004"
+    },
+    {
+      "name": "WAIA_TC_NARS003"
+    },
+    {
+      "name": "WAIA_TC_NARS002"
+    },
+    {
+      "name": "WAIA_TC_CAT007"
+    },
+    {
+      "name": "WAIA_TC_CAT006"
+    },
+    {
+      "name": "WAIA_TC_CAT005"
+    },
+    {
+      "name": "WAIA_TC_CAT004"
+    },
+    {
+      "name": "WAIA_TC_CAT003"
+    },
+    {
+      "name": "WAIA_TC_CAT002"
+    },
+    {
+      "name": "WAIA_TC_CAT001"
+    },
+    {
+      "name": "SHIP_TC_CAT07"
+    },
+    {
+      "name": "SHIP_TC_CAT06"
+    },
+    {
+      "name": "SHIP_TC_CAT05"
+    },
+    {
+      "name": "SHIP_TC_CAT04"
+    },
+    {
+      "name": "SHIP_TC_CAT03"
+    },
+    {
+      "name": "SHIP_TC_CAT02"
+    },
+    {
+      "name": "SHIP_TC_CAT01"
+    },
+    {
+      "name": "RED1214 dont use"
+    },
+    {
+      "name": "POHK_CU_RED470"
+    },
+    {
+      "name": "POHA_TC_RED955"
+    },
+    {
+      "name": "POHA_TC_RED470"
+    },
+    {
+      "name": "POHA_TC_RED155"
+    },
+    {
+      "name": "POHA_TC_RED043"
+    },
+    {
+      "name": "POHA_TC_CUCH01"
+    },
+    {
+      "name": "POHA_CU_RED1721"
+    },
+    {
+      "name": "POHA_CU_RED150"
+    },
+    {
+      "name": "PIHE_TC_RED699"
+    },
+    {
+      "name": "PIHE_TC_RED1671"
+    },
+    {
+      "name": "PIHE_TC_RED100"
+    },
+    {
+      "name": "PIHE_TC_RED050"
+    },
+    {
+      "name": "PIHE_TC_RED049"
+    },
+    {
+      "name": "PIHE_TC_CUCH05"
+    },
+    {
+      "name": "PIHE_CU_RED699"
+    },
+    {
+      "name": "PIHE_CU_RED1671"
+    },
+    {
+      "name": "MOKU_WTSH"
+    },
+    {
+      "name": "MOKU_TC_WHI1079"
+    },
+    {
+      "name": "MOKU_TC_WHI1078"
+    },
+    {
+      "name": "MOKU_TC_WHI1022"
+    },
+    {
+      "name": "MOKU_TC_WHI1019"
+    },
+    {
+      "name": "MOKU_TC_WHI1016"
+    },
+    {
+      "name": "MOKU_TC_WHI1010"
+    },
+    {
+      "name": "MOKU_TC_WHI1007"
+    },
+    {
+      "name": "MOKU_TC_WHI1006"
+    },
+    {
+      "name": "MOKU_TC_WHI042(2)"
+    },
+    {
+      "name": "MOKU_TC_WHI042(1)"
+    },
+    {
+      "name": "MOKU_TC_SMOK029"
+    },
+    {
+      "name": "MOKU_TC_SMOK026"
+    },
+    {
+      "name": "MOKU_TC_SMOK023"
+    },
+    {
+      "name": "MOKU_TC_SMOK022"
+    },
+    {
+      "name": "MOKU_TC_SMOK017"
+    },
+    {
+      "name": "MOKU_TC_SMOK015"
+    },
+    {
+      "name": "MOKU_TC_SMOK013"
+    },
+    {
+      "name": "MOKU_TC_SMOK012"
+    },
+    {
+      "name": "MOKU_TC_SMOK010"
+    },
+    {
+      "name": "MOKU_TC_SMOK006"
+    },
+    {
+      "name": "MOKU_TC_SMOK005"
+    },
+    {
+      "name": "MOKU_TC_SMOK004"
+    },
+    {
+      "name": "MOKU_TC_SMOK003"
+    },
+    {
+      "name": "MOKU_TC_SMOK001"
+    },
+    {
+      "name": "MOKU_TC_SMOK_017"
+    },
+    {
+      "name": "MOKU_TC_SMOK_006"
+    },
+    {
+      "name": "MOKU_TC_BUPE_01"
+    },
+    {
+      "name": "MOKBANPSAS01"
+    },
+    {
+      "name": "MOAA_TC_RED1992"
+    },
+    {
+      "name": "MOAA_TC_RED1991"
+    },
+    {
+      "name": "MOAA_TC_RED1985"
+    },
+    {
+      "name": "MOAA_TC_RED1982"
+    },
+    {
+      "name": "MOAA_TC_RED1981"
+    },
+    {
+      "name": "MOAA_TC_RED1863"
+    },
+    {
+      "name": "MOAA_TC_RED1862"
+    },
+    {
+      "name": "MOAA_TC_RED1861"
+    },
+    {
+      "name": "MOAA_TC_RED1763"
+    },
+    {
+      "name": "MOAA_TC_RED1214"
+    },
+    {
+      "name": "MOAA_TC_RED1213"
+    },
+    {
+      "name": "MOAA_TC_RED1211"
+    },
+    {
+      "name": "MOAA_TC_RED1200"
+    },
+    {
+      "name": "MOAA_TC_RED1198"
+    },
+    {
+      "name": "MOAA_TC_RED1192"
+    },
+    {
+      "name": "MOAA_TC_RED1190"
+    },
+    {
+      "name": "MOAA_TC_RED1189"
+    },
+    {
+      "name": "MOAA_TC_RED1105"
+    },
+    {
+      "name": "MOAA_TC_RED1087"
+    },
+    {
+      "name": "MOAA_TC_RED1083"
+    },
+    {
+      "name": "MOAA_TC_RED1067"
+    },
+    {
+      "name": "MOAA_TC_RED1062"
+    },
+    {
+      "name": "MOAA_TC_PRED_04"
+    },
+    {
+      "name": "MOAA_TC_PRED_03"
+    },
+    {
+      "name": "MOAA_TC_PRED_02"
+    },
+    {
+      "name": "MOAA_TC_PRED_01"
+    },
+    {
+      "name": "MOAA_TC_NARS164"
+    },
+    {
+      "name": "MOAA_TC_NARS145"
+    },
+    {
+      "name": "MOAA_TC_NARS144"
+    },
+    {
+      "name": "MOAA_TC_NARS089"
+    },
+    {
+      "name": "MOAA_TC_NARS041"
+    },
+    {
+      "name": "MOAA_TC_NARS040"
+    },
+    {
+      "name": "MOAA_TC_NARS015"
+    },
+    {
+      "name": "MOAA_TC_NARS013"
+    },
+    {
+      "name": "MOAA_TC_NARS012"
+    },
+    {
+      "name": "MOAA_TC_MOAA_2025_015"
+    },
+    {
+      "name": "MOAA_TC_MOAA_2025_014"
+    },
+    {
+      "name": "MOAA_TC_CUCH02"
+    },
+    {
+      "name": "MOAA_TC_CAT007"
+    },
+    {
+      "name": "MOAA_TC_CAT006"
+    },
+    {
+      "name": "MOAA_TC_CAT005"
+    },
+    {
+      "name": "MOAA_TC_CAT004"
+    },
+    {
+      "name": "MOAA_TC_CAT002"
+    },
+    {
+      "name": "MOAA_CU_RED1087"
+    },
+    {
+      "name": "LUMA_TC_PRLA005"
+    },
+    {
+      "name": "LUMA_TC_PRLA003"
+    },
+    {
+      "name": "LUMA_TC_PRLA002"
+    },
+    {
+      "name": "LUMA_TC_PRLA001"
+    },
+    {
+      "name": "LUMA_TC_PRED03"
+    },
+    {
+      "name": "LUMA_TC_PRED_LZ"
+    },
+    {
+      "name": "LUMA_TC_PRED_02"
+    },
+    {
+      "name": "LUMA_TC_PRED_01"
+    },
+    {
+      "name": "LUMA_TC_LUMA_2025_01"
+    },
+    {
+      "name": "LUMA_TC_CAT003"
+    },
+    {
+      "name": "LUMA_TC_CAT002"
+    },
+    {
+      "name": "LUMA_TC_CAT001"
+    },
+    {
+      "name": "LEHPUR028"
+    },
+    {
+      "name": "LEHBIOSolar07"
+    },
+    {
+      "name": "LEH012"
+    },
+    {
+      "name": "LEH011"
+    },
+    {
+      "name": "LEH005"
+    },
+    {
+      "name": "LEH_TC_Tern_05"
+    },
+    {
+      "name": "LEH_TC_Tern_04"
+    },
+    {
+      "name": "LEH_TC_Tern_03"
+    },
+    {
+      "name": "LEH_TC_Tern_02"
+    },
+    {
+      "name": "LEH_TC_Tern_01"
+    },
+    {
+      "name": "LEH_TC_SLEH041"
+    },
+    {
+      "name": "LEH_TC_SLEH038"
+    },
+    {
+      "name": "LEH_TC_SLEH036"
+    },
+    {
+      "name": "LEH_TC_SLEH035"
+    },
+    {
+      "name": "LEH_TC_SLEH023"
+    },
+    {
+      "name": "LEH_TC_SLEH017"
+    },
+    {
+      "name": "LEH_TC_SLEH014"
+    },
+    {
+      "name": "LEH_TC_SLEH013"
+    },
+    {
+      "name": "LEH_TC_SLEH008"
+    },
+    {
+      "name": "LEH_TC_SLEH005"
+    },
+    {
+      "name": "LEH_TC_SLEH004"
+    },
+    {
+      "name": "LEH_TC_SLEH001"
+    },
+    {
+      "name": "LEH_TC_PUR529"
+    },
+    {
+      "name": "LEH_TC_PUR210"
+    },
+    {
+      "name": "LEH_TC_PUR058"
+    },
+    {
+      "name": "LEH_TC_LAAL_153"
+    },
+    {
+      "name": "LEH_TC_LAAL_137"
+    },
+    {
+      "name": "LEH_TC_LAAL_100"
+    },
+    {
+      "name": "LEH_TC_LAAL_010"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_09"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_08"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_07"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_06"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_05"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_04"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_03"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_02"
+    },
+    {
+      "name": "LEH_TC_BIOSEC_01"
+    },
+    {
+      "name": "LEH_TC_BFAL_136"
+    },
+    {
+      "name": "LEH_TC_BFAL_113"
+    },
+    {
+      "name": "LEH_TC_BFAL_052"
+    },
+    {
+      "name": "LEH_TC_BANP_03"
+    },
+    {
+      "name": "LEH_TC_BANP_02"
+    },
+    {
+      "name": "LEH_TC_BANP_01"
+    },
+    {
+      "name": "LEH_HTT3"
+    },
+    {
+      "name": "LAAU_TC_Pred_01"
+    },
+    {
+      "name": "KPNWR_TC_YEL01"
+    },
+    {
+      "name": "KPNWR_TC_WHI016"
+    },
+    {
+      "name": "KPNWR_TC_WHI009"
+    },
+    {
+      "name": "KPNWR_TC_WHI001"
+    },
+    {
+      "name": "KPNWR_TC_UNPE_KESRP58"
+    },
+    {
+      "name": "KPNWR_TC_concreteprospector_old dont use"
+    },
+    {
+      "name": "KPNWR_TC_concreteburrow"
+    },
+    {
+      "name": "KPNWR_TC_C14"
+    },
+    {
+      "name": "KESRP103"
+    },
+    {
+      "name": "KESRP071"
+    },
+    {
+      "name": "KESRP069"
+    },
+    {
+      "name": "KESRP068"
+    },
+    {
+      "name": "KESRP066"
+    },
+    {
+      "name": "KESRP065"
+    },
+    {
+      "name": "KESRP064"
+    },
+    {
+      "name": "KESRP063"
+    },
+    {
+      "name": "KESRP062"
+    },
+    {
+      "name": "KESRP061"
+    },
+    {
+      "name": "KESRP060"
+    },
+    {
+      "name": "KESRP059"
+    },
+    {
+      "name": "KESRP057"
+    },
+    {
+      "name": "KESRP056"
+    },
+    {
+      "name": "KESRP055"
+    },
+    {
+      "name": "KESRP054"
+    },
+    {
+      "name": "KESRP053"
+    },
+    {
+      "name": "KESRP052"
+    },
+    {
+      "name": "KESRP051"
+    },
+    {
+      "name": "KESRP050"
+    },
+    {
+      "name": "KESRP049"
+    },
+    {
+      "name": "KESRP048"
+    },
+    {
+      "name": "KESRP047"
+    },
+    {
+      "name": "KESRP046"
+    },
+    {
+      "name": "KESRP045"
+    },
+    {
+      "name": "KESRP044"
+    },
+    {
+      "name": "KESRP043"
+    },
+    {
+      "name": "KESRP042"
+    },
+    {
+      "name": "KESRP040"
+    },
+    {
+      "name": "KESRP037"
+    },
+    {
+      "name": "KESRP036"
+    },
+    {
+      "name": "KESRP032"
+    },
+    {
+      "name": "KESRP026"
+    },
+    {
+      "name": "KESRP023"
+    },
+    {
+      "name": "KESRP020"
+    },
+    {
+      "name": "KESRP009"
+    },
+    {
+      "name": "KESRP008"
+    },
+    {
+      "name": "KDOFAW027"
+    },
+    {
+      "name": "KDOFAW017"
+    },
+    {
+      "name": "KDOFAW001"
+    },
+    {
+      "name": "IC08"
+    },
+    {
+      "name": "HNKP_TC_RED871"
+    },
+    {
+      "name": "HNKP_TC_RED824"
+    },
+    {
+      "name": "HNKP_TC_RED808"
+    },
+    {
+      "name": "HNKP_TC_RED722"
+    },
+    {
+      "name": "HNKP_TC_RED698"
+    },
+    {
+      "name": "HNKP_TC_RED541"
+    },
+    {
+      "name": "HNKP_TC_RED476"
+    },
+    {
+      "name": "HNKP_TC_RED376"
+    },
+    {
+      "name": "HNKP_TC_RED1539"
+    },
+    {
+      "name": "HNKP_TC_CUCH03"
+    },
+    {
+      "name": "HNKP_CU_RED808"
+    },
+    {
+      "name": "HNKP_CU_RED376"
+    },
+    {
+      "name": "HNKO_TC_RED715"
+    },
+    {
+      "name": "HNKO_TC_RED547"
+    },
+    {
+      "name": "HNKO_TC_RED394"
+    },
+    {
+      "name": "HNKO_TC_CUCH04"
+    },
+    {
+      "name": "EHNK_TC_PRED_04"
+    },
+    {
+      "name": "EHNK_TC_PRED_03"
+    },
+    {
+      "name": "EHNK_TC_PRED_02"
+    },
+    {
+      "name": "EHNK_TC_PRED_01"
+    },
+    {
+      "name": "EHNK_TC_NARS071"
+    },
+    {
+      "name": "EHNK_TC_NARS068"
+    },
+    {
+      "name": "EHNK_TC_NARS066"
+    },
+    {
+      "name": "EHNK_TC_NARS056"
+    },
+    {
+      "name": "EHNK_TC_NARS055"
+    },
+    {
+      "name": "EHNK_TC_NARS054"
+    },
+    {
+      "name": "EHNK_TC_NARS053"
+    },
+    {
+      "name": "EHNK_TC_NARS036"
+    },
+    {
+      "name": "EHNK_TC_NARS035"
+    },
+    {
+      "name": "EHNK_TC_NARS032"
+    },
+    {
+      "name": "EHNK_TC_NARS031"
+    },
+    {
+      "name": "EHNK_TC_NARS029"
+    },
+    {
+      "name": "EHNK_TC_NARS018"
+    },
+    {
+      "name": "EHNK_TC_NARS011"
+    },
+    {
+      "name": "EHNK_TC_NARS010"
+    },
+    {
+      "name": "EHNK_TC_EHNK_2026_001"
+    },
+    {
+      "name": "EHNK_TC_EHNK_2025_011"
+    },
+    {
+      "name": "EHNK_TC_EHNK_2025_009"
+    },
+    {
+      "name": "EHNK_TC_EHNK_2025_002"
+    },
+    {
+      "name": "EHNK_TC_EHNK_2025_001"
+    },
+    {
+      "name": "BANPTC01"
+    },
+    {
+      "name": "ALEA_TC_RED1701"
+    },
+    {
+      "name": "ALEA_TC_RED1553"
+    },
+    {
+      "name": "ALEA_TC_RED1061"
+    },
+    {
+      "name": "ALEA_TC_PRED_05"
+    },
+    {
+      "name": "ALEA_TC_PRED_04"
+    },
+    {
+      "name": "ALEA_TC_PRED_03"
+    },
+    {
+      "name": "ALEA_TC_PRED_02"
+    },
+    {
+      "name": "ALEA_TC_PRED_01"
+    },
+    {
+      "name": "ALEA_TC_NARS042"
+    },
+    {
+      "name": "ALEA_TC_NARS030"
+    },
+    {
+      "name": "ALEA_TC_NARS_PRED_01"
+    },
+    {
+      "name": "ALEA_TC_FENCE"
+    },
+    {
+      "name": "ALEA_TC_CAT009"
+    },
+    {
+      "name": "ALEA_TC_CAT008"
+    },
+    {
+      "name": "ALEA_TC_CAT007"
+    },
+    {
+      "name": "ALEA_TC_CAT005_NARS"
+    },
+    {
+      "name": "ALEA_TC_CAT005"
+    },
+    {
+      "name": "ALEA_TC_CAT004_NARS"
+    },
+    {
+      "name": "ALEA_TC_CAT004"
+    },
+    {
+      "name": "ALEA_TC_CAT003"
+    },
+    {
+      "name": "ALEA_TC_CAT002"
+    },
+    {
+      "name": "ALEA_TC_CAT001"
+    },
+    {
+      "name": "ALEA_TC_ALEA_2024_001"
+    },
+    {
+      "name": "Ahukini Dog Trap 2"
+    },
+    {
+      "name": "Ahukini Dog Trap 1"
+    },
+    {
+      "name": "20261026_114729_KS_camera_location"
+    },
+    {
+      "name": "20260416_102357_KG_camera_location"
+    },
+    {
+      "name": "2025-08-29_202407_DS_cameraLocation"
+    },
+    {
+      "name": "2024-04-26_152425_DS_cameraLocation"
+    },
+    {
+      "name": "2023-07-05_152205_DS_cameraLocation_KESRP024"
+    },
+    {
+      "name": "2023-07-05_151805_DS_cameraLocation_KESRP067"
+    },
+    {
+      "name": "2023-07-05_151452_DS_cameraLocation_KESRP038"
+    },
+    {
+      "name": "2023-06-02_124851_DS_cameraLocation KESRP017"
+    },
+    {
+      "name": "2023-05-31_143420_DS_cameraLocation KESRP008"
+    },
+    {
+      "name": "20220706_145905_AR_tracking tunnel"
+    },
+    {
+      "name": "20220705_170811_JR_cameraLocation"
+    },
+    {
+      "name": "20220705_164433_AR_Security by Landing"
+    },
+    {
+      "name": "20220705_111449_AR_cameraLocation"
+    },
+    {
+      "name": "20220519_140747_JR_camera_location_LEH003_tunnel"
+    },
+    {
+      "name": "20220519_121048_JR_camera_location_KDOFAW015"
+    },
+    {
+      "name": "20211117_134759_JR_cam_Seedplot7"
+    },
+    {
+      "name": "20211117_115411_SD_camera_location-KDOFAW001"
+    },
+    {
+      "name": "20211117_105831_HR_camera_location"
+    },
+    {
+      "name": "20200720_164023_DW_camera_location_KDOFAW017"
+    },
+    {
+      "name": "20200720_141137_JR_camera_KDOFAW019"
+    },
+    {
+      "name": "20190813131216_WPS02_cam"
+    }
+  ],
+  "team_members": [
+    {
+      "name": "maddy_hartshorn"
+    },
+    {
+      "name": "dilek_sahin"
+    },
+    {
+      "name": "violet_wu"
+    },
+    {
+      "name": "kylie_smith"
+    },
+    {
+      "name": "erin_leal"
+    },
+    {
+      "name": "spencer_poling"
+    }
+  ],
+  "species": [
+    {
+      "species_code": "NESH",
+      "common_name": "newells_shearwater",
+      "scientific_name": "puffinus_newelli",
+      "category": "seabird"
+    },
+    {
+      "species_code": "HAPE",
+      "common_name": "hawaiian_petrel",
+      "scientific_name": "pterodroma_sandwichensis",
+      "category": "seabird"
+    },
+    {
+      "species_code": "UNPE",
+      "common_name": "unknown_petrel",
+      "scientific_name": "procellariidae",
+      "category": "seabird"
+    },
+    {
+      "species_code": "WTSH",
+      "common_name": "wedge_tailed_shearwater",
+      "scientific_name": "ardenna_pacifica",
+      "category": "seabird"
+    },
+    {
+      "species_code": "BFAL",
+      "common_name": "black_footed_albatross",
+      "scientific_name": "phoebastria_nigripes",
+      "category": "seabird"
+    },
+    {
+      "species_code": "LAAL",
+      "common_name": "laysan_albatross",
+      "scientific_name": "phoebastria_immutabilis",
+      "category": "seabird"
+    },
+    {
+      "species_code": "RFBO",
+      "common_name": "red_footed_booby",
+      "scientific_name": "sula_sula",
+      "category": "seabird"
+    },
+    {
+      "species_code": "BRBO",
+      "common_name": "brown_booby",
+      "scientific_name": "sula_leucogaster",
+      "category": "seabird"
+    },
+    {
+      "species_code": "COBO",
+      "common_name": "cocos_booby",
+      "scientific_name": "sula_brewsteri",
+      "category": "seabird"
+    },
+    {
+      "species_code": "SOTE",
+      "common_name": "sooty_tern",
+      "scientific_name": "onychoprion_fuscatus",
+      "category": "seabird"
+    },
+    {
+      "species_code": "BANP",
+      "common_name": "band_rumped_storm_petrel",
+      "scientific_name": "hydrobates_castro",
+      "category": "seabird"
+    },
+    {
+      "species_code": "BUPE",
+      "common_name": "bulwers_petrel",
+      "scientific_name": "bulweria_bulwerii",
+      "category": "seabird"
+    },
+    {
+      "species_code": "KOLE",
+      "common_name": "kolea",
+      "scientific_name": "pluvialis_fulva",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "BANO",
+      "common_name": "barn_owl",
+      "scientific_name": "tyto_alba",
+      "category": "predator"
+    },
+    {
+      "species_code": "CAEG",
+      "common_name": "cattle_egret",
+      "scientific_name": "ardea_ibis",
+      "category": "predator"
+    },
+    {
+      "species_code": "PUEO",
+      "common_name": "pueo",
+      "scientific_name": "asio_flammeus_sandwichensis",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "RTTR",
+      "common_name": "red_tailed_tropicbird",
+      "scientific_name": "phaethon_rubricauda",
+      "category": "seabird"
+    },
+    {
+      "species_code": "WTTR",
+      "common_name": "white_tailed_tropicbird",
+      "scientific_name": "phaethon_lepturus",
+      "category": "seabird"
+    },
+    {
+      "species_code": "PORA",
+      "common_name": "polynesian_rat",
+      "scientific_name": "rattus_exulans",
+      "category": "predator"
+    },
+    {
+      "species_code": "UNRA",
+      "common_name": "unknown_rat",
+      "scientific_name": "rattus_sp",
+      "category": "predator"
+    },
+    {
+      "species_code": "FECA",
+      "common_name": "feral_cat",
+      "scientific_name": "felis_catus",
+      "category": "predator"
+    },
+    {
+      "species_code": "BLRA",
+      "common_name": "black_rat",
+      "scientific_name": "rattus_rattus",
+      "category": "predator"
+    },
+    {
+      "species_code": "NORA",
+      "common_name": "norwegian_rat",
+      "scientific_name": "rattus_norvegicus",
+      "category": "predator"
+    },
+    {
+      "species_code": "HOMO",
+      "common_name": "house_mouse",
+      "scientific_name": "mus_musculus",
+      "category": "predator"
+    },
+    {
+      "species_code": "GOAT",
+      "common_name": "goat (domestic)",
+      "scientific_name": "capra_hircus",
+      "category": "predator"
+    },
+    {
+      "species_code": "DEER",
+      "common_name": "deer (columbian black-tailed)",
+      "scientific_name": "odocoileus_hemionus",
+      "category": "predator"
+    },
+    {
+      "species_code": "PIG",
+      "common_name": "pig",
+      "scientific_name": "sus_scrofa",
+      "category": "predator"
+    },
+    {
+      "species_code": "DOG",
+      "common_name": "dog",
+      "scientific_name": "canis_familiaris",
+      "category": "predator"
+    },
+    {
+      "species_code": "AKEK",
+      "common_name": "akeke'e",
+      "scientific_name": "loxops_caeruleirostris",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "AKIK",
+      "common_name": "akikiki",
+      "scientific_name": "oreomystis_bairdi",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "PUAI",
+      "common_name": "puaiohi",
+      "scientific_name": "myadestes_palmeri",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "IIWI",
+      "common_name": "i'iwi",
+      "scientific_name": "depranis_coccinea",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "APAP",
+      "common_name": "apapane",
+      "scientific_name": "himatione_sanguinea",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "ANIA",
+      "common_name": "anianiau",
+      "scientific_name": "magumma_parva",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "ELEP",
+      "common_name": "elepaio",
+      "scientific_name": "chasiempis_sclateri",
+      "category": "native_bird"
+    },
+    {
+      "species_code": "AMAK",
+      "common_name": "Kaua'i 'amakihi",
+      "scientific_name": "chlorodrepanis_stejnegeri",
+      "category": "native_bird"
+    }
+  ],
+  "behaviors": [
+    {
+      "name": "sight"
+    },
+    {
+      "name": "pair"
+    },
+    {
+      "name": "ground_call"
+    },
+    {
+      "name": "in"
+    },
+    {
+      "name": "out"
+    },
+    {
+      "name": "fledgling"
+    },
+    {
+      "name": "emergence"
+    },
+    {
+      "name": "tidying"
+    },
+    {
+      "name": "egg"
+    },
+    {
+      "name": "fighting"
+    },
+    {
+      "name": "preening"
+    }
+  ],
+  "age": [
+    {
+      "age": "after_hatch_year",
+      "code": "AHY"
+    },
+    {
+      "age": "hatch_year",
+      "code": "HY"
+    },
+    {
+      "age": "unknown",
+      "code": "UNK"
+    }
+  ],
+  "banded": [
+    {
+      "banded": "yes",
+      "notes": "classify right or left"
+    },
+    {
+      "banded": "no",
+      "notes": null
+    }
+  ],
+  "quality": [
+    {
+      "quality": "start_good"
+    },
+    {
+      "quality": "end_good"
+    },
+    {
+      "quality": "start_bad"
+    },
+    {
+      "quality": "end_bad"
+    },
+    {
+      "quality": "malfunction"
+    },
+    {
+      "quality": "constant_trigger"
+    },
+    {
+      "quality": "no_flash"
+    }
+  ],
+  "templates": [
+    {
+      "label": "NESH - AHY - sight (banded: no)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "sight",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - sight (banded: no)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "sight",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - pair (banded: no)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "pair",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - ground_call (banded: no)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "ground_call",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - ground_call (banded: no)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "ground_call",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - in (banded: no)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "in",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - out (banded: no)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "out",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - fledgling (banded: no)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "fledgling",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - emergence (banded: no)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "emergence",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - tidying (banded: no)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "tidying",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - tidying (banded: no)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "tidying",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - egg (banded: no)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "egg",
+      "banded": "no",
+      "notes": "I've seen this with eggs getting pushed out but they are addled/abandoned or being predated, status category for alive or dead? Would be a lot of work to but alive on everything so maybe just a note for specific cases?"
+    },
+    {
+      "label": "HAPE - AHY - sight (banded: no)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "sight",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - sight (banded: no)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "sight",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - pair (banded: no)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "pair",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - ground_call (banded: no)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "ground_call",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - ground_call (banded: no)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "ground_call",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - in (banded: no)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "in",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - out (banded: no)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "out",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - fledgling (banded: no)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "fledgling",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - emergence (banded: no)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "emergence",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - tidying (banded: no)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "tidying",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - tidying (banded: no)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "tidying",
+      "banded": "no",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - egg (banded: no)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "egg",
+      "banded": "no",
+      "notes": "I've seen this with eggs getting pushed out but they are addled/abandoned or being predated, status category for alive or dead? Would be a lot of work to but alive on everything so maybe just a note for specific cases?"
+    },
+    {
+      "label": "NESH - AHY - sight (banded: yes)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "sight",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - sight (banded: yes)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "sight",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - pair (banded: yes)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "pair",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - ground_call (banded: yes)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "ground_call",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - ground_call (banded: yes)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "ground_call",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - in (banded: yes)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "in",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - out (banded: yes)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "out",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - fledgling (banded: yes)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "fledgling",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - emergence (banded: yes)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "emergence",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - AHY - tidying (banded: yes)",
+      "species": "NESH",
+      "age": "AHY",
+      "behavior": "tidying",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - tidying (banded: yes)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "tidying",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "NESH - HY - egg (banded: yes)",
+      "species": "NESH",
+      "age": "HY",
+      "behavior": "egg",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - sight (banded: yes)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "sight",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - sight (banded: yes)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "sight",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - pair (banded: yes)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "pair",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - ground_call (banded: yes)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "ground_call",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - ground_call (banded: yes)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "ground_call",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - in (banded: yes)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "in",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - out (banded: yes)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "out",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - fledgling (banded: yes)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "fledgling",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - emergence (banded: yes)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "emergence",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - AHY - tidying (banded: yes)",
+      "species": "HAPE",
+      "age": "AHY",
+      "behavior": "tidying",
+      "banded": "yes",
+      "notes": null
+    },
+    {
+      "label": "HAPE - HY - tidying (banded: yes)",
+      "species": "HAPE",
+      "age": "HY",
+      "behavior": "tidying",
+      "banded": "yes",
+      "notes": null
+    }
+  ]
+}

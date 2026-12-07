@@ -6,6 +6,7 @@ coverage/
 dist/
 desktop-runtime/
 release/
+supabase/backups/
 *.tsbuildinfo
 
 .env
@@ -18,3 +19,4 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+/tables needed
