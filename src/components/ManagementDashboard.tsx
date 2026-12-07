@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshCw, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchChoiceTable, type ChoiceTable } from "@/lib/choices";
@@ -19,7 +20,6 @@ import {
 import { logAuditEvent, type AuditLogRecord } from "@/lib/audit-logger";
 import { AppLogo } from "@/components/AppLogo";
 import { EditableListCard, type EditableListItem } from "@/components/EditableListCard";
-import { SyncIcon } from "@/components/Icons";
 
 type ActiveTab = "dropdowns" | "species_behaviors" | "templates" | "annotations" | "audit_trail";
 
@@ -1143,7 +1143,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
             </datalist>
           </label>
           <button className="button" type="button" onClick={() => { void loadAllData(); }} title="Refresh tables">
-            <SyncIcon /> Sync Data
+            <RefreshCw size={20} aria-hidden="true" /> Sync Data
           </button>
           <button className="button button-primary" type="button" onClick={onBack}>
             Back to Annotations
@@ -1185,8 +1185,9 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
       </nav>
 
       {error && (
-        <div className="form-alert" style={{ marginBottom: "20px" }}>
-          <span>⚠️ {error}</span>
+        <div className="form-alert" role="alert" style={{ marginBottom: "20px" }}>
+          <TriangleAlert size={20} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -1198,7 +1199,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
 
       {loading ? (
         <div className="empty-state" style={{ minHeight: "300px" }}>
-          <SyncIcon size={32} />
+          <RefreshCw size={32} aria-hidden="true" />
           <strong>Synchronizing with Supabase database...</strong>
         </div>
       ) : (
@@ -2380,7 +2381,14 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
           <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "680px", width: "95%" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <h3 style={{ margin: 0 }}>{annotationForm.id ? "Edit Annotation" : "Add Annotation"}</h3>
-              <button className="button" onClick={() => setAnnotationModalOpen(false)} type="button">✕</button>
+              <button
+                className="icon-button"
+                onClick={() => setAnnotationModalOpen(false)}
+                type="button"
+                aria-label="Close annotation form"
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
             </div>
             <form onSubmit={handleSaveAnnotationForm} className="form-grid">
               <div className="inline-fields">
@@ -2585,7 +2593,14 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
           <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "600px", width: "90%" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <h3 style={{ margin: 0 }}>Audit Entry Details</h3>
-              <button className="button" onClick={() => setViewingLogDetails(null)} type="button">✕</button>
+              <button
+                className="icon-button"
+                onClick={() => setViewingLogDetails(null)}
+                type="button"
+                aria-label="Close audit entry details"
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
             </div>
             <p><strong>Action:</strong> {viewingLogDetails.action} on <code>{viewingLogDetails.table_name}</code> by <strong>{viewingLogDetails.user_name}</strong></p>
             <p style={{ color: "var(--muted)", fontSize: "0.85rem" }}>

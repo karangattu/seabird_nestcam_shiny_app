@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { SynologyFolderListing } from "@/lib/synology";
 
@@ -86,7 +87,10 @@ export function NasFolderPicker({ value, onChange, disabled = false }: {
               {listing?.folders.map((folder) => (
                 <li key={folder.path}>
                   <button className="button button-ghost" type="button" aria-label={`Open ${folder.name}`}
-                    onClick={() => navigate(folder.path)}>{folder.name}<span aria-hidden="true">›</span></button>
+                    onClick={() => navigate(folder.path)}>
+                    {folder.name}
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
                 </li>
               ))}
             </ul>

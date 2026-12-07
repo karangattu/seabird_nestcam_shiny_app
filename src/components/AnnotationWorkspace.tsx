@@ -1,5 +1,24 @@
 "use client";
 
+import {
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CirclePlay,
+  CircleStop,
+  Download,
+  ImageIcon,
+  Maximize,
+  MonitorDown,
+  Pencil,
+  RefreshCw,
+  Server,
+  Settings,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchChoiceTable, type ChoiceTable } from "@/lib/choices";
@@ -15,24 +34,6 @@ import {
   type DynamicChoices,
   fallbackChoices,
 } from "@/lib/annotation-data";
-import {
-  AlertIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CameraIcon,
-  CheckIcon,
-  EditIcon,
-  EndIcon,
-  ExpandIcon,
-  InstallIcon,
-  ServerIcon,
-  SingleImageIcon,
-  StartIcon,
-  SyncIcon,
-  TrashIcon,
-  UndoIcon,
-  UploadIcon,
-} from "@/components/Icons";
 import { AppLogo } from "@/components/AppLogo";
 import { NasFolderPicker } from "@/components/NasFolderPicker";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
@@ -1001,12 +1002,13 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
           <div className="topbar-actions">
             {onOpenDashboard ? (
               <button className="button button-ghost" type="button" onClick={onOpenDashboard} title="Manage settings and dropdowns">
-                ⚙️ Manage App
+                <Settings size={20} aria-hidden="true" />
+                Manage App
               </button>
             ) : null}
             {installPrompt ? (
               <button className="button button-ghost" type="button" onClick={installApp}>
-                <InstallIcon />
+                <MonitorDown size={20} aria-hidden="true" />
                 Install
               </button>
             ) : null}
@@ -1016,7 +1018,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               onClick={exportLocalCsv}
               disabled={!annotations.length}
             >
-              <UploadIcon />
+              <Download size={20} aria-hidden="true" />
               CSV
             </button>
             <button
@@ -1025,7 +1027,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               onClick={syncAnnotations}
               disabled={!annotations.length || syncStatus === "syncing"}
             >
-              <SyncIcon />
+              <RefreshCw size={20} aria-hidden="true" />
               {syncStatus === "syncing" ? "Syncing" : "Sync"}
             </button>
           </div>
@@ -1035,22 +1037,22 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
           <section className="image-column" aria-label="Image review workspace">
             <div className="status-grid" aria-label="Session status">
               <div className="stat-tile">
-                <CameraIcon />
+                <Camera size={20} aria-hidden="true" />
                 <span>Images</span>
                 <strong>{images.length}</strong>
               </div>
               <div className="stat-tile">
-                <StartIcon />
+                <CirclePlay size={20} aria-hidden="true" />
                 <span>Current</span>
                 <strong>{images.length ? `${currentIndex + 1}/${images.length}` : "0/0"}</strong>
               </div>
               <div className="stat-tile">
-                <CheckIcon />
+                <Check size={20} aria-hidden="true" />
                 <span>Saved</span>
                 <strong>{annotations.length}</strong>
               </div>
               <div className="stat-tile">
-                <ServerIcon />
+                <Server size={20} aria-hidden="true" />
                 <span>Database</span>
                 <strong>Supabase</strong>
               </div>
@@ -1076,7 +1078,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                   }
                 }}
               />
-              <CameraIcon size={26} />
+              <Camera size={26} aria-hidden="true" />
               <span className="file-drop-title">Add nest camera images</span>
               <span className="file-drop-meta">
                 {images.length ? `${images.length} files loaded` : "JPG, PNG, or WebP"}
@@ -1085,7 +1087,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
             <div className="source-panel" aria-label="Synology NAS image source">
               <div className="source-panel-title">
-                <ServerIcon />
+                <Server size={20} aria-hidden="true" />
                 <span>Synology NAS</span>
               </div>
               <div className="nas-folder-source">
@@ -1115,7 +1117,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                 onClick={loadSynologyImages}
                 disabled={isLoadingSynology}
               >
-                <ServerIcon />
+                <Server size={20} aria-hidden="true" />
                 {isLoadingSynology ? "Loading" : "Load NAS images"}
               </button>
             </div>
@@ -1130,7 +1132,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                   title="Previous image"
                   aria-label="Previous image"
                 >
-                  <ArrowLeftIcon />
+                  <ChevronLeft size={20} aria-hidden="true" />
                 </button>
                 <div className="file-readout">
                   <strong>{currentImage ? compactFileName(currentImage.name, 54) : "No image selected"}</strong>
@@ -1144,7 +1146,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                   title="Next image"
                   aria-label="Next image"
                 >
-                  <ArrowRightIcon />
+                  <ChevronRight size={20} aria-hidden="true" />
                 </button>
               </div>
 
@@ -1172,7 +1174,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                     title="Expand image"
                     aria-label="Expand image"
                   >
-                    <ExpandIcon />
+                    <Maximize size={20} aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
@@ -1185,7 +1187,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                   disabled={!currentImage || isSingleImage}
                   title="Mark sequence start"
                 >
-                  <StartIcon />
+                  <CirclePlay size={20} aria-hidden="true" />
                   Start
                 </button>
                 <button
@@ -1195,7 +1197,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                   disabled={!currentImage || isSingleImage}
                   title="Mark sequence end"
                 >
-                  <EndIcon />
+                  <CircleStop size={20} aria-hidden="true" />
                   End
                 </button>
                 <button
@@ -1205,7 +1207,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                   disabled={!currentImage}
                   title="Mark single image observation"
                 >
-                  <SingleImageIcon />
+                  <ImageIcon size={20} aria-hidden="true" />
                   Single
                 </button>
               </div>
@@ -1246,7 +1248,13 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                     <span className="thumbnail-index">{imageIndex + 1}</span>
                     {isStart || isEnd || isReviewed ? (
                       <span className={`thumbnail-badge ${isStart ? "start" : isEnd ? "end" : "reviewed"}`}>
-                        {isStart ? <StartIcon size={14} /> : isEnd ? <EndIcon size={14} /> : <CheckIcon size={14} />}
+                        {isStart ? (
+                          <CirclePlay size={14} aria-hidden="true" />
+                        ) : isEnd ? (
+                          <CircleStop size={14} aria-hidden="true" />
+                        ) : (
+                          <Check size={14} aria-hidden="true" />
+                        )}
                       </span>
                     ) : null}
                   </button>
@@ -1432,19 +1440,19 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
             {missingFields.length ? (
               <div className="form-alert">
-                <AlertIcon />
+                <TriangleAlert size={20} aria-hidden="true" />
                 <span>{missingFields.join(", ")}</span>
               </div>
             ) : null}
 
             <button className="button button-save" type="button" onClick={saveAnnotation} disabled={!canSubmitAnnotation}>
-              <CheckIcon />
+              <Check size={20} aria-hidden="true" />
               {editingAnnotation ? "Update annotation" : "Save annotation"}
             </button>
 
             {editingAnnotation ? (
               <button className="button button-secondary button-cancel-edit" type="button" onClick={cancelEditAnnotation}>
-                <UndoIcon />
+                <Undo2 size={20} aria-hidden="true" />
                 Cancel edit
               </button>
             ) : null}
@@ -1469,19 +1477,19 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                 onClick={clearLocalSession}
                 title="Completely clear workspace session (double confirmation)"
               >
-                <TrashIcon />
+                <Trash2 size={20} aria-hidden="true" />
                 Reset Session
               </button>
               <button className="button button-secondary" type="button" onClick={exportLocalCsv} disabled={!annotations.length}>
-                <UploadIcon />
+                <Download size={20} aria-hidden="true" />
                 Export CSV
               </button>
               <button className="button button-ghost" type="button" onClick={undoLastAnnotation} disabled={!annotations.length}>
-                <UndoIcon />
+                <Undo2 size={20} aria-hidden="true" />
                 Undo last
               </button>
               <button className="button button-primary" type="button" onClick={syncAnnotations} disabled={!annotations.length || syncStatus === "syncing"}>
-                <SyncIcon />
+                <RefreshCw size={20} aria-hidden="true" />
                 Sync annotations
               </button>
             </div>
@@ -1529,7 +1537,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                             aria-label="Edit annotation"
                             title="Edit annotation"
                           >
-                            <EditIcon />
+                            <Pencil size={20} aria-hidden="true" />
                           </button>
                           <button
                             className="icon-button danger"
@@ -1538,7 +1546,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                             aria-label="Delete annotation"
                             title="Delete annotation"
                           >
-                            <TrashIcon />
+                            <Trash2 size={20} aria-hidden="true" />
                           </button>
                         </div>
                       </td>

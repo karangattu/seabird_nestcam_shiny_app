@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReleaseCheckResult } from "@/lib/release-checker";
 
@@ -103,7 +104,7 @@ export function UpdateBanner({
           aria-label="Dismiss update notification"
           title="Dismiss"
         >
-          &times;
+          <X size={18} aria-hidden="true" />
         </button>
       </div>
     </aside>

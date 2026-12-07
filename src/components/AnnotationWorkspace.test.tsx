@@ -33,6 +33,15 @@ const storedAnnotation: AnnotationRecord = {
 };
 
 describe("AnnotationWorkspace", () => {
+  test("opens management from a button labeled Manage App", async () => {
+    const user = userEvent.setup();
+    const onOpenDashboard = vi.fn();
+    render(<AnnotationWorkspace onOpenDashboard={onOpenDashboard} />);
+
+    await user.click(screen.getByRole("button", { name: "Manage App" }));
+    expect(onOpenDashboard).toHaveBeenCalledOnce();
+  });
+
   test("shows uploaded images in contain mode so the whole frame is visible", async () => {
     const user = userEvent.setup();
     render(<AnnotationWorkspace />);

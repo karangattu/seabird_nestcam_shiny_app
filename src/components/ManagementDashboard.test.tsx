@@ -13,6 +13,19 @@ vi.mock("@/lib/supabase", async (importOriginal) => {
 beforeEach(() => realtime.reset());
 
 describe("ManagementDashboard", () => {
+  test("announces database errors without a text symbol before the message", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchWithAuditError: typeof fetch = (input, init) =>
+      String(input).includes("/rest/v1/audit_logs")
+        ? Promise.resolve(Response.json({ message: "Activity log is unavailable." }, { status: 403 }))
+        : originalFetch(input, init);
+    vi.stubGlobal("fetch", fetchWithAuditError);
+
+    render(<ManagementDashboard onBack={() => {}} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Activity log is unavailable\.$/);
+  });
+
   test("renders management tabs including Annotations Database", async () => {
     const onBack = vi.fn();
     render(<ManagementDashboard onBack={onBack} />);
@@ -39,6 +52,10 @@ describe("ManagementDashboard", () => {
       expect(screen.getByText(/All Camera Locations/i)).toBeInTheDocument();
       expect(screen.getByText(/All Categories/i)).toBeInTheDocument();
     });
+
+    await user.click(screen.getByRole("button", { name: /add annotation/i }));
+    await user.click(screen.getByRole("button", { name: "Close annotation form" }));
+    expect(screen.queryByRole("heading", { name: "Add Annotation" })).not.toBeInTheDocument();
   });
 
   test("can switch to the Activity Log tab and view controls", async () => {
