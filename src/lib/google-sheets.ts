@@ -275,6 +275,17 @@ function toCellValue(value: string | undefined) {
   return value ?? "";
 }
 
+function columnLetter(index: number) {
+  let letter = "";
+  let n = index;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letter = String.fromCharCode(65 + rem) + letter;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letter;
+}
+
 export async function appendAnnotationRows(records: AnnotationRecord[]) {
   const config = getSheetConfig();
   const target = getSheetTarget(config, "annotations");
@@ -282,9 +293,10 @@ export async function appendAnnotationRows(records: AnnotationRecord[]) {
   const headers = currentRows.headers.length
     ? currentRows.headers
     : [...ANNOTATION_COLUMNS];
+  const endColumn = columnLetter(headers.length);
 
   if (!currentRows.headers.length) {
-    const headerRange = encodeURIComponent(sheetRange(target.sheetName, "A1:M1"));
+    const headerRange = encodeURIComponent(sheetRange(target.sheetName, `A1:${endColumn}1`));
     await sheetsRequest(
       config,
       target.spreadsheetId,
@@ -299,7 +311,7 @@ export async function appendAnnotationRows(records: AnnotationRecord[]) {
   const values = records.map((record) =>
     headers.map((header) => toCellValue(record[header as keyof AnnotationRecord])),
   );
-  const appendRange = encodeURIComponent(sheetRange(target.sheetName, "A:M"));
+  const appendRange = encodeURIComponent(sheetRange(target.sheetName, `A:${endColumn}`));
 
   return sheetsRequest<{ updates?: { updatedRows?: number } }>(
     config,

@@ -943,6 +943,38 @@ td {
   background: rgba(200, 95, 74, 0.08);
 }
 
+.edit-text-button {
+  border: none;
+  background: transparent;
+  color: var(--sea);
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.edit-text-button:hover {
+  background: rgba(31, 111, 120, 0.08);
+}
+
+.table-inline-input {
+  width: 100%;
+  min-width: 72px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.row-action-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .pill-badge {
   display: inline-block;
   padding: 2px 8px;
@@ -956,9 +988,24 @@ td {
   color: var(--moss);
 }
 
+.pill-badge.native_bird {
+  background: rgba(53, 110, 169, 0.12);
+  color: var(--sky);
+}
+
 .pill-badge.predator {
   background: rgba(200, 95, 74, 0.12);
   color: var(--coral);
+}
+
+.pill-badge.quality {
+  background: rgba(185, 130, 47, 0.14);
+  color: var(--amber);
+}
+
+.pill-badge.default-category {
+  background: rgba(31, 111, 120, 0.12);
+  color: var(--sea-dark);
 }
 
 .pill-badge.create {

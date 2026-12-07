@@ -8,8 +8,10 @@ import { CHOICE_TABLES, subscribeToDatabaseChanges } from "@/lib/realtime";
 import { logAuditEvent } from "@/lib/audit-logger";
 import {
   ANNOTATION_COLUMNS,
+  buildSpeciesCodeMap,
+  formatCategoryLabel,
+  formatSpeciesLabel,
   type AnnotationRecord,
-  type ObservationType,
   type DynamicChoices,
   fallbackChoices,
 } from "@/lib/annotation-data";
@@ -48,12 +50,15 @@ type LocalImage = {
 };
 
 type AnnotationDraft = {
-  site: string;
-  camera: string;
+  cameraLocation: string;
+  cameraUnit: string;
   retrievalDate: string;
-  type: ObservationType;
+  category: string;
   species: string;
+  age: string;
+  banded: string;
   behavior: string;
+  quality: string;
   reviewerName: string;
   notes: string;
 };
@@ -82,8 +87,8 @@ type BeforeInstallPromptEvent = Event & {
 
 const DRAFT_STORAGE_KEY = "seabird-nestcam-draft-v1";
 const ANNOTATIONS_STORAGE_KEY = "seabird-nestcam-annotations-v1";
-const REVIEWED_STORAGE_KEY = "seabird-nestcam-reviewed-v1";
 const THUMBNAIL_WINDOW_SIZE = 48;
+const PREFERRED_CATEGORY_ORDER = ["seabird", "native_bird", "predator"];
 
 function todayInputValue() {
   return new Date().toISOString().slice(0, 10);
@@ -91,27 +96,85 @@ function todayInputValue() {
 
 function createDefaultDraft(): AnnotationDraft {
   return {
-    site: "",
-    camera: "",
+    cameraLocation: "",
+    cameraUnit: "",
     retrievalDate: todayInputValue(),
-    type: "Seabird",
+    category: "seabird",
     species: "",
+    age: "",
+    banded: "",
     behavior: "",
+    quality: "",
     reviewerName: "",
     notes: "",
   };
 }
 
-function readStoredJson<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") {
-    return fallback;
-  }
+function normalizeDraft(raw: unknown): AnnotationDraft {
+  const defaults = createDefaultDraft();
+  if (!raw || typeof raw !== "object") return defaults;
+  const obj = raw as Record<string, unknown>;
+  const rawCategory = String(obj.category ?? obj.type ?? defaults.category);
+  return {
+    cameraLocation: String(obj.cameraLocation ?? obj.site ?? ""),
+    cameraUnit: String(obj.cameraUnit ?? obj.camera ?? ""),
+    retrievalDate: String(obj.retrievalDate ?? defaults.retrievalDate),
+    category: rawCategory ? rawCategory.toLowerCase() : defaults.category,
+    species: String(obj.species ?? ""),
+    age: String(obj.age ?? ""),
+    banded: String(obj.banded ?? ""),
+    behavior: String(obj.behavior ?? ""),
+    quality: String(obj.quality ?? ""),
+    reviewerName: String(obj.reviewerName ?? ""),
+    notes: String(obj.notes ?? ""),
+  };
+}
 
+function normalizeAnnotationRecord(raw: unknown): AnnotationRecord | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  return {
+    "Start Filename": String(obj["Start Filename"] ?? ""),
+    "End Filename": String(obj["End Filename"] ?? ""),
+    "Camera Location": String(obj["Camera Location"] ?? obj.Site ?? ""),
+    "Camera Unit": String(obj["Camera Unit"] ?? obj.Camera ?? ""),
+    "Retrieval Date": String(obj["Retrieval Date"] ?? ""),
+    Category: String(obj.Category ?? obj.Type ?? ""),
+    Species: String(obj.Species ?? ""),
+    Age: String(obj.Age ?? ""),
+    Banded: String(obj.Banded ?? ""),
+    Behavior: String(obj.Behavior ?? ""),
+    Quality: String(obj.Quality ?? ""),
+    "Sequence Start Time": String(obj["Sequence Start Time"] ?? ""),
+    "Sequence End Time": String(obj["Sequence End Time"] ?? ""),
+    "Is Single Image": String(obj["Is Single Image"] ?? "false"),
+    "Reviewer Name": String(obj["Reviewer Name"] ?? ""),
+    Notes: String(obj.Notes ?? ""),
+  };
+}
+
+function readStoredDraft(): AnnotationDraft {
+  if (typeof window === "undefined") return createDefaultDraft();
   try {
-    const storedValue = window.localStorage.getItem(key);
-    return storedValue ? (JSON.parse(storedValue) as T) : fallback;
+    const storedValue = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+    return storedValue ? normalizeDraft(JSON.parse(storedValue)) : createDefaultDraft();
   } catch {
-    return fallback;
+    return createDefaultDraft();
+  }
+}
+
+function readStoredAnnotations(): AnnotationRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const storedValue = window.localStorage.getItem(ANNOTATIONS_STORAGE_KEY);
+    if (!storedValue) return [];
+    const parsed = JSON.parse(storedValue);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(normalizeAnnotationRecord)
+      .filter((item): item is AnnotationRecord => item !== null);
+  } catch {
+    return [];
   }
 }
 
@@ -181,13 +244,15 @@ function compactFileName(fileName: string, maxLength = 36) {
 
 function getMissingFields(draft: AnnotationDraft) {
   const requiredFields: Array<[string, string]> = [
-    ["Camera Location", draft.site],
-    ["Camera Unit ID", draft.camera],
+    ["Camera Location", draft.cameraLocation],
+    ["Camera Unit", draft.cameraUnit],
     ["Retrieval Date", draft.retrievalDate],
-    ["Species", draft.species],
-    ["Behavior", draft.behavior],
     ["Reviewer Name", draft.reviewerName],
   ];
+
+  if (!draft.quality.trim()) {
+    requiredFields.push(["Species", draft.species], ["Behavior", draft.behavior]);
+  }
 
   return requiredFields
     .filter(([, fieldValue]) => !fieldValue.trim())
@@ -196,12 +261,15 @@ function getMissingFields(draft: AnnotationDraft) {
 
 function recordToDraft(record: AnnotationRecord): AnnotationDraft {
   return {
-    site: record.Site,
-    camera: record.Camera,
+    cameraLocation: record["Camera Location"],
+    cameraUnit: record["Camera Unit"],
     retrievalDate: record["Retrieval Date"],
-    type: record.Type === "Predator" ? "Predator" : "Seabird",
+    category: record.Category && record.Category !== "quality" ? record.Category : "seabird",
     species: record.Species,
+    age: record.Age,
+    banded: record.Banded,
     behavior: record.Behavior,
+    quality: record.Quality,
     reviewerName: record["Reviewer Name"],
     notes: record.Notes,
   };
@@ -215,12 +283,9 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const [sequenceStartTime, setSequenceStartTime] = useState("");
   const [sequenceEndTime, setSequenceEndTime] = useState("");
   const [isSingleImage, setIsSingleImage] = useState(false);
-  const [draft, setDraft] = useState<AnnotationDraft>(() =>
-    readStoredJson(DRAFT_STORAGE_KEY, createDefaultDraft()),
-  );
-  const [annotations, setAnnotations] = useState<AnnotationRecord[]>(() =>
-    readStoredJson(ANNOTATIONS_STORAGE_KEY, []),
-  );
+  const [selectedTemplate, setSelectedTemplate] = useState("");
+  const [draft, setDraft] = useState<AnnotationDraft>(() => readStoredDraft());
+  const [annotations, setAnnotations] = useState<AnnotationRecord[]>(() => readStoredAnnotations());
   const [dbAnnotations, setDbAnnotations] = useState<Array<Pick<AnnotationRecord, "Start Filename" | "End Filename">>>([]);
 
   const reviewedNames = useMemo(() => {
@@ -273,20 +338,27 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     let isMounted = true;
     const requests: Record<string, number> = {};
     async function loadDynamicChoices(tables: readonly string[] = CHOICE_TABLES) {
-      await Promise.all(tables.map(async (table) => {
-        const request = (requests[table] ?? 0) + 1;
-        requests[table] = request;
-        try {
-          const patch = await fetchChoiceTable(table as ChoiceTable);
-          if (isMounted && requests[table] === request) setChoices((prev) => ({...prev, ...patch}));
-        } catch (err) { console.error("Could not load shared choices:", err); }
-      }));
+      await Promise.all(
+        tables.map(async (table) => {
+          const request = (requests[table] ?? 0) + 1;
+          requests[table] = request;
+          try {
+            const patch = await fetchChoiceTable(table as ChoiceTable);
+            if (isMounted && requests[table] === request) setChoices((prev) => ({ ...prev, ...patch }));
+          } catch (err) {
+            console.error("Could not load shared choices:", err);
+          }
+        }),
+      );
     }
     void loadDynamicChoices();
     const unsubscribe = subscribeToDatabaseChanges("workspace-choices-realtime", CHOICE_TABLES, (tables) => {
       void loadDynamicChoices(tables);
     });
-    return () => { isMounted = false; unsubscribe(); };
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -297,7 +369,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       try {
         const data = await fetchReviewedMarkers();
         if (data && isMounted && request === latestRequest) {
-          setDbAnnotations(data.map((row) => ({"Start Filename":row.start_filename, "End Filename":row.end_filename})));
+          setDbAnnotations(data.map((row) => ({ "Start Filename": row.start_filename, "End Filename": row.end_filename })));
         }
       } catch (err) {
         console.error("Failed to load annotations from database:", err);
@@ -316,29 +388,46 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     };
   }, []);
 
-
   const currentImage = images[currentIndex] ?? null;
-  const speciesChoices = useMemo(() => {
-    return choices.species
-      .filter((s) => s.type === draft.type)
-      .map((s) => s.name);
-  }, [choices.species, draft.type]);
 
-  const behaviorChoices = useMemo(() => {
-    return choices.behaviors
-      .filter((b) => b.type === draft.type)
-      .map((b) => b.name);
-  }, [choices.behaviors, draft.type]);
+  const speciesByCode = useMemo(() => buildSpeciesCodeMap(choices.species), [choices.species]);
+
+  const templateByLabel = useMemo(() => {
+    const map = new Map<string, (typeof choices.templates)[number]>();
+    for (const template of choices.templates) {
+      map.set(template.label, template);
+    }
+    return map;
+  }, [choices.templates]);
+
+  const categories = useMemo(() => {
+    const present = new Set<string>();
+    for (const s of choices.species) {
+      if (s.category) present.add(s.category);
+    }
+    if (present.size === 0) return PREFERRED_CATEGORY_ORDER;
+    const ordered = PREFERRED_CATEGORY_ORDER.filter((cat) => present.has(cat));
+    const extra = Array.from(present)
+      .filter((cat) => !PREFERRED_CATEGORY_ORDER.includes(cat))
+      .sort();
+    return [...ordered, ...extra];
+  }, [choices.species]);
+
+  useEffect(() => {
+    if (categories.length > 0 && !categories.includes(draft.category)) {
+      setDraft((prev) => ({ ...prev, category: categories[0] }));
+    }
+  }, [categories, draft.category]);
+
+  const speciesChoices = useMemo(() => {
+    return choices.species.filter((s) => !draft.category || s.category === draft.category);
+  }, [choices.species, draft.category]);
 
   const missingFields = useMemo(() => getMissingFields(draft), [draft]);
   const hasMarkedRange = markedStartIndex !== null && markedEndIndex !== null;
   const canSave = images.length > 0 && hasMarkedRange && missingFields.length === 0;
   const editingAnnotation = editingAnnotationIndex === null ? null : annotations[editingAnnotationIndex];
   const canSubmitAnnotation = editingAnnotation ? missingFields.length === 0 : canSave;
-
-  const reviewerChoices = useMemo(() => {
-    return choices.teamMembers || [];
-  }, [choices.teamMembers]);
 
   useEffect(() => {
     const next = images[currentIndex + 1];
@@ -547,29 +636,40 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     setDraft((previousDraft) => ({ ...previousDraft, ...patch }));
   }, []);
 
-  const handleTypeChange = useCallback(
-    (type: ObservationType) => {
-      updateDraft({ type, species: "", behavior: "" });
+  const handleCategoryChange = useCallback(
+    (category: string) => {
+      setDraft((prev) => {
+        const currentSpecies = speciesByCode.get(prev.species);
+        const keepSpecies = currentSpecies && currentSpecies.category === category;
+        return {
+          ...prev,
+          category,
+          species: keepSpecies ? prev.species : "",
+        };
+      });
     },
-    [updateDraft],
+    [speciesByCode],
   );
 
   const handleTemplateChange = useCallback(
     (templateLabel: string) => {
-      const template = choices.templates.find(
-        (candidateTemplate) => candidateTemplate.label === templateLabel,
-      );
+      setSelectedTemplate(templateLabel);
+      const template = templateByLabel.get(templateLabel);
       if (!template) {
         return;
       }
 
-      updateDraft({
-        type: template.type,
+      const matchedSpecies = speciesByCode.get(template.species);
+      setDraft((prev) => ({
+        ...prev,
+        category: matchedSpecies?.category || prev.category,
         species: template.species,
+        age: template.age,
+        banded: template.banded,
         behavior: template.behavior,
-      });
+      }));
     },
-    [choices.templates, updateDraft],
+    [speciesByCode, templateByLabel],
   );
 
   const saveAnnotation = useCallback(() => {
@@ -611,15 +711,24 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       return;
     }
 
+    const effectiveCategory = draft.species
+      ? draft.category
+      : draft.quality
+        ? "quality"
+        : draft.category || "quality";
+
     const record: AnnotationRecord = {
       "Start Filename": startFilename,
       "End Filename": endFilename,
-      Site: draft.site,
-      Camera: draft.camera,
+      "Camera Location": draft.cameraLocation,
+      "Camera Unit": draft.cameraUnit,
       "Retrieval Date": draft.retrievalDate,
-      Type: draft.type,
+      Category: effectiveCategory,
       Species: draft.species,
+      Age: draft.age,
+      Banded: draft.banded,
       Behavior: draft.behavior,
+      Quality: draft.quality,
       "Sequence Start Time": sequenceStartTime || currentEditingRecord?.["Sequence Start Time"] || "",
       "Sequence End Time": sequenceEndTime || currentEditingRecord?.["Sequence End Time"] || "",
       "Is Single Image": String(isSingleImage),
@@ -639,7 +748,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     setSyncStatus("success");
     setSyncMessage(editingAnnotationIndex === null ? "Annotation saved locally." : "Annotation updated locally.");
     setEditingAnnotationIndex(null);
-    updateDraft({ notes: "" });
+    setSelectedTemplate("");
+    updateDraft({ notes: "", quality: "" });
     resetMarks();
     if (markedEndIndex !== null && images.length) {
       setCurrentIndex((previousIndex) => Math.min(images.length - 1, markedEndIndex + 1 || previousIndex));
@@ -663,6 +773,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const beginEditAnnotation = useCallback(
     (annotation: AnnotationRecord, annotationIndex: number) => {
       setEditingAnnotationIndex(annotationIndex);
+      setSelectedTemplate("");
       setDraft(recordToDraft(annotation));
       setSequenceStartTime(annotation["Sequence Start Time"]);
       setSequenceEndTime(annotation["Sequence End Time"]);
@@ -683,7 +794,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
   const cancelEditAnnotation = useCallback(() => {
     setEditingAnnotationIndex(null);
-    updateDraft({ notes: "" });
+    setSelectedTemplate("");
+    updateDraft({ notes: "", quality: "" });
     resetMarks();
     setSyncStatus("idle");
     setSyncMessage("Edit cancelled.");
@@ -723,12 +835,15 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       const recordsToInsert = annotations.map((anno) => ({
         start_filename: anno["Start Filename"],
         end_filename: anno["End Filename"],
-        site: anno.Site,
-        camera: anno.Camera,
+        camera_location: anno["Camera Location"],
+        camera_unit: anno["Camera Unit"],
         retrieval_date: anno["Retrieval Date"],
-        type: anno.Type,
+        category: anno.Category,
         species: anno.Species,
+        age: anno.Age,
+        banded: anno.Banded,
         behavior: anno.Behavior,
+        quality: anno.Quality || null,
         sequence_start_time: anno["Sequence Start Time"] || null,
         sequence_end_time: anno["Sequence End Time"] || null,
         is_single_image: anno["Is Single Image"],
@@ -746,7 +861,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
         action: "CREATE",
         user_name: draft.reviewerName || recordsToInsert[0]?.reviewer_name || "Unknown",
         new_data: { count: recordsToInsert.length, sample: recordsToInsert[0] },
-        summary: `Synced ${recordsToInsert.length} annotation(s) for site ${draft.site || recordsToInsert[0]?.site || "Unknown"}`,
+        summary: `Synced ${recordsToInsert.length} annotation(s) for location ${draft.cameraLocation || recordsToInsert[0]?.camera_location || "Unknown"}`,
       });
 
       setAnnotations([]);
@@ -757,13 +872,17 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       setSyncStatus("error");
       setSyncMessage(error instanceof Error ? error.message : "Supabase sync failed.");
     }
-  }, [annotations, draft.reviewerName, draft.site]);
+  }, [annotations, draft.cameraLocation, draft.reviewerName]);
 
   const resetForm = useCallback(() => {
     resetMarks();
+    setSelectedTemplate("");
     updateDraft({
       species: "",
+      age: "",
+      banded: "",
       behavior: "",
+      quality: "",
       notes: "",
     });
     setEditingAnnotationIndex(null);
@@ -796,6 +915,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     setCurrentIndex(0);
     setAnnotations([]);
     setEditingAnnotationIndex(null);
+    setSelectedTemplate("");
     setDraft(createDefaultDraft());
     resetMarks();
     setSyncStatus("idle");
@@ -819,7 +939,6 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   useEffect(() => {
     writeStoredJson(ANNOTATIONS_STORAGE_KEY, annotations);
   }, [annotations]);
-
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -1115,9 +1234,15 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                     title={image.name}
                     aria-label={`Open ${image.name}`}
                   >
-                    <img src={image.thumbnailUrl ?? image.url} alt="" loading="lazy" decoding="async" onError={(event) => {
-                      if (event.currentTarget.getAttribute("src") !== image.url) event.currentTarget.src = image.url;
-                    }} />
+                    <img
+                      src={image.thumbnailUrl ?? image.url}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      onError={(event) => {
+                        if (event.currentTarget.getAttribute("src") !== image.url) event.currentTarget.src = image.url;
+                      }}
+                    />
                     <span className="thumbnail-index">{imageIndex + 1}</span>
                     {isStart || isEnd || isReviewed ? (
                       <span className={`thumbnail-badge ${isStart ? "start" : isEnd ? "end" : "reviewed"}`}>
@@ -1150,7 +1275,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
             <div className="form-grid">
               <label>
                 Template
-                <select defaultValue="" onChange={(event) => handleTemplateChange(event.currentTarget.value)}>
+                <select value={selectedTemplate} onChange={(event) => handleTemplateChange(event.currentTarget.value)}>
                   <option value="">No template</option>
                   {choices.templates.map((template) => (
                     <option key={template.label} value={template.label}>
@@ -1163,22 +1288,22 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               <div className="inline-fields">
                 <label>
                   Camera Location
-                  <select value={draft.site} onChange={(event) => updateDraft({ site: event.currentTarget.value })}>
+                  <select value={draft.cameraLocation} onChange={(event) => updateDraft({ cameraLocation: event.currentTarget.value })}>
                     <option value="">Select</option>
-                    {choices.locations.map((siteLocation) => (
-                      <option key={siteLocation} value={siteLocation}>
-                        {siteLocation}
+                    {choices.locations.map((loc) => (
+                      <option key={loc.name} value={loc.name}>
+                        {loc.name}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  Camera Unit ID
-                  <select value={draft.camera} onChange={(event) => updateDraft({ camera: event.currentTarget.value })}>
+                  Camera Unit
+                  <select value={draft.cameraUnit} onChange={(event) => updateDraft({ cameraUnit: event.currentTarget.value })}>
                     <option value="">Select</option>
                     {choices.cameras.map((camera) => (
-                      <option key={camera} value={camera}>
-                        {camera}
+                      <option key={camera.name} value={camera.name}>
+                        {camera.name}
                       </option>
                     ))}
                   </select>
@@ -1195,21 +1320,17 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               </label>
 
               <fieldset className="segmented-control">
-                <legend>Type</legend>
-                <button
-                  className={draft.type === "Seabird" ? "selected" : ""}
-                  type="button"
-                  onClick={() => handleTypeChange("Seabird")}
-                >
-                  Seabird
-                </button>
-                <button
-                  className={draft.type === "Predator" ? "selected" : ""}
-                  type="button"
-                  onClick={() => handleTypeChange("Predator")}
-                >
-                  Predator
-                </button>
+                <legend>Category</legend>
+                {categories.map((category) => (
+                  <button
+                    key={category}
+                    className={draft.category === category ? "selected" : ""}
+                    type="button"
+                    onClick={() => handleCategoryChange(category)}
+                  >
+                    {formatCategoryLabel(category)}
+                  </button>
+                ))}
               </fieldset>
 
               <label>
@@ -1217,20 +1338,57 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                 <select value={draft.species} onChange={(event) => updateDraft({ species: event.currentTarget.value })}>
                   <option value="">Select</option>
                   {speciesChoices.map((species) => (
-                    <option key={species} value={species}>
-                      {species}
+                    <option key={species.species_code} value={species.species_code}>
+                      {formatSpeciesLabel(species)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="inline-fields">
+                <label>
+                  Age
+                  <select value={draft.age} onChange={(event) => updateDraft({ age: event.currentTarget.value })}>
+                    <option value="">Select</option>
+                    {choices.ages.map((age) => (
+                      <option key={age.code} value={age.code}>
+                        {age.code} — {age.age.replaceAll("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Banded
+                  <select value={draft.banded} onChange={(event) => updateDraft({ banded: event.currentTarget.value })}>
+                    <option value="">Select</option>
+                    {choices.banded.map((item) => (
+                      <option key={item.banded} value={item.banded}>
+                        {item.notes ? `${item.banded} (${item.notes})` : item.banded}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label>
+                Behavior
+                <select value={draft.behavior} onChange={(event) => updateDraft({ behavior: event.currentTarget.value })}>
+                  <option value="">Select</option>
+                  {choices.behaviors.map((behavior) => (
+                    <option key={behavior.name} value={behavior.name}>
+                      {behavior.name}
                     </option>
                   ))}
                 </select>
               </label>
 
               <label>
-                Behavior
-                <select value={draft.behavior} onChange={(event) => updateDraft({ behavior: event.currentTarget.value })}>
-                  <option value="">Select</option>
-                  {behaviorChoices.map((behavior) => (
-                    <option key={behavior} value={behavior}>
-                      {behavior}
+                Quality
+                <select value={draft.quality} onChange={(event) => updateDraft({ quality: event.currentTarget.value })}>
+                  <option value="">None</option>
+                  {choices.qualities.map((item) => (
+                    <option key={item.quality} value={item.quality}>
+                      {item.quality}
                     </option>
                   ))}
                 </select>
@@ -1245,8 +1403,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                   placeholder="Name"
                 />
                 <datalist id="reviewer-options">
-                  {reviewerChoices.map((reviewerName) => (
-                    <option key={reviewerName} value={reviewerName} />
+                  {choices.teamMembers.map((member) => (
+                    <option key={member.name} value={member.name} />
                   ))}
                 </datalist>
               </label>
@@ -1333,10 +1491,12 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
             <table>
               <thead>
                 <tr>
-                  <th>Type</th>
+                  <th>Category / Quality</th>
                   <th>Start</th>
                   <th>End</th>
                   <th>Species</th>
+                  <th>Age</th>
+                  <th>Banded</th>
                   <th>Behavior</th>
                   <th>Reviewer</th>
                   <th>Actions</th>
@@ -1346,11 +1506,19 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                 {recentAnnotations.length ? (
                   recentAnnotations.map(({ annotation, annotationIndex }) => (
                     <tr key={`${annotation["Start Filename"]}-${annotationIndex}`}>
-                      <td>{annotation["Is Single Image"] === "true" ? "Single" : annotation.Type}</td>
+                      <td>
+                        {annotation.Quality
+                          ? `${formatCategoryLabel(annotation.Category)} (${annotation.Quality})`
+                          : annotation["Is Single Image"] === "true"
+                            ? "Single"
+                            : formatCategoryLabel(annotation.Category)}
+                      </td>
                       <td>{compactFileName(annotation["Start Filename"], 28)}</td>
                       <td>{compactFileName(annotation["End Filename"], 28)}</td>
-                      <td>{annotation.Species}</td>
-                      <td>{annotation.Behavior}</td>
+                      <td>{annotation.Species || "—"}</td>
+                      <td>{annotation.Age || "—"}</td>
+                      <td>{annotation.Banded || "—"}</td>
+                      <td>{annotation.Behavior || "—"}</td>
                       <td>{annotation["Reviewer Name"]}</td>
                       <td>
                         <div className="row-actions">
@@ -1378,7 +1546,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={7}>No local annotations saved yet.</td>
+                    <td colSpan={9}>No local annotations saved yet.</td>
                   </tr>
                 )}
               </tbody>

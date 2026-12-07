@@ -1,6 +1,16 @@
 import { supabase } from "./supabase";
 
-export const CHOICE_TABLES = ["cameras", "site_locations", "species", "behaviors", "team_members", "templates"] as const;
+export const CHOICE_TABLES = [
+  "cameras",
+  "site_locations",
+  "species",
+  "behaviors",
+  "age",
+  "banded",
+  "quality",
+  "team_members",
+  "templates",
+] as const;
 
 export function subscribeToDatabaseChanges(name: string, tables: readonly string[], onChange: (tables: readonly string[]) => void) {
   let active = true;
