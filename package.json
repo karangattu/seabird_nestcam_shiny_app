@@ -12,6 +12,7 @@
 		"start": "next start",
 		"check:synology": "node scripts/check-synology.mjs",
 		"db:backup": "node scripts/backup-supabase.mjs",
+		"db:ping": "node scripts/ping-supabase.mjs",
 		"db:seed": "node scripts/seed-supabase.mjs",
 		"desktop:prepare": "npm run build && node scripts/prepare-desktop-build.mjs",
 		"desktop:dev": "npm run desktop:prepare && electron .",
