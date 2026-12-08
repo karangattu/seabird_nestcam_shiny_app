@@ -1,0 +1,258 @@
+"use client";
+
+import { Check, TriangleAlert, Undo2 } from "lucide-react";
+import {
+  formatCategoryLabel,
+  formatSpeciesLabel,
+  type AnnotationRecord,
+  type DynamicChoices,
+  type SpeciesItem,
+} from "@/lib/annotation-data";
+import type { AnnotationDraft, SyncStatus } from "./types";
+
+interface AnnotationFormProps {
+  choices: DynamicChoices;
+  categories: string[];
+  speciesChoices: SpeciesItem[];
+  selectedTemplate: string;
+  draft: AnnotationDraft;
+  sequenceStartTime: string;
+  sequenceEndTime: string;
+  missingFields: string[];
+  editingAnnotation: AnnotationRecord | null | undefined;
+  canSubmitAnnotation: boolean;
+  syncStatus: SyncStatus;
+  syncMessage: string;
+  onTemplateChange: (label: string) => void;
+  onUpdateDraft: (patch: Partial<AnnotationDraft>) => void;
+  onCategoryChange: (category: string) => void;
+  onSequenceStartTimeChange: (value: string) => void;
+  onSequenceEndTimeChange: (value: string) => void;
+  onSaveAnnotation: () => void;
+  onCancelEditAnnotation: () => void;
+  onResetForm: () => void;
+}
+
+export function AnnotationForm({
+  choices,
+  categories,
+  speciesChoices,
+  selectedTemplate,
+  draft,
+  sequenceStartTime,
+  sequenceEndTime,
+  missingFields,
+  editingAnnotation,
+  canSubmitAnnotation,
+  syncStatus,
+  syncMessage,
+  onTemplateChange,
+  onUpdateDraft,
+  onCategoryChange,
+  onSequenceStartTimeChange,
+  onSequenceEndTimeChange,
+  onSaveAnnotation,
+  onCancelEditAnnotation,
+  onResetForm,
+}: AnnotationFormProps) {
+  return (
+    <aside className="annotation-panel" aria-label="Annotation details">
+      <div className="panel-header">
+        <div>
+          <span className="eyebrow">Annotation</span>
+          <h2>Details</h2>
+        </div>
+        <button
+          className="button button-secondary"
+          style={{ minHeight: "32px", height: "32px", fontSize: "0.82rem" }}
+          type="button"
+          onClick={onResetForm}
+          title="Reset active form inputs"
+        >
+          Reset Form
+        </button>
+      </div>
+
+      <div className="form-grid">
+        <label>
+          Template
+          <select value={selectedTemplate} onChange={(event) => onTemplateChange(event.currentTarget.value)}>
+            <option value="">No template</option>
+            {choices.templates.map((template) => (
+              <option key={template.label} value={template.label}>
+                {template.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="inline-fields">
+          <label>
+            Camera Location
+            <select value={draft.cameraLocation} onChange={(event) => onUpdateDraft({ cameraLocation: event.currentTarget.value })}>
+              <option value="">Select</option>
+              {choices.locations.map((loc) => (
+                <option key={loc.name} value={loc.name}>
+                  {loc.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Camera Unit
+            <select value={draft.cameraUnit} onChange={(event) => onUpdateDraft({ cameraUnit: event.currentTarget.value })}>
+              <option value="">Select</option>
+              {choices.cameras.map((camera) => (
+                <option key={camera.name} value={camera.name}>
+                  {camera.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <label>
+          Retrieval date
+          <input
+            type="date"
+            value={draft.retrievalDate}
+            onChange={(event) => onUpdateDraft({ retrievalDate: event.currentTarget.value })}
+          />
+        </label>
+
+        <fieldset className="segmented-control">
+          <legend>Category</legend>
+          {categories.map((category) => (
+            <button
+              key={category}
+              className={draft.category === category ? "selected" : ""}
+              type="button"
+              onClick={() => onCategoryChange(category)}
+            >
+              {formatCategoryLabel(category)}
+            </button>
+          ))}
+        </fieldset>
+
+        <label>
+          Species
+          <select value={draft.species} onChange={(event) => onUpdateDraft({ species: event.currentTarget.value })}>
+            <option value="">Select</option>
+            {speciesChoices.map((species) => (
+              <option key={species.species_code} value={species.species_code}>
+                {formatSpeciesLabel(species)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="inline-fields">
+          <label>
+            Age
+            <select value={draft.age} onChange={(event) => onUpdateDraft({ age: event.currentTarget.value })}>
+              <option value="">Select</option>
+              {choices.ages.map((age) => (
+                <option key={age.code} value={age.code}>
+                  {age.code} — {age.age.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Banded
+            <select value={draft.banded} onChange={(event) => onUpdateDraft({ banded: event.currentTarget.value })}>
+              <option value="">Select</option>
+              {choices.banded.map((item) => (
+                <option key={item.banded} value={item.banded}>
+                  {item.notes ? `${item.banded} (${item.notes})` : item.banded}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <label>
+          Behavior
+          <select value={draft.behavior} onChange={(event) => onUpdateDraft({ behavior: event.currentTarget.value })}>
+            <option value="">Select</option>
+            {choices.behaviors.map((behavior) => (
+              <option key={behavior.name} value={behavior.name}>
+                {behavior.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Quality
+          <select value={draft.quality} onChange={(event) => onUpdateDraft({ quality: event.currentTarget.value })}>
+            <option value="">None</option>
+            {choices.qualities.map((item) => (
+              <option key={item.quality} value={item.quality}>
+                {item.quality}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Reviewer
+          <input
+            list="reviewer-options"
+            value={draft.reviewerName}
+            onChange={(event) => onUpdateDraft({ reviewerName: event.currentTarget.value })}
+            placeholder="Name"
+          />
+          <datalist id="reviewer-options">
+            {choices.teamMembers.map((member) => (
+              <option key={member.name} value={member.name} />
+            ))}
+          </datalist>
+        </label>
+
+        <div className="inline-fields">
+          <label>
+            Start time
+            <input value={sequenceStartTime} onChange={(event) => onSequenceStartTimeChange(event.currentTarget.value)} />
+          </label>
+          <label>
+            End time
+            <input value={sequenceEndTime} onChange={(event) => onSequenceEndTimeChange(event.currentTarget.value)} />
+          </label>
+        </div>
+
+        <label>
+          Notes
+          <textarea
+            rows={4}
+            value={draft.notes}
+            onChange={(event) => onUpdateDraft({ notes: event.currentTarget.value })}
+          />
+        </label>
+      </div>
+
+      {missingFields.length ? (
+        <div className="form-alert">
+          <TriangleAlert size={20} aria-hidden="true" />
+          <span>{missingFields.join(", ")}</span>
+        </div>
+      ) : null}
+
+      <button className="button button-save" type="button" onClick={onSaveAnnotation} disabled={!canSubmitAnnotation}>
+        <Check size={20} aria-hidden="true" />
+        {editingAnnotation ? "Update annotation" : "Save annotation"}
+      </button>
+
+      {editingAnnotation ? (
+        <button className="button button-secondary button-cancel-edit" type="button" onClick={onCancelEditAnnotation}>
+          <Undo2 size={20} aria-hidden="true" />
+          Cancel edit
+        </button>
+      ) : null}
+
+      <div className={`sync-note ${syncStatus}`} aria-live="polite">
+        {syncMessage || "Local session is ready."}
+      </div>
+    </aside>
+  );
+}

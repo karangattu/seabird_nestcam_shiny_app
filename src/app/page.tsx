@@ -37,10 +37,10 @@ export default function HomePage() {
 
   if (!isConfigLoaded) {
     return (
-      <div style={{ display: "grid", placeItems: "center", minHeight: "100vh", fontFamily: "sans-serif", background: "#f7f8fa", color: "#28313d" }}>
-        <div style={{ textAlign: "center" }}>
+      <div className="init-screen">
+        <div className="init-screen-card">
           <h2>Initializing...</h2>
-          <p style={{ color: "#667180" }}>Configuring database connection</p>
+          <p>Configuring database connection</p>
         </div>
       </div>
     );

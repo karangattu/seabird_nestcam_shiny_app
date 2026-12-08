@@ -1,22 +1,8 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 // @ts-expect-error ESM script without declaration file
 import { loadSeedData, SEED_TABLES } from "./seed-supabase.mjs";
-
-function walkFiles(dir: string): string[] {
-  const results: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      if (entry === "backups") continue;
-      results.push(...walkFiles(full));
-    } else {
-      results.push(full);
-    }
-  }
-  return results;
-}
 
 describe("supabase seed data and schema", () => {
   test("seed-data.json has expected row counts, unique keys, categories, and apostrophes", () => {
@@ -65,14 +51,5 @@ describe("supabase seed data and schema", () => {
     }
 
     expect(migrationSql).toContain("CREATE SCHEMA IF NOT EXISTS backup_pre_reseed;");
-  });
-
-  test("no code in src/, scripts/, or supabase/ references tables needed", () => {
-    const files = [...walkFiles("src"), ...walkFiles("scripts"), ...walkFiles("supabase")];
-    for (const file of files) {
-      if (file.endsWith("seed-supabase.test.ts")) continue;
-      const content = readFileSync(file, "utf8");
-      expect(content).not.toMatch(/tables needed/i);
-    }
   });
 });

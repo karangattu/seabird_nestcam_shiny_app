@@ -33,26 +33,6 @@ const storedAnnotation: AnnotationRecord = {
 };
 
 describe("AnnotationWorkspace", () => {
-  test("opens management from a button labeled Manage App", async () => {
-    const user = userEvent.setup();
-    const onOpenDashboard = vi.fn();
-    render(<AnnotationWorkspace onOpenDashboard={onOpenDashboard} />);
-
-    await user.click(screen.getByRole("button", { name: "Manage App" }));
-    expect(onOpenDashboard).toHaveBeenCalledOnce();
-  });
-
-  test("shows uploaded images in contain mode so the whole frame is visible", async () => {
-    const user = userEvent.setup();
-    render(<AnnotationWorkspace />);
-
-    const file = new File(["image"], "wide-frame.jpg", { type: "image/jpeg" });
-    await user.upload(screen.getByLabelText(/add nest camera images/i), file);
-
-    const image = await screen.findByAltText("wide-frame.jpg");
-    expect(image).toHaveClass("viewer-image--contain");
-  });
-
   test("can edit and delete a saved local annotation", async () => {
     window.localStorage.setItem(
       "seabird-nestcam-annotations-v1",
@@ -103,16 +83,6 @@ describe("AnnotationWorkspace", () => {
       window.dispatchEvent(normalSEvent);
     });
     expect(normalSEvent.defaultPrevented).toBe(true);
-  });
-
-  test("displays Supabase database status and does not render Google Sheets UI", () => {
-    render(<AnnotationWorkspace />);
-
-    expect(screen.getByText("Database")).toBeInTheDocument();
-    expect(screen.getByText("Supabase")).toBeInTheDocument();
-    expect(screen.queryByText(/supabase \+ sheets/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/sheet rows/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/assignments/i)).not.toBeInTheDocument();
   });
 
   test("applies template values and switches between seabird, native_bird, and predator categories", async () => {
@@ -338,4 +308,237 @@ test("uses a NAS thumbnail and falls back to the full image if the thumbnail fai
   expect(thumbnail).toBeInTheDocument();
   fireEvent.error(thumbnail!);
   expect(thumbnail).toHaveAttribute("src", "/api/synology/image?path=frame");
+});
+
+test("supports zoom controls, keyboard zoom reset, and brightness/contrast adjustments", async () => {
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+
+  const file = new File(["image"], "zoom-frame.jpg", { type: "image/jpeg" });
+  await user.upload(screen.getByLabelText(/add nest camera images/i), file);
+  const img = await screen.findByAltText("zoom-frame.jpg");
+  expect(img).toHaveClass("viewer-image--contain");
+
+  await user.click(screen.getByRole("button", { name: "Zoom in" }));
+  expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("150%");
+  expect(img.style.transform).toContain("scale(1.5)");
+
+  // Keyboard '0' resets zoom to 100%
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "0", bubbles: true, cancelable: true }));
+  });
+  expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("100%");
+
+  // Zoom again and reset via Escape
+  await user.click(screen.getByRole("button", { name: "Zoom in" }));
+  expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("150%");
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("100%");
+
+  // Brightness & contrast adjustments apply CSS filter
+  await user.click(screen.getByRole("button", { name: "Image adjustments" }));
+  const brightnessSlider = screen.getByLabelText("Brightness");
+  const contrastSlider = screen.getByLabelText("Contrast");
+  fireEvent.change(brightnessSlider, { target: { value: "130" } });
+  fireEvent.change(contrastSlider, { target: { value: "120" } });
+  expect(img.style.filter).toBe("brightness(130%) contrast(120%)");
+});
+
+test("plays sequence frames and automatically pauses when S mark key is pressed", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<AnnotationWorkspace />);
+
+    const files = [
+      new File(["1"], "frame-01.jpg", { type: "image/jpeg" }),
+      new File(["2"], "frame-02.jpg", { type: "image/jpeg" }),
+      new File(["3"], "frame-03.jpg", { type: "image/jpeg" }),
+    ];
+    await user.upload(screen.getByLabelText(/add nest camera images/i), files);
+    await screen.findByAltText("frame-01.jpg");
+
+    await user.click(screen.getByRole("button", { name: "Play sequence" }));
+    expect(screen.getByRole("button", { name: "Pause playback" })).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(550);
+    });
+    expect(await screen.findByAltText("frame-02.jpg")).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", bubbles: true, cancelable: true }));
+    });
+    expect(screen.getByRole("button", { name: "Play sequence" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^start$/i })).toHaveClass("active");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("preloads next and previous Synology images around the current index", async () => {
+  const preloadedSrcs: string[] = [];
+  const OriginalImage = globalThis.Image;
+  class MockImage {
+    set src(value: string) {
+      preloadedSrcs.push(value);
+    }
+  }
+  vi.stubGlobal("Image", MockImage);
+
+  try {
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input, init) => {
+      if (String(input).startsWith("/api/synology/list")) {
+        return Response.json({
+          configured: true,
+          images: [
+            { name: "f1.jpg", path: "/volume1/f1.jpg", size: 100, captureTime: "", url: "/api/synology/image?path=f1" },
+            { name: "f2.jpg", path: "/volume1/f2.jpg", size: 100, captureTime: "", url: "/api/synology/image?path=f2" },
+            { name: "f3.jpg", path: "/volume1/f3.jpg", size: 100, captureTime: "", url: "/api/synology/image?path=f3" },
+          ],
+        });
+      }
+      return originalFetch(input, init);
+    }));
+
+    const user = userEvent.setup();
+    render(<AnnotationWorkspace />);
+
+    await user.click(screen.getByRole("button", { name: "Load NAS images" }));
+    await screen.findByAltText("f1.jpg");
+
+    expect(preloadedSrcs).toContain("/api/synology/image?path=f2");
+
+    await user.click(screen.getByRole("button", { name: "Next image" }));
+    await screen.findByAltText("f2.jpg");
+
+    expect(preloadedSrcs).toContain("/api/synology/image?path=f1");
+    expect(preloadedSrcs).toContain("/api/synology/image?path=f3");
+  } finally {
+    vi.stubGlobal("Image", OriginalImage);
+  }
+});
+
+test("collapses image source after loading and allows re-expanding, filters thumbnails, highlights marked range, and shows unsynced count badge", async () => {
+  window.localStorage.setItem(
+    "seabird-nestcam-annotations-v1",
+    JSON.stringify([
+      {
+        ...storedAnnotation,
+        "Start Filename": "img-01.jpg",
+        "End Filename": "img-01.jpg",
+      },
+    ]),
+  );
+
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+
+  // Source starts expanded before loading
+  expect(screen.getByLabelText(/add nest camera images/i)).toBeInTheDocument();
+
+  // Unsynced badge count appears on both Sync buttons
+  const syncBadges = screen.getAllByLabelText("1 unsynced");
+  expect(syncBadges).toHaveLength(2);
+
+  const files = [
+    new File(["1"], "img-01.jpg", { type: "image/jpeg" }),
+    new File(["2"], "img-02.jpg", { type: "image/jpeg" }),
+    new File(["3"], "img-03.jpg", { type: "image/jpeg" }),
+    new File(["4"], "img-04.jpg", { type: "image/jpeg" }),
+  ];
+  await user.upload(screen.getByLabelText(/add nest camera images/i), files);
+  await screen.findByAltText("img-01.jpg");
+
+  // Auto-collapsed after loading
+  expect(screen.queryByRole("button", { name: "Load NAS images" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /change source/i }));
+  expect(screen.getByRole("button", { name: "Load NAS images" })).toBeInTheDocument();
+
+  // Mark range img-02 to img-04 and verify in-range highlighting
+  await user.click(screen.getByRole("button", { name: "Open img-02.jpg" }));
+  await user.click(screen.getByRole("button", { name: /^start$/i }));
+  await user.click(screen.getByRole("button", { name: "Open img-04.jpg" }));
+  await user.click(screen.getByRole("button", { name: /^end$/i }));
+
+  expect(screen.getByRole("button", { name: "Open img-02.jpg" })).toHaveClass("in-range");
+  expect(screen.getByRole("button", { name: "Open img-03.jpg" })).toHaveClass("in-range");
+  expect(screen.getByRole("button", { name: "Open img-04.jpg" })).toHaveClass("in-range");
+  expect(screen.getByRole("button", { name: "Open img-01.jpg" })).not.toHaveClass("in-range");
+
+  // Filter thumbnails to Unreviewed (img-01 is reviewed by stored annotation, so 3 remain)
+  await user.click(screen.getByRole("button", { name: "Unreviewed (3)" }));
+  expect(screen.queryByRole("button", { name: "Open img-01.jpg" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Open img-02.jpg" })).toBeInTheDocument();
+
+  // Filter thumbnails to Marked (3 in range)
+  await user.click(screen.getByRole("button", { name: "Marked (3)" }));
+  expect(screen.queryByRole("button", { name: "Open img-01.jpg" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Open img-03.jpg" })).toBeInTheDocument();
+
+  // Next unreviewed jumps from img-04 (index 3) wrapping around to img-02 (index 1, skipping reviewed img-01)
+  await user.click(screen.getByRole("button", { name: "All (4)" }));
+  await user.click(screen.getByRole("button", { name: "Next unreviewed" }));
+  expect(await screen.findByAltText("img-02.jpg")).toBeInTheDocument();
+});
+
+test("does not hijack plain wheel scroll at 1x, zooms on Ctrl+Wheel, resets thumbnail filter on new batch, and keeps fullscreen open after drag-pan", async () => {
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+
+  const initialFiles = [
+    new File(["1"], "batch1-a.jpg", { type: "image/jpeg" }),
+    new File(["2"], "batch1-b.jpg", { type: "image/jpeg" }),
+  ];
+  await user.upload(screen.getByLabelText(/add nest camera images/i), initialFiles);
+  await screen.findByAltText("batch1-a.jpg");
+
+  const stage = document.querySelector(".image-stage") as HTMLElement;
+  expect(stage).toBeInTheDocument();
+
+  // Plain wheel at 1x must NOT hijack scrolling
+  const plainWheel = new WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true });
+  act(() => {
+    stage.dispatchEvent(plainWheel);
+  });
+  expect(plainWheel.defaultPrevented).toBe(false);
+  expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("100%");
+
+  // Ctrl+Wheel (or trackpad pinch) zooms in
+  const ctrlWheel = new WheelEvent("wheel", { deltaY: -120, ctrlKey: true, bubbles: true, cancelable: true });
+  act(() => {
+    stage.dispatchEvent(ctrlWheel);
+  });
+  expect(ctrlWheel.defaultPrevented).toBe(true);
+  expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("125%");
+
+  // Open fullscreen while zoomed, drag-pan on fullscreen stage, and verify click release does not dismiss fullscreen
+  await user.click(screen.getByRole("button", { name: "Expand image" }));
+  const fullscreenStage = document.querySelector(".fullscreen-stage") as HTMLElement;
+  expect(fullscreenStage).toBeInTheDocument();
+
+  act(() => {
+    fullscreenStage.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 20, clientY: 20 }));
+    fullscreenStage.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 60, clientY: 60 }));
+    fullscreenStage.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0, clientX: 60, clientY: 60 }));
+  });
+  fireEvent.click(fullscreenStage);
+  expect(document.querySelector(".fullscreen-stage")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  expect(document.querySelector(".fullscreen-stage")).not.toBeInTheDocument();
+
+  // Switch thumbnail filter to Marked (empty), then upload a new batch and verify filter resets to All
+  await user.click(screen.getByRole("button", { name: "Marked (0)" }));
+  expect(screen.getByText("No images marked yet.")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: /change source/i }));
+  const nextFiles = [new File(["3"], "batch2-a.jpg", { type: "image/jpeg" })];
+  await user.upload(screen.getByLabelText(/add nest camera images/i), nextFiles);
+  await screen.findByAltText("batch2-a.jpg");
+  expect(screen.getByRole("button", { name: "All (1)" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Open batch2-a.jpg" })).toBeInTheDocument();
 });

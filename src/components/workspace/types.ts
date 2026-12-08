@@ -1,0 +1,246 @@
+import { ANNOTATION_COLUMNS, type AnnotationRecord } from "@/lib/annotation-data";
+
+export type LocalImage = {
+  id: string;
+  name: string;
+  url: string;
+  size: number;
+  captureTime: string;
+  lastModified: number;
+  source: "local" | "synology";
+  path?: string;
+  thumbnailUrl?: string;
+};
+
+export type AnnotationDraft = {
+  cameraLocation: string;
+  cameraUnit: string;
+  retrievalDate: string;
+  category: string;
+  species: string;
+  age: string;
+  banded: string;
+  behavior: string;
+  quality: string;
+  reviewerName: string;
+  notes: string;
+};
+
+export type SyncStatus = "idle" | "syncing" | "success" | "error";
+
+export type SynologyListResponse = {
+  configured: boolean;
+  missing?: string[];
+  defaultFolder?: string;
+  images: Array<{
+    name: string;
+    path: string;
+    size: number;
+    captureTime: string;
+    url: string;
+    thumbnailUrl?: string;
+  }>;
+  message?: string;
+};
+
+export type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+};
+
+export type ThumbnailFilter = "all" | "unreviewed" | "marked";
+
+export type ImageAdjustments = {
+  brightness: number;
+  contrast: number;
+};
+
+export const DRAFT_STORAGE_KEY = "seabird-nestcam-draft-v1";
+export const ANNOTATIONS_STORAGE_KEY = "seabird-nestcam-annotations-v1";
+export const THUMBNAIL_WINDOW_SIZE = 48;
+export const PREFERRED_CATEGORY_ORDER = ["seabird", "native_bird", "predator"];
+
+export function todayInputValue() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function createDefaultDraft(): AnnotationDraft {
+  return {
+    cameraLocation: "",
+    cameraUnit: "",
+    retrievalDate: todayInputValue(),
+    category: "seabird",
+    species: "",
+    age: "",
+    banded: "",
+    behavior: "",
+    quality: "",
+    reviewerName: "",
+    notes: "",
+  };
+}
+
+export function normalizeDraft(raw: unknown): AnnotationDraft {
+  const defaults = createDefaultDraft();
+  if (!raw || typeof raw !== "object") return defaults;
+  const obj = raw as Record<string, unknown>;
+  const rawCategory = String(obj.category ?? obj.type ?? defaults.category);
+  return {
+    cameraLocation: String(obj.cameraLocation ?? obj.site ?? ""),
+    cameraUnit: String(obj.cameraUnit ?? obj.camera ?? ""),
+    retrievalDate: String(obj.retrievalDate ?? defaults.retrievalDate),
+    category: rawCategory ? rawCategory.toLowerCase() : defaults.category,
+    species: String(obj.species ?? ""),
+    age: String(obj.age ?? ""),
+    banded: String(obj.banded ?? ""),
+    behavior: String(obj.behavior ?? ""),
+    quality: String(obj.quality ?? ""),
+    reviewerName: String(obj.reviewerName ?? ""),
+    notes: String(obj.notes ?? ""),
+  };
+}
+
+export function normalizeAnnotationRecord(raw: unknown): AnnotationRecord | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  return {
+    "Start Filename": String(obj["Start Filename"] ?? ""),
+    "End Filename": String(obj["End Filename"] ?? ""),
+    "Camera Location": String(obj["Camera Location"] ?? obj.Site ?? ""),
+    "Camera Unit": String(obj["Camera Unit"] ?? obj.Camera ?? ""),
+    "Retrieval Date": String(obj["Retrieval Date"] ?? ""),
+    Category: String(obj.Category ?? obj.Type ?? ""),
+    Species: String(obj.Species ?? ""),
+    Age: String(obj.Age ?? ""),
+    Banded: String(obj.Banded ?? ""),
+    Behavior: String(obj.Behavior ?? ""),
+    Quality: String(obj.Quality ?? ""),
+    "Sequence Start Time": String(obj["Sequence Start Time"] ?? ""),
+    "Sequence End Time": String(obj["Sequence End Time"] ?? ""),
+    "Is Single Image": String(obj["Is Single Image"] ?? "false"),
+    "Reviewer Name": String(obj["Reviewer Name"] ?? ""),
+    Notes: String(obj.Notes ?? ""),
+  };
+}
+
+export function readStoredDraft(): AnnotationDraft {
+  if (typeof window === "undefined") return createDefaultDraft();
+  try {
+    const storedValue = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+    return storedValue ? normalizeDraft(JSON.parse(storedValue)) : createDefaultDraft();
+  } catch {
+    return createDefaultDraft();
+  }
+}
+
+export function readStoredAnnotations(): AnnotationRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const storedValue = window.localStorage.getItem(ANNOTATIONS_STORAGE_KEY);
+    if (!storedValue) return [];
+    const parsed = JSON.parse(storedValue);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(normalizeAnnotationRecord)
+      .filter((item): item is AnnotationRecord => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function writeStoredJson(key: string, value: unknown) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(key, JSON.stringify(value));
+}
+
+function padDatePart(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+export function formatDateTime(timestamp: number) {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(
+    date.getDate(),
+  )} ${padDatePart(date.getHours())}:${padDatePart(date.getMinutes())}:${padDatePart(
+    date.getSeconds(),
+  )}`;
+}
+
+export function isImageFile(file: File) {
+  return file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name);
+}
+
+export function isTypingTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+function csvEscape(value: string) {
+  if (!/[",\n]/.test(value)) {
+    return value;
+  }
+
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+export function makeCsv(records: AnnotationRecord[]) {
+  const header = ANNOTATION_COLUMNS.join(",");
+  const rows = records.map((record) =>
+    ANNOTATION_COLUMNS.map((column) => csvEscape(record[column] ?? "")).join(","),
+  );
+  return [header, ...rows].join("\n");
+}
+
+export function compactFileName(fileName: string, maxLength = 36) {
+  if (fileName.length <= maxLength) {
+    return fileName;
+  }
+
+  const extensionIndex = fileName.lastIndexOf(".");
+  const extension = extensionIndex > 0 ? fileName.slice(extensionIndex) : "";
+  const baseName = extensionIndex > 0 ? fileName.slice(0, extensionIndex) : fileName;
+  const availableLength = Math.max(0, maxLength - extension.length - 3);
+  return `${baseName.slice(0, availableLength)}...${extension}`;
+}
+
+export function getMissingFields(draft: AnnotationDraft) {
+  const requiredFields: Array<[string, string]> = [
+    ["Camera Location", draft.cameraLocation],
+    ["Camera Unit", draft.cameraUnit],
+    ["Retrieval Date", draft.retrievalDate],
+    ["Reviewer Name", draft.reviewerName],
+  ];
+
+  if (!draft.quality.trim()) {
+    requiredFields.push(["Species", draft.species], ["Behavior", draft.behavior]);
+  }
+
+  return requiredFields
+    .filter(([, fieldValue]) => !fieldValue.trim())
+    .map(([fieldName]) => fieldName);
+}
+
+export function recordToDraft(record: AnnotationRecord): AnnotationDraft {
+  return {
+    cameraLocation: record["Camera Location"],
+    cameraUnit: record["Camera Unit"],
+    retrievalDate: record["Retrieval Date"],
+    category: record.Category && record.Category !== "quality" ? record.Category : "seabird",
+    species: record.Species,
+    age: record.Age,
+    banded: record.Banded,
+    behavior: record.Behavior,
+    quality: record.Quality,
+    reviewerName: record["Reviewer Name"],
+    notes: record.Notes,
+  };
+}

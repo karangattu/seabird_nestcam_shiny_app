@@ -68,7 +68,7 @@ export function EditableListCard({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={searchPlaceholder || `Filter ${columnHeader.toLowerCase()}...`}
-            style={{ padding: "5px 9px", fontSize: "0.82rem", borderRadius: "6px", border: "1px solid var(--line)", minWidth: "170px" }}
+            style={{ padding: "5px 9px", fontSize: "0.82rem", borderRadius: "6px", border: "1px solid var(--line)", minWidth: "170px", background: "var(--surface)", color: "var(--ink)" }}
           />
         )}
       </div>

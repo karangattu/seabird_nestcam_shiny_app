@@ -1,19 +1,23 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { initDynamicSupabase, supabase } from "./supabase";
 
 describe("supabase client initialization", () => {
-  test("creates a client proxy and supports dynamic reinitialization", () => {
-    expect(supabase).toBeDefined();
-    expect(typeof supabase.from).toBe("function");
+  test("routes queries to the dynamically configured URL and ignores empty overrides", async () => {
+    const requestedUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        requestedUrls.push(String(input));
+        return Response.json([]);
+      }),
+    );
 
     initDynamicSupabase("https://custom-project.supabase.co", "custom-publishable-key");
-    expect(supabase).toBeDefined();
-    expect(typeof supabase.from).toBe("function");
-  });
+    await supabase.from("cameras").select("*");
+    expect(requestedUrls.at(-1)).toMatch(/^https:\/\/custom-project\.supabase\.co\/rest\/v1\/cameras/);
 
-  test("ignores empty or invalid urls during dynamic initialization", () => {
     initDynamicSupabase("", "");
-    expect(supabase).toBeDefined();
-    expect(typeof supabase.from).toBe("function");
+    await supabase.from("cameras").select("*");
+    expect(requestedUrls.at(-1)).toMatch(/^https:\/\/custom-project\.supabase\.co\/rest\/v1\/cameras/);
   });
 });

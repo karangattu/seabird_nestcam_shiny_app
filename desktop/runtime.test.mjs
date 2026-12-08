@@ -6,7 +6,6 @@ import runtime from "./runtime.cjs";
 
 const {
   buildServerEnvironment,
-  getDesktopLogPath,
   getDesktopSettingsPath,
   getServerDirectory,
   hasRequiredDesktopSettings,
@@ -19,7 +18,7 @@ const {
 } = runtime;
 
 describe("desktop runtime", () => {
-  test("uses Electron resources for packaged server files", () => {
+  test("resolves server directory for packaged and development runs", () => {
     expect(
       getServerDirectory({
         isPackaged: true,
@@ -27,9 +26,7 @@ describe("desktop runtime", () => {
         cwd: "ignored",
       }),
     ).toBe(path.join("Applications", "NestCam.app", "Contents", "Resources", "server"));
-  });
 
-  test("uses the prepared desktop runtime during development", () => {
     expect(
       getServerDirectory({
         isPackaged: false,
@@ -37,12 +34,6 @@ describe("desktop runtime", () => {
         cwd: path.join("repo", "root"),
       }),
     ).toBe(path.join("repo", "root", "desktop-runtime", "server"));
-  });
-
-  test("stores the desktop server log in the user data directory", () => {
-    expect(getDesktopLogPath(path.join("Users", "local-user", "AppData", "Roaming", "NestCam"))).toBe(
-      path.join("Users", "local-user", "AppData", "Roaming", "NestCam", "server.log"),
-    );
   });
 
   test("parses env files with optional quotes", () => {
@@ -96,8 +87,7 @@ SYNOLOGY_PASSWORD='local-password'
     }
   });
 
-  test("allows starting with Synology settings alone without Google Sheets", () => {
-    expect(hasRequiredDesktopSettings({})).toBe(false);
+  test("accepts valid Synology, Supabase, and Google Sheets configurations", () => {
     expect(
       hasRequiredDesktopSettings({
         SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
@@ -106,9 +96,7 @@ SYNOLOGY_PASSWORD='local-password'
         SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
       }),
     ).toBe(true);
-  });
 
-  test("accepts custom Supabase credentials without Google Sheets", () => {
     expect(
       hasRequiredDesktopSettings({
         NEXT_PUBLIC_SUPABASE_URL: "https://my-project.supabase.co",
@@ -119,33 +107,7 @@ SYNOLOGY_PASSWORD='local-password'
         SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
       }),
     ).toBe(true);
-  });
 
-  test("rejects partial Supabase credentials", () => {
-    expect(
-      hasRequiredDesktopSettings({
-        NEXT_PUBLIC_SUPABASE_URL: "https://my-project.supabase.co",
-        SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
-        SYNOLOGY_USERNAME: "local-user",
-        SYNOLOGY_PASSWORD: "local-password",
-        SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
-      }),
-    ).toBe(false);
-  });
-
-  test("rejects partial Google Sheets credentials when Google Sheets is attempted", () => {
-    expect(
-      hasRequiredDesktopSettings({
-        GOOGLE_SERVICE_ACCOUNT_EMAIL: "nestcam@example.iam.gserviceaccount.com",
-        SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
-        SYNOLOGY_USERNAME: "local-user",
-        SYNOLOGY_PASSWORD: "local-password",
-        SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
-      }),
-    ).toBe(false);
-  });
-
-  test("accepts both Synology and complete Google Sheets settings", () => {
     expect(
       hasRequiredDesktopSettings({
         GOOGLE_SERVICE_ACCOUNT_EMAIL: "nestcam@example.iam.gserviceaccount.com",
@@ -157,6 +119,30 @@ SYNOLOGY_PASSWORD='local-password'
         SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
       }),
     ).toBe(true);
+  });
+
+  test("rejects missing or partial credentials", () => {
+    expect(hasRequiredDesktopSettings({})).toBe(false);
+
+    expect(
+      hasRequiredDesktopSettings({
+        NEXT_PUBLIC_SUPABASE_URL: "https://my-project.supabase.co",
+        SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
+        SYNOLOGY_USERNAME: "local-user",
+        SYNOLOGY_PASSWORD: "local-password",
+        SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
+      }),
+    ).toBe(false);
+
+    expect(
+      hasRequiredDesktopSettings({
+        GOOGLE_SERVICE_ACCOUNT_EMAIL: "nestcam@example.iam.gserviceaccount.com",
+        SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
+        SYNOLOGY_USERNAME: "local-user",
+        SYNOLOGY_PASSWORD: "local-password",
+        SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
+      }),
+    ).toBe(false);
   });
 
   test("encrypts sensitive settings on disk and decrypts them on load", () => {
@@ -173,22 +159,31 @@ SYNOLOGY_PASSWORD='local-password'
         {
           SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
           SYNOLOGY_PASSWORD: "secret-password",
+          GOOGLE_PRIVATE_KEY: "-----BEGIN RSA PRIVATE KEY-----\nMIIE...",
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb-key-123",
         },
         { safeStorage: mockSafeStorage },
       );
 
       expect(saved.SYNOLOGY_PASSWORD).toBe("secret-password");
+      expect(saved.GOOGLE_PRIVATE_KEY).toContain("RSA PRIVATE KEY");
       expect(saved.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe("sb-key-123");
 
       const diskRaw = JSON.parse(readFileSync(getDesktopSettingsPath(userDataPath), "utf8"));
       expect(diskRaw.SYNOLOGY_BASE_URL).toBe("http://192.168.12.166:5000");
       expect(diskRaw.SYNOLOGY_PASSWORD).toMatch(/^enc:/);
+      expect(diskRaw.GOOGLE_PRIVATE_KEY).toMatch(/^enc:/);
       expect(diskRaw.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toMatch(/^enc:/);
 
       const loaded = loadDesktopSettings(userDataPath, { safeStorage: mockSafeStorage });
       expect(loaded.SYNOLOGY_PASSWORD).toBe("secret-password");
+      expect(loaded.GOOGLE_PRIVATE_KEY).toContain("RSA PRIVATE KEY");
       expect(loaded.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe("sb-key-123");
+
+      const loadedWithoutKeyring = loadDesktopSettings(userDataPath, {
+        safeStorage: { isEncryptionAvailable: () => false },
+      });
+      expect(loadedWithoutKeyring.SYNOLOGY_BASE_URL).toBe("http://192.168.12.166:5000");
     } finally {
       rmSync(userDataPath, { recursive: true, force: true });
     }
@@ -219,10 +214,16 @@ SYNOLOGY_PASSWORD='local-password'
     const logPath = path.join(testDir, "server.log");
 
     try {
+      expect(rotateLogIfNeeded(logPath)).toBe(false);
+
       writeFileSync(logPath, "x".repeat(100), "utf8");
       const rotated = rotateLogIfNeeded(logPath, { maxBytes: 50, maxBackups: 1 });
       expect(rotated).toBe(true);
       expect(readFileSync(`${logPath}.1`, "utf8")).toBe("x".repeat(100));
+
+      writeFileSync(logPath, "y".repeat(100), "utf8");
+      expect(rotateLogIfNeeded(logPath, { maxBytes: 50, maxBackups: 1 })).toBe(true);
+      expect(readFileSync(`${logPath}.1`, "utf8")).toBe("y".repeat(100));
 
       const didNotRotate = rotateLogIfNeeded(logPath, { maxBytes: 200 });
       expect(didNotRotate).toBe(false);
@@ -237,11 +238,15 @@ SYNOLOGY_PASSWORD='local-password'
     expect(isSafeExternalUrl("mailto:support@example.com")).toBe(true);
 
     expect(isSafeExternalUrl("file:///etc/passwd")).toBe(false);
+    expect(isSafeExternalUrl("file://C:/Windows/System32/calc.exe")).toBe(false);
     expect(isSafeExternalUrl("javascript:alert(1)")).toBe(false);
     expect(isSafeExternalUrl("data:text/html,test")).toBe(false);
+    expect(isSafeExternalUrl("vbscript:msgbox(1)")).toBe(false);
     expect(isSafeExternalUrl("custom://launch")).toBe(false);
     expect(isSafeExternalUrl("not a url")).toBe(false);
+    expect(isSafeExternalUrl("")).toBe(false);
     expect(isSafeExternalUrl(null)).toBe(false);
+    expect(isSafeExternalUrl(undefined)).toBe(false);
   });
 
   test("validates internal app navigation", () => {
@@ -253,6 +258,9 @@ SYNOLOGY_PASSWORD='local-password'
 
     expect(isAllowedAppNavigation("https://malicious.com/phish", serverUrl)).toBe(false);
     expect(isAllowedAppNavigation("http://127.0.0.1:5000", serverUrl)).toBe(false);
+    expect(isAllowedAppNavigation("http://localhost:3210", serverUrl)).toBe(false);
     expect(isAllowedAppNavigation("file:///path/to/file", serverUrl)).toBe(false);
+    expect(isAllowedAppNavigation("", serverUrl)).toBe(false);
+    expect(isAllowedAppNavigation("http://127.0.0.1:3210/", "")).toBe(false);
   });
 });

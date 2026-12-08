@@ -3,21 +3,12 @@
 import {
   Camera,
   Check,
-  ChevronLeft,
-  ChevronRight,
   CirclePlay,
-  CircleStop,
   Download,
-  ImageIcon,
-  Maximize,
   MonitorDown,
-  Pencil,
   RefreshCw,
   Server,
   Settings,
-  Trash2,
-  TriangleAlert,
-  Undo2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -26,255 +17,41 @@ import { fetchReviewedMarkers } from "@/lib/annotation-queries";
 import { CHOICE_TABLES, subscribeToDatabaseChanges } from "@/lib/realtime";
 import { logAuditEvent } from "@/lib/audit-logger";
 import {
-  ANNOTATION_COLUMNS,
   buildSpeciesCodeMap,
-  formatCategoryLabel,
-  formatSpeciesLabel,
   type AnnotationRecord,
   type DynamicChoices,
   fallbackChoices,
 } from "@/lib/annotation-data";
 import { AppLogo } from "@/components/AppLogo";
-import { NasFolderPicker } from "@/components/NasFolderPicker";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
-
-type LocalImage = {
-  id: string;
-  name: string;
-  url: string;
-  size: number;
-  captureTime: string;
-  lastModified: number;
-  source: "local" | "synology";
-  path?: string;
-  thumbnailUrl?: string;
-};
-
-type AnnotationDraft = {
-  cameraLocation: string;
-  cameraUnit: string;
-  retrievalDate: string;
-  category: string;
-  species: string;
-  age: string;
-  banded: string;
-  behavior: string;
-  quality: string;
-  reviewerName: string;
-  notes: string;
-};
-
-type SyncStatus = "idle" | "syncing" | "success" | "error";
-
-type SynologyListResponse = {
-  configured: boolean;
-  missing?: string[];
-  defaultFolder?: string;
-  images: Array<{
-    name: string;
-    path: string;
-    size: number;
-    captureTime: string;
-    url: string;
-    thumbnailUrl?: string;
-  }>;
-  message?: string;
-};
-
-type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-};
-
-const DRAFT_STORAGE_KEY = "seabird-nestcam-draft-v1";
-const ANNOTATIONS_STORAGE_KEY = "seabird-nestcam-annotations-v1";
-const THUMBNAIL_WINDOW_SIZE = 48;
-const PREFERRED_CATEGORY_ORDER = ["seabird", "native_bird", "predator"];
-
-function todayInputValue() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function createDefaultDraft(): AnnotationDraft {
-  return {
-    cameraLocation: "",
-    cameraUnit: "",
-    retrievalDate: todayInputValue(),
-    category: "seabird",
-    species: "",
-    age: "",
-    banded: "",
-    behavior: "",
-    quality: "",
-    reviewerName: "",
-    notes: "",
-  };
-}
-
-function normalizeDraft(raw: unknown): AnnotationDraft {
-  const defaults = createDefaultDraft();
-  if (!raw || typeof raw !== "object") return defaults;
-  const obj = raw as Record<string, unknown>;
-  const rawCategory = String(obj.category ?? obj.type ?? defaults.category);
-  return {
-    cameraLocation: String(obj.cameraLocation ?? obj.site ?? ""),
-    cameraUnit: String(obj.cameraUnit ?? obj.camera ?? ""),
-    retrievalDate: String(obj.retrievalDate ?? defaults.retrievalDate),
-    category: rawCategory ? rawCategory.toLowerCase() : defaults.category,
-    species: String(obj.species ?? ""),
-    age: String(obj.age ?? ""),
-    banded: String(obj.banded ?? ""),
-    behavior: String(obj.behavior ?? ""),
-    quality: String(obj.quality ?? ""),
-    reviewerName: String(obj.reviewerName ?? ""),
-    notes: String(obj.notes ?? ""),
-  };
-}
-
-function normalizeAnnotationRecord(raw: unknown): AnnotationRecord | null {
-  if (!raw || typeof raw !== "object") return null;
-  const obj = raw as Record<string, unknown>;
-  return {
-    "Start Filename": String(obj["Start Filename"] ?? ""),
-    "End Filename": String(obj["End Filename"] ?? ""),
-    "Camera Location": String(obj["Camera Location"] ?? obj.Site ?? ""),
-    "Camera Unit": String(obj["Camera Unit"] ?? obj.Camera ?? ""),
-    "Retrieval Date": String(obj["Retrieval Date"] ?? ""),
-    Category: String(obj.Category ?? obj.Type ?? ""),
-    Species: String(obj.Species ?? ""),
-    Age: String(obj.Age ?? ""),
-    Banded: String(obj.Banded ?? ""),
-    Behavior: String(obj.Behavior ?? ""),
-    Quality: String(obj.Quality ?? ""),
-    "Sequence Start Time": String(obj["Sequence Start Time"] ?? ""),
-    "Sequence End Time": String(obj["Sequence End Time"] ?? ""),
-    "Is Single Image": String(obj["Is Single Image"] ?? "false"),
-    "Reviewer Name": String(obj["Reviewer Name"] ?? ""),
-    Notes: String(obj.Notes ?? ""),
-  };
-}
-
-function readStoredDraft(): AnnotationDraft {
-  if (typeof window === "undefined") return createDefaultDraft();
-  try {
-    const storedValue = window.localStorage.getItem(DRAFT_STORAGE_KEY);
-    return storedValue ? normalizeDraft(JSON.parse(storedValue)) : createDefaultDraft();
-  } catch {
-    return createDefaultDraft();
-  }
-}
-
-function readStoredAnnotations(): AnnotationRecord[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const storedValue = window.localStorage.getItem(ANNOTATIONS_STORAGE_KEY);
-    if (!storedValue) return [];
-    const parsed = JSON.parse(storedValue);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map(normalizeAnnotationRecord)
-      .filter((item): item is AnnotationRecord => item !== null);
-  } catch {
-    return [];
-  }
-}
-
-function writeStoredJson(key: string, value: unknown) {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(key, JSON.stringify(value));
-}
-
-function padDatePart(value: number) {
-  return String(value).padStart(2, "0");
-}
-
-function formatDateTime(timestamp: number) {
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(
-    date.getDate(),
-  )} ${padDatePart(date.getHours())}:${padDatePart(date.getMinutes())}:${padDatePart(
-    date.getSeconds(),
-  )}`;
-}
-
-function isImageFile(file: File) {
-  return file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name);
-}
-
-function isTypingTarget(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  );
-}
-
-function csvEscape(value: string) {
-  if (!/[",\n]/.test(value)) {
-    return value;
-  }
-
-  return `"${value.replace(/"/g, '""')}"`;
-}
-
-function makeCsv(records: AnnotationRecord[]) {
-  const header = ANNOTATION_COLUMNS.join(",");
-  const rows = records.map((record) =>
-    ANNOTATION_COLUMNS.map((column) => csvEscape(record[column] ?? "")).join(","),
-  );
-  return [header, ...rows].join("\n");
-}
-
-function compactFileName(fileName: string, maxLength = 36) {
-  if (fileName.length <= maxLength) {
-    return fileName;
-  }
-
-  const extensionIndex = fileName.lastIndexOf(".");
-  const extension = extensionIndex > 0 ? fileName.slice(extensionIndex) : "";
-  const baseName = extensionIndex > 0 ? fileName.slice(0, extensionIndex) : fileName;
-  const availableLength = Math.max(0, maxLength - extension.length - 3);
-  return `${baseName.slice(0, availableLength)}...${extension}`;
-}
-
-function getMissingFields(draft: AnnotationDraft) {
-  const requiredFields: Array<[string, string]> = [
-    ["Camera Location", draft.cameraLocation],
-    ["Camera Unit", draft.cameraUnit],
-    ["Retrieval Date", draft.retrievalDate],
-    ["Reviewer Name", draft.reviewerName],
-  ];
-
-  if (!draft.quality.trim()) {
-    requiredFields.push(["Species", draft.species], ["Behavior", draft.behavior]);
-  }
-
-  return requiredFields
-    .filter(([, fieldValue]) => !fieldValue.trim())
-    .map(([fieldName]) => fieldName);
-}
-
-function recordToDraft(record: AnnotationRecord): AnnotationDraft {
-  return {
-    cameraLocation: record["Camera Location"],
-    cameraUnit: record["Camera Unit"],
-    retrievalDate: record["Retrieval Date"],
-    category: record.Category && record.Category !== "quality" ? record.Category : "seabird",
-    species: record.Species,
-    age: record.Age,
-    banded: record.Banded,
-    behavior: record.Behavior,
-    quality: record.Quality,
-    reviewerName: record["Reviewer Name"],
-    notes: record.Notes,
-  };
-}
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { AnnotationForm } from "@/components/workspace/AnnotationForm";
+import { ImageSourcePanel } from "@/components/workspace/ImageSourcePanel";
+import { ImageViewer } from "@/components/workspace/ImageViewer";
+import { SavedAnnotationsTable } from "@/components/workspace/SavedAnnotationsTable";
+import { ThumbnailStrip } from "@/components/workspace/ThumbnailStrip";
+import {
+  ANNOTATIONS_STORAGE_KEY,
+  compactFileName,
+  createDefaultDraft,
+  DRAFT_STORAGE_KEY,
+  formatDateTime,
+  getMissingFields,
+  isImageFile,
+  isTypingTarget,
+  makeCsv,
+  PREFERRED_CATEGORY_ORDER,
+  readStoredAnnotations,
+  readStoredDraft,
+  recordToDraft,
+  todayInputValue,
+  writeStoredJson,
+  type AnnotationDraft,
+  type BeforeInstallPromptEvent,
+  type LocalImage,
+  type SyncStatus,
+  type SynologyListResponse,
+} from "@/components/workspace/types";
 
 export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () => void }) {
   const [images, setImages] = useState<LocalImage[]>([]);
@@ -284,6 +61,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const [sequenceStartTime, setSequenceStartTime] = useState("");
   const [sequenceEndTime, setSequenceEndTime] = useState("");
   const [isSingleImage, setIsSingleImage] = useState(false);
+  const [isSourceExpanded, setIsSourceExpanded] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState("");
   const [draft, setDraft] = useState<AnnotationDraft>(() => readStoredDraft());
   const [annotations, setAnnotations] = useState<AnnotationRecord[]>(() => readStoredAnnotations());
@@ -326,7 +105,6 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [syncMessage, setSyncMessage] = useState("");
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [editingAnnotationIndex, setEditingAnnotationIndex] = useState<number | null>(null);
   const [synologyFolder, setSynologyFolder] = useState("");
@@ -430,26 +208,6 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const editingAnnotation = editingAnnotationIndex === null ? null : annotations[editingAnnotationIndex];
   const canSubmitAnnotation = editingAnnotation ? missingFields.length === 0 : canSave;
 
-  useEffect(() => {
-    const next = images[currentIndex + 1];
-    if (next?.source === "synology") {
-      const preload = new Image();
-      preload.src = next.url;
-    }
-  }, [images, currentIndex]);
-
-  const visibleImages = useMemo(() => {
-    const halfWindow = Math.floor(THUMBNAIL_WINDOW_SIZE / 2);
-    const firstIndex = Math.max(0, currentIndex - halfWindow);
-    const lastIndex = Math.min(images.length, firstIndex + THUMBNAIL_WINDOW_SIZE);
-    const adjustedFirstIndex = Math.max(0, lastIndex - THUMBNAIL_WINDOW_SIZE);
-
-    return images.slice(adjustedFirstIndex, lastIndex).map((image, offset) => ({
-      image,
-      imageIndex: adjustedFirstIndex + offset,
-    }));
-  }, [currentIndex, images]);
-
   const selectedRangeLabel = useMemo(() => {
     if (markedStartIndex === null || markedEndIndex === null) {
       if (editingAnnotation) {
@@ -473,6 +231,11 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     () => annotations.map((annotation, annotationIndex) => ({ annotation, annotationIndex })).slice(-8).reverse(),
     [annotations],
   );
+
+  const sourceLabel = useMemo(() => {
+    if (!images.length) return "No source";
+    return images[0]?.source === "synology" ? "Synology NAS" : "Local files";
+  }, [images]);
 
   const clearObjectUrls = useCallback(() => {
     objectUrlsRef.current.forEach((objectUrl) => URL.revokeObjectURL(objectUrl));
@@ -509,6 +272,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
       setImages(nextImages);
       setCurrentIndex(0);
+      setIsPlaying(false);
+      setIsSourceExpanded(nextImages.length === 0);
       resetMarks();
     },
     [clearObjectUrls, resetMarks],
@@ -527,6 +292,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       return;
     }
 
+    setIsPlaying(false);
     setMarkedStartIndex((previousIndex) => {
       if (previousIndex === currentIndex) {
         setSequenceStartTime("");
@@ -543,6 +309,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       return;
     }
 
+    setIsPlaying(false);
     setMarkedEndIndex((previousIndex) => {
       if (previousIndex === currentIndex) {
         setSequenceEndTime("");
@@ -559,6 +326,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       return;
     }
 
+    setIsPlaying(false);
     setIsSingleImage((previousValue) => {
       const nextValue = !previousValue;
       if (nextValue) {
@@ -605,20 +373,21 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       }
 
       clearObjectUrls();
-      setImages(
-        result.images.map((image, imageIndex) => ({
-          id: `synology-${image.path}-${imageIndex}`,
-          name: image.name,
-          url: image.url,
-          thumbnailUrl: image.thumbnailUrl,
-          size: image.size,
-          captureTime: image.captureTime,
-          lastModified: 0,
-          source: "synology" as const,
-          path: image.path,
-        })),
-      );
+      const loadedImages = result.images.map((image, imageIndex) => ({
+        id: `synology-${image.path}-${imageIndex}`,
+        name: image.name,
+        url: image.url,
+        thumbnailUrl: image.thumbnailUrl,
+        size: image.size,
+        captureTime: image.captureTime,
+        lastModified: 0,
+        source: "synology" as const,
+        path: image.path,
+      }));
+      setImages(loadedImages);
       setCurrentIndex(0);
+      setIsPlaying(false);
+      setIsSourceExpanded(loadedImages.length === 0);
       resetMarks();
       if (!synologyFolder && result.defaultFolder) {
         setSynologyFolder(result.defaultFolder);
@@ -914,6 +683,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     clearObjectUrls();
     setImages([]);
     setCurrentIndex(0);
+    setIsPlaying(false);
+    setIsSourceExpanded(true);
     setAnnotations([]);
     setEditingAnnotationIndex(null);
     setSelectedTemplate("");
@@ -953,6 +724,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
   useEffect(() => clearObjectUrls, [clearObjectUrls]);
 
+  // Preserve exact power-user keyboard shortcuts (←, →, S, E, I).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) {
@@ -965,9 +737,11 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
       if (event.key === "ArrowLeft") {
         event.preventDefault();
+        setIsPlaying(false);
         goToPreviousImage();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
+        setIsPlaying(false);
         goToNextImage();
       } else if (event.key.toLowerCase() === "s") {
         event.preventDefault();
@@ -1000,6 +774,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
             </div>
           </div>
           <div className="topbar-actions">
+            <ThemeToggle />
             {onOpenDashboard ? (
               <button className="button button-ghost" type="button" onClick={onOpenDashboard} title="Manage settings and dropdowns">
                 <Settings size={20} aria-hidden="true" />
@@ -1029,6 +804,11 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
             >
               <RefreshCw size={20} aria-hidden="true" />
               {syncStatus === "syncing" ? "Syncing" : "Sync"}
+              {annotations.length > 0 && syncStatus !== "syncing" ? (
+                <span className="sync-count-badge" aria-label={`${annotations.length} unsynced`}>
+                  {annotations.length}
+                </span>
+              ) : null}
             </button>
           </div>
         </header>
@@ -1058,519 +838,88 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               </div>
             </div>
 
-            <label
-              className="file-drop"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                handleFilesSelected(event.dataTransfer.files);
+            <ImageSourcePanel
+              imageCount={images.length}
+              sourceLabel={sourceLabel}
+              isExpanded={isSourceExpanded}
+              onToggleExpanded={() => setIsSourceExpanded((prev) => !prev)}
+              onFilesSelected={handleFilesSelected}
+              synologyFolder={synologyFolder}
+              onSynologyFolderChange={setSynologyFolder}
+              synologyLimit={synologyLimit}
+              onSynologyLimitChange={setSynologyLimit}
+              isLoadingSynology={isLoadingSynology}
+              onLoadSynologyImages={loadSynologyImages}
+            />
+
+            <ImageViewer
+              images={images}
+              currentIndex={currentIndex}
+              currentImage={currentImage}
+              markedStartIndex={markedStartIndex}
+              markedEndIndex={markedEndIndex}
+              isSingleImage={isSingleImage}
+              hasMarkedRange={hasMarkedRange}
+              selectedRangeLabel={selectedRangeLabel}
+              isPlaying={isPlaying}
+              onPlayingChange={setIsPlaying}
+              onPreviousImage={goToPreviousImage}
+              onNextImage={goToNextImage}
+              onMarkStart={markStart}
+              onMarkEnd={markEnd}
+              onToggleSingleImage={toggleSingleImage}
+              onResetMarks={resetMarks}
+            />
+
+            <ThumbnailStrip
+              images={images}
+              currentIndex={currentIndex}
+              markedStartIndex={markedStartIndex}
+              markedEndIndex={markedEndIndex}
+              reviewedNames={reviewedNames}
+              onSelectIndex={(index) => {
+                setIsPlaying(false);
+                setCurrentIndex(index);
               }}
-            >
-              <input
-                className="file-input"
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(event) => {
-                  if (event.currentTarget.files) {
-                    handleFilesSelected(event.currentTarget.files);
-                    event.currentTarget.value = "";
-                  }
-                }}
-              />
-              <Camera size={26} aria-hidden="true" />
-              <span className="file-drop-title">Add nest camera images</span>
-              <span className="file-drop-meta">
-                {images.length ? `${images.length} files loaded` : "JPG, PNG, or WebP"}
-              </span>
-            </label>
-
-            <div className="source-panel" aria-label="Synology NAS image source">
-              <div className="source-panel-title">
-                <Server size={20} aria-hidden="true" />
-                <span>Synology NAS</span>
-              </div>
-              <div className="nas-folder-source">
-                <label>
-                  Folder path
-                  <input
-                    value={synologyFolder}
-                    onChange={(event) => setSynologyFolder(event.currentTarget.value)}
-                    placeholder="Use the saved starting folder"
-                  />
-                </label>
-                <NasFolderPicker value={synologyFolder} onChange={setSynologyFolder} disabled={isLoadingSynology} />
-              </div>
-              <label>
-                Max images
-                <input
-                  min={1}
-                  max={2000}
-                  type="number"
-                  value={synologyLimit}
-                  onChange={(event) => setSynologyLimit(Number(event.currentTarget.value) || 300)}
-                />
-              </label>
-              <button
-                className="button button-ghost"
-                type="button"
-                onClick={loadSynologyImages}
-                disabled={isLoadingSynology}
-              >
-                <Server size={20} aria-hidden="true" />
-                {isLoadingSynology ? "Loading" : "Load NAS images"}
-              </button>
-            </div>
-
-            <div className="viewer-panel">
-              <div className="viewer-toolbar">
-                <button
-                  className="icon-button"
-                  type="button"
-                  onClick={goToPreviousImage}
-                  disabled={currentIndex === 0}
-                  title="Previous image"
-                  aria-label="Previous image"
-                >
-                  <ChevronLeft size={20} aria-hidden="true" />
-                </button>
-                <div className="file-readout">
-                  <strong>{currentImage ? compactFileName(currentImage.name, 54) : "No image selected"}</strong>
-                  <span>{currentImage?.captureTime || "Load images to begin"}</span>
-                </div>
-                <button
-                  className="icon-button"
-                  type="button"
-                  onClick={goToNextImage}
-                  disabled={!images.length || currentIndex >= images.length - 1}
-                  title="Next image"
-                  aria-label="Next image"
-                >
-                  <ChevronRight size={20} aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="image-stage">
-                {currentImage ? (
-                  <img
-                    className="viewer-image viewer-image--contain"
-                    src={currentImage.url}
-                    alt={currentImage.name}
-                    decoding="async"
-                    onDoubleClick={() => setIsFullscreen(true)}
-                  />
-                ) : (
-                  <div className="empty-state">
-                    <AppLogo size={160} />
-                    <strong>Ready for review</strong>
-                    <span>Local files stay in the browser until synced.</span>
-                  </div>
-                )}
-                {currentImage ? (
-                  <button
-                    className="stage-expand"
-                    type="button"
-                    onClick={() => setIsFullscreen(true)}
-                    title="Expand image"
-                    aria-label="Expand image"
-                  >
-                    <Maximize size={20} aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="marking-bar" aria-label="Sequence markings">
-                <button
-                  className={`mark-button ${markedStartIndex === currentIndex ? "active start" : ""}`}
-                  type="button"
-                  onClick={markStart}
-                  disabled={!currentImage || isSingleImage}
-                  title="Mark sequence start"
-                >
-                  <CirclePlay size={20} aria-hidden="true" />
-                  Start
-                </button>
-                <button
-                  className={`mark-button ${markedEndIndex === currentIndex ? "active end" : ""}`}
-                  type="button"
-                  onClick={markEnd}
-                  disabled={!currentImage || isSingleImage}
-                  title="Mark sequence end"
-                >
-                  <CircleStop size={20} aria-hidden="true" />
-                  End
-                </button>
-                <button
-                  className={`mark-button ${isSingleImage ? "active single" : ""}`}
-                  type="button"
-                  onClick={toggleSingleImage}
-                  disabled={!currentImage}
-                  title="Mark single image observation"
-                >
-                  <ImageIcon size={20} aria-hidden="true" />
-                  Single
-                </button>
-              </div>
-
-              <div className="range-strip">
-                <span>{selectedRangeLabel}</span>
-                <button type="button" onClick={resetMarks} disabled={!hasMarkedRange}>
-                  Reset marks
-                </button>
-              </div>
-            </div>
-
-            <div className="thumbnail-grid" aria-label="Loaded image thumbnails">
-              {visibleImages.map(({ image, imageIndex }) => {
-                const isCurrent = imageIndex === currentIndex;
-                const isStart = imageIndex === markedStartIndex;
-                const isEnd = imageIndex === markedEndIndex;
-                const isReviewed = reviewedNames.has(image.name);
-
-                return (
-                  <button
-                    className={`thumbnail ${isCurrent ? "current" : ""}`}
-                    key={image.id}
-                    type="button"
-                    onClick={() => setCurrentIndex(imageIndex)}
-                    title={image.name}
-                    aria-label={`Open ${image.name}`}
-                  >
-                    <img
-                      src={image.thumbnailUrl ?? image.url}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      onError={(event) => {
-                        if (event.currentTarget.getAttribute("src") !== image.url) event.currentTarget.src = image.url;
-                      }}
-                    />
-                    <span className="thumbnail-index">{imageIndex + 1}</span>
-                    {isStart || isEnd || isReviewed ? (
-                      <span className={`thumbnail-badge ${isStart ? "start" : isEnd ? "end" : "reviewed"}`}>
-                        {isStart ? (
-                          <CirclePlay size={14} aria-hidden="true" />
-                        ) : isEnd ? (
-                          <CircleStop size={14} aria-hidden="true" />
-                        ) : (
-                          <Check size={14} aria-hidden="true" />
-                        )}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
+            />
           </section>
 
-          <aside className="annotation-panel" aria-label="Annotation details">
-            <div className="panel-header">
-              <div>
-                <span className="eyebrow">Annotation</span>
-                <h2>Details</h2>
-              </div>
-              <button
-                className="button button-secondary"
-                style={{ minHeight: "32px", height: "32px", fontSize: "0.82rem" }}
-                type="button"
-                onClick={resetForm}
-                title="Reset active form inputs"
-              >
-                Reset Form
-              </button>
-            </div>
-
-            <div className="form-grid">
-              <label>
-                Template
-                <select value={selectedTemplate} onChange={(event) => handleTemplateChange(event.currentTarget.value)}>
-                  <option value="">No template</option>
-                  {choices.templates.map((template) => (
-                    <option key={template.label} value={template.label}>
-                      {template.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="inline-fields">
-                <label>
-                  Camera Location
-                  <select value={draft.cameraLocation} onChange={(event) => updateDraft({ cameraLocation: event.currentTarget.value })}>
-                    <option value="">Select</option>
-                    {choices.locations.map((loc) => (
-                      <option key={loc.name} value={loc.name}>
-                        {loc.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Camera Unit
-                  <select value={draft.cameraUnit} onChange={(event) => updateDraft({ cameraUnit: event.currentTarget.value })}>
-                    <option value="">Select</option>
-                    {choices.cameras.map((camera) => (
-                      <option key={camera.name} value={camera.name}>
-                        {camera.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <label>
-                Retrieval date
-                <input
-                  type="date"
-                  value={draft.retrievalDate}
-                  onChange={(event) => updateDraft({ retrievalDate: event.currentTarget.value })}
-                />
-              </label>
-
-              <fieldset className="segmented-control">
-                <legend>Category</legend>
-                {categories.map((category) => (
-                  <button
-                    key={category}
-                    className={draft.category === category ? "selected" : ""}
-                    type="button"
-                    onClick={() => handleCategoryChange(category)}
-                  >
-                    {formatCategoryLabel(category)}
-                  </button>
-                ))}
-              </fieldset>
-
-              <label>
-                Species
-                <select value={draft.species} onChange={(event) => updateDraft({ species: event.currentTarget.value })}>
-                  <option value="">Select</option>
-                  {speciesChoices.map((species) => (
-                    <option key={species.species_code} value={species.species_code}>
-                      {formatSpeciesLabel(species)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="inline-fields">
-                <label>
-                  Age
-                  <select value={draft.age} onChange={(event) => updateDraft({ age: event.currentTarget.value })}>
-                    <option value="">Select</option>
-                    {choices.ages.map((age) => (
-                      <option key={age.code} value={age.code}>
-                        {age.code} — {age.age.replaceAll("_", " ")}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Banded
-                  <select value={draft.banded} onChange={(event) => updateDraft({ banded: event.currentTarget.value })}>
-                    <option value="">Select</option>
-                    {choices.banded.map((item) => (
-                      <option key={item.banded} value={item.banded}>
-                        {item.notes ? `${item.banded} (${item.notes})` : item.banded}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <label>
-                Behavior
-                <select value={draft.behavior} onChange={(event) => updateDraft({ behavior: event.currentTarget.value })}>
-                  <option value="">Select</option>
-                  {choices.behaviors.map((behavior) => (
-                    <option key={behavior.name} value={behavior.name}>
-                      {behavior.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Quality
-                <select value={draft.quality} onChange={(event) => updateDraft({ quality: event.currentTarget.value })}>
-                  <option value="">None</option>
-                  {choices.qualities.map((item) => (
-                    <option key={item.quality} value={item.quality}>
-                      {item.quality}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Reviewer
-                <input
-                  list="reviewer-options"
-                  value={draft.reviewerName}
-                  onChange={(event) => updateDraft({ reviewerName: event.currentTarget.value })}
-                  placeholder="Name"
-                />
-                <datalist id="reviewer-options">
-                  {choices.teamMembers.map((member) => (
-                    <option key={member.name} value={member.name} />
-                  ))}
-                </datalist>
-              </label>
-
-              <div className="inline-fields">
-                <label>
-                  Start time
-                  <input value={sequenceStartTime} onChange={(event) => setSequenceStartTime(event.currentTarget.value)} />
-                </label>
-                <label>
-                  End time
-                  <input value={sequenceEndTime} onChange={(event) => setSequenceEndTime(event.currentTarget.value)} />
-                </label>
-              </div>
-
-              <label>
-                Notes
-                <textarea
-                  rows={4}
-                  value={draft.notes}
-                  onChange={(event) => updateDraft({ notes: event.currentTarget.value })}
-                />
-              </label>
-            </div>
-
-            {missingFields.length ? (
-              <div className="form-alert">
-                <TriangleAlert size={20} aria-hidden="true" />
-                <span>{missingFields.join(", ")}</span>
-              </div>
-            ) : null}
-
-            <button className="button button-save" type="button" onClick={saveAnnotation} disabled={!canSubmitAnnotation}>
-              <Check size={20} aria-hidden="true" />
-              {editingAnnotation ? "Update annotation" : "Save annotation"}
-            </button>
-
-            {editingAnnotation ? (
-              <button className="button button-secondary button-cancel-edit" type="button" onClick={cancelEditAnnotation}>
-                <Undo2 size={20} aria-hidden="true" />
-                Cancel edit
-              </button>
-            ) : null}
-
-            <div className={`sync-note ${syncStatus}`} aria-live="polite">
-              {syncMessage || "Local session is ready."}
-            </div>
-          </aside>
+          <AnnotationForm
+            choices={choices}
+            categories={categories}
+            speciesChoices={speciesChoices}
+            selectedTemplate={selectedTemplate}
+            draft={draft}
+            sequenceStartTime={sequenceStartTime}
+            sequenceEndTime={sequenceEndTime}
+            missingFields={missingFields}
+            editingAnnotation={editingAnnotation}
+            canSubmitAnnotation={canSubmitAnnotation}
+            syncStatus={syncStatus}
+            syncMessage={syncMessage}
+            onTemplateChange={handleTemplateChange}
+            onUpdateDraft={updateDraft}
+            onCategoryChange={handleCategoryChange}
+            onSequenceStartTimeChange={setSequenceStartTime}
+            onSequenceEndTimeChange={setSequenceEndTime}
+            onSaveAnnotation={saveAnnotation}
+            onCancelEditAnnotation={cancelEditAnnotation}
+            onResetForm={resetForm}
+          />
         </main>
 
-        <section className="saved-section" aria-label="Saved annotations">
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">Current session</span>
-              <h2>Saved annotations</h2>
-            </div>
-            <div className="section-actions">
-              <button
-                className="button"
-                style={{ borderColor: "var(--coral)", color: "var(--coral)", background: "rgba(200, 95, 74, 0.04)" }}
-                type="button"
-                onClick={clearLocalSession}
-                title="Completely clear workspace session (double confirmation)"
-              >
-                <Trash2 size={20} aria-hidden="true" />
-                Reset Session
-              </button>
-              <button className="button button-secondary" type="button" onClick={exportLocalCsv} disabled={!annotations.length}>
-                <Download size={20} aria-hidden="true" />
-                Export CSV
-              </button>
-              <button className="button button-ghost" type="button" onClick={undoLastAnnotation} disabled={!annotations.length}>
-                <Undo2 size={20} aria-hidden="true" />
-                Undo last
-              </button>
-              <button className="button button-primary" type="button" onClick={syncAnnotations} disabled={!annotations.length || syncStatus === "syncing"}>
-                <RefreshCw size={20} aria-hidden="true" />
-                Sync annotations
-              </button>
-            </div>
-          </div>
-
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Category / Quality</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Species</th>
-                  <th>Age</th>
-                  <th>Banded</th>
-                  <th>Behavior</th>
-                  <th>Reviewer</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentAnnotations.length ? (
-                  recentAnnotations.map(({ annotation, annotationIndex }) => (
-                    <tr key={`${annotation["Start Filename"]}-${annotationIndex}`}>
-                      <td>
-                        {annotation.Quality
-                          ? `${formatCategoryLabel(annotation.Category)} (${annotation.Quality})`
-                          : annotation["Is Single Image"] === "true"
-                            ? "Single"
-                            : formatCategoryLabel(annotation.Category)}
-                      </td>
-                      <td>{compactFileName(annotation["Start Filename"], 28)}</td>
-                      <td>{compactFileName(annotation["End Filename"], 28)}</td>
-                      <td>{annotation.Species || "—"}</td>
-                      <td>{annotation.Age || "—"}</td>
-                      <td>{annotation.Banded || "—"}</td>
-                      <td>{annotation.Behavior || "—"}</td>
-                      <td>{annotation["Reviewer Name"]}</td>
-                      <td>
-                        <div className="row-actions">
-                          <button
-                            className="icon-button"
-                            type="button"
-                            onClick={() => beginEditAnnotation(annotation, annotationIndex)}
-                            aria-label="Edit annotation"
-                            title="Edit annotation"
-                          >
-                            <Pencil size={20} aria-hidden="true" />
-                          </button>
-                          <button
-                            className="icon-button danger"
-                            type="button"
-                            onClick={() => deleteAnnotation(annotationIndex)}
-                            aria-label="Delete annotation"
-                            title="Delete annotation"
-                          >
-                            <Trash2 size={20} aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={9}>No local annotations saved yet.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <SavedAnnotationsTable
+          annotations={annotations}
+          recentAnnotations={recentAnnotations}
+          syncStatus={syncStatus}
+          onClearLocalSession={clearLocalSession}
+          onExportLocalCsv={exportLocalCsv}
+          onUndoLastAnnotation={undoLastAnnotation}
+          onSyncAnnotations={syncAnnotations}
+          onBeginEditAnnotation={beginEditAnnotation}
+          onDeleteAnnotation={deleteAnnotation}
+        />
       </div>
-
-      {isFullscreen && currentImage ? (
-        <div className="fullscreen-backdrop" role="dialog" aria-modal="true" onClick={() => setIsFullscreen(false)}>
-          <button className="fullscreen-close" type="button" onClick={() => setIsFullscreen(false)}>
-            Close
-          </button>
-          <img src={currentImage.url} alt={currentImage.name} onClick={(event) => event.stopPropagation()} />
-        </div>
-      ) : null}
     </>
   );
 }

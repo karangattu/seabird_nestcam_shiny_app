@@ -185,4 +185,26 @@ describe("desktop updater", () => {
     expect(mockWin.setProgressBar).toHaveBeenCalledWith(-1);
     expect(updater.getStatus()).toEqual({ isDownloading: false, isManualCheck: false });
   });
+
+  test("clears progress bar and resets state when downloadUpdate rejects", async () => {
+    mockApp.isPackaged = true;
+    const mockWin = {
+      isDestroyed: () => false,
+      setProgressBar: vi.fn(),
+      webContents: { send: vi.fn() },
+    };
+    mockAutoUpdater.downloadUpdate.mockRejectedValueOnce(new Error("Network timeout"));
+
+    const updater = initAutoUpdater({
+      electron: mockElectron,
+      updaterInstance: mockAutoUpdater,
+      getMainWindow: () => mockWin,
+    });
+
+    const onUpdateAvailable = listeners.get("update-available");
+    await onUpdateAvailable({ version: "1.0.0" });
+
+    expect(mockWin.setProgressBar).toHaveBeenCalledWith(-1);
+    expect(updater.getStatus()).toEqual({ isDownloading: false, isManualCheck: false });
+  });
 });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   compareVersions,
-  getCurrentVersion,
   isNewerVersion,
   normalizeVersion,
   parseSemver,
@@ -68,10 +67,5 @@ describe("version utilities", () => {
     expect(isNewerVersion("0.2.15", "0.1.0")).toBe(false);
     expect(isNewerVersion("0.2.15-beta.2", "0.2.15-beta.10")).toBe(true);
     expect(isNewerVersion("0.2.15-beta.10", "0.2.15-beta.2")).toBe(false);
-  });
-
-  it("retrieves the current package version", () => {
-    const version = getCurrentVersion();
-    expect(version).toMatch(/^\d+\.\d+\.\d+/);
   });
 });

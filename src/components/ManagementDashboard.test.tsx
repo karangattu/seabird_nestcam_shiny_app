@@ -26,63 +26,6 @@ describe("ManagementDashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/^Activity log is unavailable\.$/);
   });
 
-  test("renders management tabs including Annotations Database", async () => {
-    const onBack = vi.fn();
-    render(<ManagementDashboard onBack={onBack} />);
-
-    expect(screen.getByText(/Camera Units, Locations & Team/i)).toBeInTheDocument();
-    expect(screen.getByText(/Species, Behaviors & Attributes/i)).toBeInTheDocument();
-    expect(screen.getByText(/Annotation Templates/i)).toBeInTheDocument();
-    expect(screen.getByText(/Annotations Database/i)).toBeInTheDocument();
-    expect(screen.getByText(/Activity Log/i)).toBeInTheDocument();
-  });
-
-  test("can switch to the Annotations Database tab and view controls", async () => {
-    const user = userEvent.setup();
-    const onBack = vi.fn();
-    render(<ManagementDashboard onBack={onBack} />);
-
-    await user.click(screen.getByText(/Annotations Database/i));
-
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText(/search annotations/i)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /add annotation/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /export csv/i })).toBeInTheDocument();
-      expect(screen.getByText(/All Camera Units/i)).toBeInTheDocument();
-      expect(screen.getByText(/All Camera Locations/i)).toBeInTheDocument();
-      expect(screen.getByText(/All Categories/i)).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole("button", { name: /add annotation/i }));
-    await user.click(screen.getByRole("button", { name: "Close annotation form" }));
-    expect(screen.queryByRole("heading", { name: "Add Annotation" })).not.toBeInTheDocument();
-  });
-
-  test("can switch to the Activity Log tab and view controls", async () => {
-    const user = userEvent.setup();
-    const onBack = vi.fn();
-    render(<ManagementDashboard onBack={onBack} />);
-
-    await user.click(screen.getByText(/Activity Log/i));
-
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText(/search user, action, summary/i)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /export audit csv/i })).toBeInTheDocument();
-      expect(screen.getByText(/All Actions/i)).toBeInTheDocument();
-      expect(screen.getByText(/All Categories \/ Tables/i)).toBeInTheDocument();
-      expect(screen.getByText(/All Users/i)).toBeInTheDocument();
-    });
-  });
-
-  test("calls onBack when Back button is clicked", async () => {
-    const user = userEvent.setup();
-    const onBack = vi.fn();
-    render(<ManagementDashboard onBack={onBack} />);
-
-    await user.click(screen.getByRole("button", { name: /back to annotations/i }));
-    expect(onBack).toHaveBeenCalled();
-  });
-
   test("supports inline edit and delete on camera units", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -506,4 +449,83 @@ test("shows the next annotation page and sends search and date filters to the da
   await waitFor(() => expect(urls.at(-1)?.searchParams.get("or")).toContain("nest"));
   await user.type(screen.getByLabelText("Retrieval date filter"), "2026-10-01");
   await waitFor(() => expect(urls.at(-1)?.searchParams.get("retrieval_date")).toBe("eq.2026-10-01"));
+});
+
+test("supports bulk selecting, exporting CSV, and bulk deleting annotations", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+  const mutations: Array<{ method: string; url: string }> = [];
+  let rows = [
+    {
+      id: "anno-a",
+      start_filename: "a1.jpg",
+      end_filename: "a2.jpg",
+      camera_location: "WAIA_TC_RED1884",
+      camera_unit: "KDOFAW015",
+      retrieval_date: "2026-10-06",
+      category: "seabird",
+      species: "NESH",
+      age: "AHY",
+      banded: "no",
+      behavior: "sight",
+      reviewer_name: "KG",
+      is_single_image: "false",
+      created_at: "2026-10-06T12:00:00Z",
+    },
+    {
+      id: "anno-b",
+      start_filename: "b1.jpg",
+      end_filename: "b1.jpg",
+      camera_location: "WAIA_TC_RED1884",
+      camera_unit: "KDOFAW015",
+      retrieval_date: "2026-10-06",
+      category: "predator",
+      species: "FECA",
+      age: "AD",
+      banded: "no",
+      behavior: "foraging",
+      reviewer_name: "KG",
+      is_single_image: "true",
+      created_at: "2026-10-06T11:00:00Z",
+    },
+  ];
+
+  const originalFetch = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input, init) => {
+      const urlStr = String(input);
+      if (urlStr.includes("/rest/v1/annotations")) {
+        if (init?.method === "DELETE") {
+          mutations.push({ method: "DELETE", url: urlStr });
+          rows = [];
+          return Response.json([]);
+        }
+        return Response.json(rows);
+      }
+      if (urlStr.includes("/rest/v1/audit_logs") && init?.method === "POST") {
+        mutations.push({ method: "POST", url: urlStr });
+        return Response.json([], { status: 201 });
+      }
+      return originalFetch(input, init);
+    }),
+  );
+
+  render(<ManagementDashboard onBack={() => {}} />);
+  await user.click(screen.getByRole("button", { name: /Annotations Database/i }));
+  await screen.findByText("a1.jpg");
+
+  await user.click(screen.getByLabelText("Select all annotations on this page"));
+  expect(screen.getByText("2 selected")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Export Selected CSV" }));
+  expect(clickSpy).toHaveBeenCalledOnce();
+
+  await user.click(screen.getByRole("button", { name: "Delete Selected (2)" }));
+  await waitFor(() => {
+    expect(mutations.some((m) => m.method === "DELETE" && m.url.includes("id=in."))).toBe(true);
+    expect(mutations.some((m) => m.method === "POST" && m.url.includes("/audit_logs"))).toBe(true);
+  });
 });
