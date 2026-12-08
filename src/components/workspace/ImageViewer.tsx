@@ -28,6 +28,7 @@ interface ImageViewerProps {
   hasMarkedRange: boolean;
   selectedRangeLabel: string;
   isPlaying: boolean;
+  shortcutsDisabled?: boolean;
   onPlayingChange: (playing: boolean) => void;
   onPreviousImage: () => void;
   onNextImage: () => void;
@@ -52,6 +53,7 @@ export function ImageViewer({
   hasMarkedRange,
   selectedRangeLabel,
   isPlaying,
+  shortcutsDisabled = false,
   onPlayingChange,
   onPreviousImage,
   onNextImage,
@@ -195,6 +197,10 @@ export function ImageViewer({
   // Additive keyboard shortcuts (Esc, 0, Space) that never interfere with ←/→/S/E/I.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (shortcutsDisabled) {
+        return;
+      }
+
       if (event.defaultPrevented) {
         return;
       }
@@ -232,7 +238,7 @@ export function ImageViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [images.length, isFullscreen, isPlaying, onPlayingChange, resetZoomAndPan, zoom]);
+  }, [images.length, isFullscreen, isPlaying, onPlayingChange, resetZoomAndPan, shortcutsDisabled, zoom]);
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (!currentImage || zoom <= MIN_ZOOM) return;

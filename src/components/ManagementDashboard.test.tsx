@@ -529,3 +529,14 @@ test("supports bulk selecting, exporting CSV, and bulk deleting annotations", as
     expect(mutations.some((m) => m.method === "POST" && m.url.includes("/audit_logs"))).toBe(true);
   });
 });
+
+test("opens and closes the Help dialog from the Management Dashboard topbar", async () => {
+  const user = userEvent.setup();
+  render(<ManagementDashboard onBack={() => {}} />);
+
+  await user.click(screen.getByRole("button", { name: "Help" }));
+  expect(screen.getByRole("heading", { name: "How Seabird NestCam Works" })).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Close help" }));
+  expect(screen.queryByRole("heading", { name: "How Seabird NestCam Works" })).not.toBeInTheDocument();
+});

@@ -1,13 +1,16 @@
 "use client";
 
 import {
+  AlertCircle,
   Camera,
   Check,
   CirclePlay,
+  Cloud,
+  CloudOff,
   Download,
+  HelpCircle,
   MonitorDown,
   RefreshCw,
-  Server,
   Settings,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +26,7 @@ import {
   fallbackChoices,
 } from "@/lib/annotation-data";
 import { AppLogo } from "@/components/AppLogo";
+import { HelpDialog } from "@/components/HelpDialog";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AnnotationForm } from "@/components/workspace/AnnotationForm";
@@ -32,15 +36,21 @@ import { SavedAnnotationsTable } from "@/components/workspace/SavedAnnotationsTa
 import { ThumbnailStrip } from "@/components/workspace/ThumbnailStrip";
 import {
   ANNOTATIONS_STORAGE_KEY,
+  annotationToDbRow,
   compactFileName,
   createDefaultDraft,
+  createUuid,
   DRAFT_STORAGE_KEY,
   formatDateTime,
   getMissingFields,
   isImageFile,
   isTypingTarget,
   makeCsv,
+  MAX_SYNCED_SESSION_ROWS,
+  PENDING_DELETES_STORAGE_KEY,
   PREFERRED_CATEGORY_ORDER,
+  pruneSyncedAnnotations,
+  readPendingDeletes,
   readStoredAnnotations,
   readStoredDraft,
   recordToDraft,
@@ -49,9 +59,17 @@ import {
   type AnnotationDraft,
   type BeforeInstallPromptEvent,
   type LocalImage,
+  type PendingDelete,
+  type SessionAnnotation,
   type SyncStatus,
   type SynologyListResponse,
 } from "@/components/workspace/types";
+
+type DbReviewedMarker = {
+  id: string;
+  "Start Filename": string;
+  "End Filename": string;
+};
 
 export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () => void }) {
   const [images, setImages] = useState<LocalImage[]>([]);
@@ -65,11 +83,47 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const [isPlaying, setIsPlaying] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState("");
   const [draft, setDraft] = useState<AnnotationDraft>(() => readStoredDraft());
-  const [annotations, setAnnotations] = useState<AnnotationRecord[]>(() => readStoredAnnotations());
-  const [dbAnnotations, setDbAnnotations] = useState<Array<Pick<AnnotationRecord, "Start Filename" | "End Filename">>>([]);
+  const [annotations, setAnnotations] = useState<SessionAnnotation[]>(() => readStoredAnnotations());
+  const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>(() => readPendingDeletes());
+  const [dbAnnotations, setDbAnnotations] = useState<DbReviewedMarker[]>([]);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true,
+  );
+  const [isFlushing, setIsFlushing] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const [syncMessage, setSyncMessage] = useState("");
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [editingAnnotationId, setEditingAnnotationId] = useState<string | null>(null);
+  const [synologyFolder, setSynologyFolder] = useState("");
+  const [synologyLimit, setSynologyLimit] = useState(300);
+  const [isLoadingSynology, setIsLoadingSynology] = useState(false);
+  const [choices, setChoices] = useState<DynamicChoices>(fallbackChoices);
+  const objectUrlsRef = useRef<string[]>([]);
+
+  const isMountedRef = useRef(true);
+  const annotationsRef = useRef(annotations);
+  const pendingDeletesRef = useRef(pendingDeletes);
+  const editingAnnotationIdRef = useRef(editingAnnotationId);
+  const isFlushingRef = useRef(false);
+  const needsAnotherPassRef = useRef(false);
+  const inFlightUpsertIdsRef = useRef<Set<string>>(new Set());
+
+  annotationsRef.current = annotations;
+  pendingDeletesRef.current = pendingDeletes;
+  editingAnnotationIdRef.current = editingAnnotationId;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const reviewedNames = useMemo(() => {
     const names = new Set<string>();
+    const pendingDeleteIds = new Set(pendingDeletes.map((item) => item.id));
     const imageIndexMap = new Map<string, number>();
     for (let i = 0; i < images.length; i++) {
       imageIndexMap.set(images[i].name, i);
@@ -93,25 +147,19 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     };
 
     for (const anno of annotations) {
-      processAnnotation(anno);
+      if (anno.syncState !== "synced") {
+        processAnnotation(anno);
+      }
     }
 
     for (const anno of dbAnnotations) {
-      processAnnotation(anno);
+      if (!pendingDeleteIds.has(anno.id)) {
+        processAnnotation(anno);
+      }
     }
 
     return names;
-  }, [images, annotations, dbAnnotations]);
-
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
-  const [syncMessage, setSyncMessage] = useState("");
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [editingAnnotationIndex, setEditingAnnotationIndex] = useState<number | null>(null);
-  const [synologyFolder, setSynologyFolder] = useState("");
-  const [synologyLimit, setSynologyLimit] = useState(300);
-  const [isLoadingSynology, setIsLoadingSynology] = useState(false);
-  const [choices, setChoices] = useState<DynamicChoices>(fallbackChoices);
-  const objectUrlsRef = useRef<string[]>([]);
+  }, [images, annotations, dbAnnotations, pendingDeletes]);
 
   useEffect(() => {
     let isMounted = true;
@@ -148,7 +196,13 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       try {
         const data = await fetchReviewedMarkers();
         if (data && isMounted && request === latestRequest) {
-          setDbAnnotations(data.map((row) => ({ "Start Filename": row.start_filename, "End Filename": row.end_filename })));
+          setDbAnnotations(
+            data.map((row) => ({
+              id: row.id,
+              "Start Filename": row.start_filename,
+              "End Filename": row.end_filename,
+            })),
+          );
         }
       } catch (err) {
         console.error("Failed to load annotations from database:", err);
@@ -205,7 +259,10 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const missingFields = useMemo(() => getMissingFields(draft), [draft]);
   const hasMarkedRange = markedStartIndex !== null && markedEndIndex !== null;
   const canSave = images.length > 0 && hasMarkedRange && missingFields.length === 0;
-  const editingAnnotation = editingAnnotationIndex === null ? null : annotations[editingAnnotationIndex];
+  const editingAnnotation = useMemo(
+    () => (editingAnnotationId === null ? null : annotations.find((item) => item.id === editingAnnotationId) ?? null),
+    [annotations, editingAnnotationId],
+  );
   const canSubmitAnnotation = editingAnnotation ? missingFields.length === 0 : canSave;
 
   const selectedRangeLabel = useMemo(() => {
@@ -227,9 +284,43 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     )}`;
   }, [editingAnnotation, images, markedEndIndex, markedStartIndex]);
 
-  const recentAnnotations = useMemo(
-    () => annotations.map((annotation, annotationIndex) => ({ annotation, annotationIndex })).slice(-8).reverse(),
+  const visibleAnnotations = useMemo(() => {
+    const reversed = [...annotations].reverse();
+    let syncedShown = 0;
+    return reversed.filter((item) => {
+      if (item.syncState !== "synced" || item.id === editingAnnotationId) {
+        return true;
+      }
+      if (syncedShown < MAX_SYNCED_SESSION_ROWS) {
+        syncedShown++;
+        return true;
+      }
+      return false;
+    });
+  }, [annotations, editingAnnotationId]);
+
+  const pendingUpsertCount = useMemo(
+    () => annotations.filter((item) => item.syncState === "pending").length,
     [annotations],
+  );
+  const failedUpsertCount = useMemo(
+    () => annotations.filter((item) => item.syncState === "error").length,
+    [annotations],
+  );
+  const pendingDeleteCount = useMemo(
+    () => pendingDeletes.filter((item) => item.syncState === "pending").length,
+    [pendingDeletes],
+  );
+  const failedDeleteCount = useMemo(
+    () => pendingDeletes.filter((item) => item.syncState === "error").length,
+    [pendingDeletes],
+  );
+  const pendingTotal = pendingUpsertCount + pendingDeleteCount;
+  const failedTotal = failedUpsertCount + failedDeleteCount;
+  const unsyncedTotal = pendingTotal + failedTotal;
+  const isSyncingAnnotations = useMemo(
+    () => isFlushing || annotations.some((item) => item.syncState === "syncing"),
+    [annotations, isFlushing],
   );
 
   const sourceLabel = useMemo(() => {
@@ -442,8 +533,290 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     [speciesByCode, templateByLabel],
   );
 
+  const flushSyncQueue = useCallback(async (options?: { force?: boolean }) => {
+    if (isFlushingRef.current) {
+      needsAnotherPassRef.current = true;
+      return;
+    }
+
+    if (!options?.force && typeof navigator !== "undefined" && navigator.onLine === false) {
+      return;
+    }
+
+    const upserts = annotationsRef.current.filter(
+      (item) => item.syncState === "pending" || (options?.force && item.syncState === "error"),
+    );
+    const initialDeletes = pendingDeletesRef.current.filter(
+      (item) => item.syncState === "pending" || (options?.force && item.syncState === "error"),
+    );
+
+    if (!upserts.length && !initialDeletes.length) {
+      return;
+    }
+
+    isFlushingRef.current = true;
+    setIsFlushing(true);
+
+    let passHadError = false;
+    let didCreate = false;
+    let didUpdate = false;
+    let didDelete = false;
+
+    try {
+      if (upserts.length) {
+        const snapshots = upserts.map((anno) => ({
+          id: anno.id,
+          revision: anno.revision,
+          hasSynced: anno.hasSynced,
+          record: anno,
+          payload: annotationToDbRow(anno),
+        }));
+        const snapshotById = new Map(snapshots.map((snap) => [snap.id, snap]));
+
+        for (const snap of snapshots) {
+          inFlightUpsertIdsRef.current.add(snap.id);
+        }
+
+        const nextSyncing = annotationsRef.current.map((item) => {
+          const snap = snapshotById.get(item.id);
+          return snap && item.revision === snap.revision
+            ? { ...item, syncState: "syncing" as const, syncError: undefined }
+            : item;
+        });
+        annotationsRef.current = nextSyncing;
+        setAnnotations(nextSyncing);
+
+        try {
+          const { error } = await supabase
+            .from("annotations")
+            .upsert(
+              snapshots.map((snap) => snap.payload),
+              { onConflict: "id" },
+            );
+          if (error) {
+            throw new Error(error.message || "Supabase sync failed.");
+          }
+
+          for (const snap of snapshots) {
+            inFlightUpsertIdsRef.current.delete(snap.id);
+          }
+
+          const updatedAnnotations = pruneSyncedAnnotations(
+            annotationsRef.current.map((item) => {
+              const snap = snapshotById.get(item.id);
+              if (!snap) return item;
+              if (item.revision !== snap.revision) {
+                needsAnotherPassRef.current = true;
+                return { ...item, hasSynced: true, syncError: undefined };
+              }
+              return { ...item, syncState: "synced" as const, hasSynced: true, syncError: undefined };
+            }),
+            editingAnnotationIdRef.current,
+          );
+          annotationsRef.current = updatedAnnotations;
+          if (isMountedRef.current) {
+            setAnnotations(updatedAnnotations);
+            setDbAnnotations((prev) => {
+              const deletedIds = new Set(pendingDeletesRef.current.map((item) => item.id));
+              const nextById = new Map(prev.map((row) => [row.id, row]));
+              for (const snap of snapshots) {
+                if (!deletedIds.has(snap.id)) {
+                  nextById.set(snap.id, {
+                    id: snap.id,
+                    "Start Filename": snap.record["Start Filename"],
+                    "End Filename": snap.record["End Filename"],
+                  });
+                }
+              }
+              return Array.from(nextById.values());
+            });
+          }
+
+          const creates = snapshots.filter((snap) => !snap.hasSynced);
+          const updates = snapshots.filter((snap) => snap.hasSynced);
+          if (creates.length === 1) {
+            didCreate = true;
+            const single = creates[0];
+            void logAuditEvent({
+              table_name: "annotations",
+              action: "CREATE",
+              record_id: single.id,
+              user_name: single.record["Reviewer Name"] || "Unknown",
+              new_data: single.payload,
+              summary: `Added annotation ${single.record["Start Filename"]} to ${single.record["End Filename"]} (${single.record["Camera Location"] || "Unknown"})`,
+            });
+          } else if (creates.length > 1) {
+            didCreate = true;
+            void logAuditEvent({
+              table_name: "annotations",
+              action: "CREATE",
+              user_name: creates[0].record["Reviewer Name"] || "Unknown",
+              new_data: { count: creates.length, sample: creates[0].payload },
+              summary: `Synced ${creates.length} annotation(s) for location ${creates[0].record["Camera Location"] || "Unknown"}`,
+            });
+          }
+
+          for (const upd of updates) {
+            didUpdate = true;
+            void logAuditEvent({
+              table_name: "annotations",
+              action: "UPDATE",
+              record_id: upd.id,
+              user_name: upd.record["Reviewer Name"] || "Unknown",
+              new_data: upd.payload,
+              summary: `Updated annotation ${upd.record["Start Filename"]} to ${upd.record["End Filename"]}`,
+            });
+          }
+        } catch (err) {
+          passHadError = true;
+          for (const snap of snapshots) {
+            inFlightUpsertIdsRef.current.delete(snap.id);
+          }
+          const message = err instanceof Error ? err.message : "Supabase sync failed.";
+          const errored = annotationsRef.current.map((item) => {
+            const snap = snapshotById.get(item.id);
+            return snap && item.revision === snap.revision
+              ? { ...item, syncState: "error" as const, syncError: message }
+              : item;
+          });
+          annotationsRef.current = errored;
+          if (isMountedRef.current) {
+            setAnnotations(errored);
+            setSyncStatus("error");
+            setSyncMessage(`Saved locally — sync failed: ${message}`);
+          }
+        }
+      }
+
+      const deletesToRun = pendingDeletesRef.current.filter(
+        (item) => item.syncState === "pending" || (options?.force && item.syncState === "error"),
+      );
+
+      for (const del of deletesToRun) {
+        try {
+          const { error } = await supabase.from("annotations").delete().eq("id", del.id);
+          if (error) {
+            throw new Error(error.message || "Could not delete annotation from Supabase.");
+          }
+
+          didDelete = true;
+          const remaining = pendingDeletesRef.current.filter((item) => item.id !== del.id);
+          pendingDeletesRef.current = remaining;
+          if (isMountedRef.current) {
+            setPendingDeletes(remaining);
+            setDbAnnotations((prev) => prev.filter((row) => row.id !== del.id));
+          }
+
+          void logAuditEvent({
+            table_name: "annotations",
+            action: "DELETE",
+            record_id: del.id,
+            user_name: del.reviewerName || "Unknown",
+            old_data: del.oldData,
+            summary: `Deleted annotation ${del.startFilename} to ${del.endFilename}`,
+          });
+        } catch (err) {
+          passHadError = true;
+          const message = err instanceof Error ? err.message : "Delete sync failed.";
+          const updatedDeletes = pendingDeletesRef.current.map((item) =>
+            item.id === del.id ? { ...item, syncState: "error" as const, syncError: message } : item,
+          );
+          pendingDeletesRef.current = updatedDeletes;
+          if (isMountedRef.current) {
+            setPendingDeletes(updatedDeletes);
+            setSyncStatus("error");
+            setSyncMessage(`Removed locally — delete failed: ${message}`);
+          }
+        }
+      }
+    } finally {
+      isFlushingRef.current = false;
+      if (isMountedRef.current) {
+        setIsFlushing(false);
+        if (needsAnotherPassRef.current) {
+          needsAnotherPassRef.current = false;
+          void flushSyncQueue();
+        } else if (!passHadError && (didCreate || didUpdate || didDelete)) {
+          const hasAnyRemainingFailures =
+            annotationsRef.current.some((item) => item.syncState === "error") ||
+            pendingDeletesRef.current.some((item) => item.syncState === "error");
+          if (!hasAnyRemainingFailures) {
+            setSyncStatus("success");
+            if (didUpdate && !didCreate && !didDelete) {
+              setSyncMessage("Updated in Supabase.");
+            } else if (didDelete && !didCreate && !didUpdate) {
+              setSyncMessage("Deleted from Supabase.");
+            } else {
+              setSyncMessage("Synced to Supabase.");
+            }
+          }
+        }
+      }
+    }
+  }, []);
+
+  const retrySyncNow = useCallback(() => {
+    const retriedAnnotations = annotationsRef.current.map((item) =>
+      item.syncState === "error" ? { ...item, syncState: "pending" as const, syncError: undefined } : item,
+    );
+    const retriedDeletes = pendingDeletesRef.current.map((item) =>
+      item.syncState === "error" ? { ...item, syncState: "pending" as const, syncError: undefined } : item,
+    );
+    annotationsRef.current = retriedAnnotations;
+    pendingDeletesRef.current = retriedDeletes;
+    setAnnotations(retriedAnnotations);
+    setPendingDeletes(retriedDeletes);
+    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+    void flushSyncQueue({ force: true });
+  }, [flushSyncQueue]);
+
+  useEffect(() => {
+    if (!isOnline || isFlushingRef.current) return;
+    if (pendingUpsertCount > 0 || pendingDeleteCount > 0) {
+      void flushSyncQueue();
+    }
+  }, [flushSyncQueue, isOnline, pendingDeleteCount, pendingUpsertCount]);
+
+  useEffect(() => {
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    const handleOnline = () => {
+      setIsOnline(true);
+      const nextAnnotations = annotationsRef.current.map((item) =>
+        item.syncState === "error" ? { ...item, syncState: "pending" as const, syncError: undefined } : item,
+      );
+      const nextDeletes = pendingDeletesRef.current.map((item) =>
+        item.syncState === "error" ? { ...item, syncState: "pending" as const, syncError: undefined } : item,
+      );
+      annotationsRef.current = nextAnnotations;
+      pendingDeletesRef.current = nextDeletes;
+      setAnnotations(nextAnnotations);
+      setPendingDeletes(nextDeletes);
+      void flushSyncQueue({ force: true });
+    };
+
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [flushSyncQueue]);
+
+  useEffect(() => {
+    if (unsyncedTotal === 0 && !isSyncingAnnotations) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isSyncingAnnotations, unsyncedTotal]);
+
   const saveAnnotation = useCallback(() => {
-    const currentEditingRecord = editingAnnotationIndex === null ? null : annotations[editingAnnotationIndex];
+    const currentEditingRecord =
+      editingAnnotationId === null ? null : annotations.find((item) => item.id === editingAnnotationId) ?? null;
     const requiresMarkedImages = !currentEditingRecord;
 
     if (
@@ -487,7 +860,12 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
         ? "quality"
         : draft.category || "quality";
 
-    const record: AnnotationRecord = {
+    const isEdit = currentEditingRecord !== null;
+    const record: SessionAnnotation = {
+      id: currentEditingRecord ? currentEditingRecord.id : createUuid(),
+      syncState: "pending",
+      hasSynced: currentEditingRecord ? currentEditingRecord.hasSynced : false,
+      revision: currentEditingRecord ? currentEditingRecord.revision + 1 : 1,
       "Start Filename": startFilename,
       "End Filename": endFilename,
       "Camera Location": draft.cameraLocation,
@@ -506,18 +884,21 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       Notes: draft.notes,
     };
 
-    setAnnotations((previousAnnotations) => {
-      if (editingAnnotationIndex === null) {
-        return [...previousAnnotations, record];
-      }
+    const nextAnnotations = isEdit
+      ? annotationsRef.current.map((annotation) => (annotation.id === record.id ? record : annotation))
+      : [...annotationsRef.current, record];
+    annotationsRef.current = nextAnnotations;
+    setAnnotations(nextAnnotations);
 
-      return previousAnnotations.map((annotation, annotationIndex) =>
-        annotationIndex === editingAnnotationIndex ? record : annotation,
-      );
-    });
-    setSyncStatus("success");
-    setSyncMessage(editingAnnotationIndex === null ? "Annotation saved locally." : "Annotation updated locally.");
-    setEditingAnnotationIndex(null);
+    if (isOnline) {
+      setSyncStatus("syncing");
+      setSyncMessage(isEdit ? "Saved locally — updating Supabase…" : "Saved locally — syncing to Supabase…");
+    } else {
+      setSyncStatus("success");
+      setSyncMessage("Saved locally (offline). Will sync automatically when back online.");
+    }
+
+    setEditingAnnotationId(null);
     setSelectedTemplate("");
     updateDraft({ notes: "", quality: "" });
     resetMarks();
@@ -528,8 +909,9 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     annotations,
     canSubmitAnnotation,
     draft,
-    editingAnnotationIndex,
+    editingAnnotationId,
     images,
+    isOnline,
     isSingleImage,
     markedEndIndex,
     markedStartIndex,
@@ -541,8 +923,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   ]);
 
   const beginEditAnnotation = useCallback(
-    (annotation: AnnotationRecord, annotationIndex: number) => {
-      setEditingAnnotationIndex(annotationIndex);
+    (annotation: SessionAnnotation) => {
+      setEditingAnnotationId(annotation.id);
       setSelectedTemplate("");
       setDraft(recordToDraft(annotation));
       setSequenceStartTime(annotation["Sequence Start Time"]);
@@ -557,13 +939,13 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
         setCurrentIndex(startIndex);
       }
       setSyncStatus("idle");
-      setSyncMessage("Editing local annotation.");
+      setSyncMessage("Editing annotation.");
     },
     [images],
   );
 
   const cancelEditAnnotation = useCallback(() => {
-    setEditingAnnotationIndex(null);
+    setEditingAnnotationId(null);
     setSelectedTemplate("");
     updateDraft({ notes: "", quality: "" });
     resetMarks();
@@ -572,77 +954,58 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   }, [resetMarks, updateDraft]);
 
   const deleteAnnotation = useCallback(
-    (annotationIndex: number) => {
-      setAnnotations((previousAnnotations) =>
-        previousAnnotations.filter((_, candidateIndex) => candidateIndex !== annotationIndex),
-      );
-      if (editingAnnotationIndex === annotationIndex) {
-        setEditingAnnotationIndex(null);
+    (id: string) => {
+      const target = annotationsRef.current.find((item) => item.id === id);
+      const nextAnnotations = annotationsRef.current.filter((item) => item.id !== id);
+      annotationsRef.current = nextAnnotations;
+      setAnnotations(nextAnnotations);
+
+      if (editingAnnotationIdRef.current === id) {
+        setEditingAnnotationId(null);
         resetMarks();
       }
-      setSyncStatus("success");
-      setSyncMessage("Annotation removed locally.");
+
+      if (target && (target.hasSynced || inFlightUpsertIdsRef.current.has(target.id))) {
+        const entry: PendingDelete = {
+          id: target.id,
+          startFilename: target["Start Filename"],
+          endFilename: target["End Filename"],
+          reviewerName: target["Reviewer Name"],
+          oldData: annotationToDbRow(target),
+          syncState: "pending",
+        };
+        const nextDeletes = pendingDeletesRef.current.some((item) => item.id === target.id)
+          ? pendingDeletesRef.current
+          : [...pendingDeletesRef.current, entry];
+        pendingDeletesRef.current = nextDeletes;
+        setPendingDeletes(nextDeletes);
+        setDbAnnotations((prev) => prev.filter((row) => row.id !== target.id));
+        if (isFlushingRef.current) {
+          needsAnotherPassRef.current = true;
+        }
+
+        if (isOnline) {
+          setSyncStatus("syncing");
+          setSyncMessage("Removing annotation from Supabase…");
+        } else {
+          setSyncStatus("success");
+          setSyncMessage("Removed locally (offline). Will delete from Supabase when back online.");
+        }
+      } else {
+        setSyncStatus("success");
+        setSyncMessage("Annotation removed.");
+      }
     },
-    [editingAnnotationIndex, resetMarks],
+    [isOnline, resetMarks],
   );
 
   const undoLastAnnotation = useCallback(() => {
-    if (!annotations.length) {
+    const list = annotationsRef.current;
+    if (!list.length) {
       return;
     }
-    deleteAnnotation(annotations.length - 1);
-  }, [annotations.length, deleteAnnotation]);
-
-  const syncAnnotations = useCallback(async () => {
-    if (!annotations.length) {
-      return;
-    }
-
-    setSyncStatus("syncing");
-    setSyncMessage("Syncing annotations to Supabase...");
-
-    try {
-      const recordsToInsert = annotations.map((anno) => ({
-        start_filename: anno["Start Filename"],
-        end_filename: anno["End Filename"],
-        camera_location: anno["Camera Location"],
-        camera_unit: anno["Camera Unit"],
-        retrieval_date: anno["Retrieval Date"],
-        category: anno.Category,
-        species: anno.Species,
-        age: anno.Age,
-        banded: anno.Banded,
-        behavior: anno.Behavior,
-        quality: anno.Quality || null,
-        sequence_start_time: anno["Sequence Start Time"] || null,
-        sequence_end_time: anno["Sequence End Time"] || null,
-        is_single_image: anno["Is Single Image"],
-        reviewer_name: anno["Reviewer Name"],
-        notes: anno.Notes || null,
-      }));
-
-      const { error } = await supabase.from("annotations").insert(recordsToInsert);
-      if (error) {
-        throw error;
-      }
-
-      await logAuditEvent({
-        table_name: "annotations",
-        action: "CREATE",
-        user_name: draft.reviewerName || recordsToInsert[0]?.reviewer_name || "Unknown",
-        new_data: { count: recordsToInsert.length, sample: recordsToInsert[0] },
-        summary: `Synced ${recordsToInsert.length} annotation(s) for location ${draft.cameraLocation || recordsToInsert[0]?.camera_location || "Unknown"}`,
-      });
-
-      setAnnotations([]);
-      setEditingAnnotationIndex(null);
-      setSyncStatus("success");
-      setSyncMessage(`Successfully synced ${annotations.length} rows to Supabase.`);
-    } catch (error) {
-      setSyncStatus("error");
-      setSyncMessage(error instanceof Error ? error.message : "Supabase sync failed.");
-    }
-  }, [annotations, draft.cameraLocation, draft.reviewerName]);
+    deleteAnnotation(list[list.length - 1].id);
+  }, [deleteAnnotation]);
 
   const resetForm = useCallback(() => {
     resetMarks();
@@ -655,7 +1018,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       quality: "",
       notes: "",
     });
-    setEditingAnnotationIndex(null);
+    setEditingAnnotationId(null);
     setSyncStatus("idle");
     setSyncMessage("Form fields cleared.");
   }, [resetMarks, updateDraft]);
@@ -675,7 +1038,12 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   }, [annotations]);
 
   const clearLocalSession = useCallback(() => {
-    const confirmed = window.confirm("Clear local images, marks, and unsynced annotations?");
+    const unsyncedAnnotations = annotationsRef.current.filter((item) => item.syncState !== "synced").length;
+    const message =
+      unsyncedAnnotations > 0
+        ? `You have ${unsyncedAnnotations} unsynced annotation(s) that have not been saved to Supabase yet. Clear local images, marks, and unsynced annotations anyway?`
+        : "Clear local images, marks, and session list? Synced annotations remain safely stored in Supabase.";
+    const confirmed = window.confirm(message);
     if (!confirmed) {
       return;
     }
@@ -685,8 +1053,9 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     setCurrentIndex(0);
     setIsPlaying(false);
     setIsSourceExpanded(true);
+    annotationsRef.current = [];
     setAnnotations([]);
-    setEditingAnnotationIndex(null);
+    setEditingAnnotationId(null);
     setSelectedTemplate("");
     setDraft(createDefaultDraft());
     resetMarks();
@@ -713,6 +1082,10 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   }, [annotations]);
 
   useEffect(() => {
+    writeStoredJson(PENDING_DELETES_STORAGE_KEY, pendingDeletes);
+  }, [pendingDeletes]);
+
+  useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as BeforeInstallPromptEvent);
@@ -727,6 +1100,10 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   // Preserve exact power-user keyboard shortcuts (←, →, S, E, I).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isHelpOpen) {
+        return;
+      }
+
       if (isTypingTarget(event.target)) {
         return;
       }
@@ -752,12 +1129,26 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       } else if (event.key.toLowerCase() === "i") {
         event.preventDefault();
         toggleSingleImage();
+      } else if (event.key === "?") {
+        event.preventDefault();
+        setIsPlaying(false);
+        setIsHelpOpen(true);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goToNextImage, goToPreviousImage, markEnd, markStart, toggleSingleImage]);
+  }, [goToNextImage, goToPreviousImage, isHelpOpen, markEnd, markStart, toggleSingleImage]);
+
+  const autoSyncTileLabel = !isOnline
+    ? "Offline"
+    : isSyncingAnnotations
+      ? "Syncing…"
+      : failedTotal > 0
+        ? `${failedTotal} failed`
+        : pendingTotal > 0
+          ? `${pendingTotal} pending`
+          : "Synced";
 
   return (
     <>
@@ -775,8 +1166,25 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
           </div>
           <div className="topbar-actions">
             <ThemeToggle />
+            <button
+              className="button button-ghost"
+              type="button"
+              onClick={() => {
+                setIsPlaying(false);
+                setIsHelpOpen(true);
+              }}
+              title="How this app works (?)"
+            >
+              <HelpCircle size={20} aria-hidden="true" />
+              Help
+            </button>
             {onOpenDashboard ? (
-              <button className="button button-ghost" type="button" onClick={onOpenDashboard} title="Manage settings and dropdowns">
+              <button
+                className="button button-ghost"
+                type="button"
+                onClick={onOpenDashboard}
+                title="Manage settings and dropdowns"
+              >
                 <Settings size={20} aria-hidden="true" />
                 Manage App
               </button>
@@ -796,20 +1204,46 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               <Download size={20} aria-hidden="true" />
               CSV
             </button>
-            <button
-              className="button button-primary"
-              type="button"
-              onClick={syncAnnotations}
-              disabled={!annotations.length || syncStatus === "syncing"}
-            >
-              <RefreshCw size={20} aria-hidden="true" />
-              {syncStatus === "syncing" ? "Syncing" : "Sync"}
-              {annotations.length > 0 && syncStatus !== "syncing" ? (
-                <span className="sync-count-badge" aria-label={`${annotations.length} unsynced`}>
-                  {annotations.length}
+            {isSyncingAnnotations ? (
+              <button className="button button-secondary" type="button" disabled>
+                <RefreshCw size={20} className="sync-spin" aria-hidden="true" />
+                Syncing…
+              </button>
+            ) : failedTotal > 0 ? (
+              <button className="button button-danger" type="button" onClick={retrySyncNow}>
+                <AlertCircle size={20} aria-hidden="true" />
+                Retry sync
+                <span className="sync-count-badge" aria-label={`${unsyncedTotal} unsynced`}>
+                  {unsyncedTotal}
                 </span>
-              ) : null}
-            </button>
+              </button>
+            ) : !isOnline && pendingTotal > 0 ? (
+              <button className="button button-secondary sync-pill-button offline" type="button" onClick={retrySyncNow}>
+                <CloudOff size={20} aria-hidden="true" />
+                Offline
+                <span className="sync-count-badge" aria-label={`${pendingTotal} unsynced`}>
+                  {pendingTotal}
+                </span>
+              </button>
+            ) : !isOnline ? (
+              <button className="button button-secondary sync-pill-button offline" type="button" onClick={retrySyncNow}>
+                <CloudOff size={20} aria-hidden="true" />
+                Offline
+              </button>
+            ) : pendingTotal > 0 ? (
+              <button className="button button-primary" type="button" onClick={retrySyncNow}>
+                <RefreshCw size={20} aria-hidden="true" />
+                Sync now
+                <span className="sync-count-badge" aria-label={`${pendingTotal} unsynced`}>
+                  {pendingTotal}
+                </span>
+              </button>
+            ) : (
+              <button className="button sync-pill-button synced" type="button" disabled>
+                <Check size={20} aria-hidden="true" />
+                Synced
+              </button>
+            )}
           </div>
         </header>
 
@@ -832,9 +1266,15 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
                 <strong>{annotations.length}</strong>
               </div>
               <div className="stat-tile">
-                <Server size={20} aria-hidden="true" />
-                <span>Database</span>
-                <strong>Supabase</strong>
+                {!isOnline ? (
+                  <CloudOff size={20} aria-hidden="true" />
+                ) : failedTotal > 0 ? (
+                  <AlertCircle size={20} aria-hidden="true" />
+                ) : (
+                  <Cloud size={20} aria-hidden="true" />
+                )}
+                <span>Auto-sync</span>
+                <strong>{autoSyncTileLabel}</strong>
               </div>
             </div>
 
@@ -862,6 +1302,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               hasMarkedRange={hasMarkedRange}
               selectedRangeLabel={selectedRangeLabel}
               isPlaying={isPlaying}
+              shortcutsDisabled={isHelpOpen}
               onPlayingChange={setIsPlaying}
               onPreviousImage={goToPreviousImage}
               onNextImage={goToNextImage}
@@ -897,6 +1338,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
             canSubmitAnnotation={canSubmitAnnotation}
             syncStatus={syncStatus}
             syncMessage={syncMessage}
+            isOnline={isOnline}
             onTemplateChange={handleTemplateChange}
             onUpdateDraft={updateDraft}
             onCategoryChange={handleCategoryChange}
@@ -910,16 +1352,21 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
         <SavedAnnotationsTable
           annotations={annotations}
-          recentAnnotations={recentAnnotations}
-          syncStatus={syncStatus}
+          visibleAnnotations={visibleAnnotations}
+          isOnline={isOnline}
+          isSyncing={isSyncingAnnotations}
+          pendingCount={pendingTotal}
+          failedCount={failedTotal}
           onClearLocalSession={clearLocalSession}
           onExportLocalCsv={exportLocalCsv}
           onUndoLastAnnotation={undoLastAnnotation}
-          onSyncAnnotations={syncAnnotations}
+          onRetrySync={retrySyncNow}
           onBeginEditAnnotation={beginEditAnnotation}
           onDeleteAnnotation={deleteAnnotation}
         />
       </div>
+
+      <HelpDialog open={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </>
   );
 }

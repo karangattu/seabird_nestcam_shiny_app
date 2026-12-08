@@ -125,7 +125,7 @@ describe("AnnotationWorkspace", () => {
     expect(screen.getByLabelText("Behavior")).toHaveValue("ground_call");
   });
 
-  test("saves quality-only annotation without species/behavior and syncs updated columns to Supabase", async () => {
+  test("saves quality-only annotation without species/behavior and auto-syncs updated columns with UUID to Supabase", async () => {
     const postedBodies: Array<{ url: string; body: any }> = [];
     const db: Record<string, any[]> = {
       cameras: [{ id: "c1", name: "KDOFAW015" }],
@@ -170,11 +170,11 @@ describe("AnnotationWorkspace", () => {
 
     expect(within(screen.getByRole("table")).getByText("Quality (malfunction)")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /sync annotations/i }));
-
     await waitFor(() => {
       expect(postedBodies).toHaveLength(1);
     });
+    expect(postedBodies[0].url).toContain("on_conflict=id");
+    expect(postedBodies[0].body[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     expect(postedBodies[0].body[0]).toMatchObject({
       start_filename: "malfunction-001.jpg",
       end_filename: "malfunction-001.jpg",
@@ -183,6 +183,9 @@ describe("AnnotationWorkspace", () => {
       category: "quality",
       quality: "malfunction",
       reviewer_name: "maddy_hartshorn",
+    });
+    await waitFor(() => {
+      expect(within(screen.getByRole("table")).getByText("Synced")).toBeInTheDocument();
     });
   });
 });
@@ -423,6 +426,18 @@ test("preloads next and previous Synology images around the current index", asyn
 });
 
 test("collapses image source after loading and allows re-expanding, filters thumbnails, highlights marked range, and shows unsynced count badge", async () => {
+  const originalFetch = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input, init) => {
+      const url = String(input);
+      if (init?.method === "POST" && url.includes("/rest/v1/annotations")) {
+        return Response.json({ message: "Network offline" }, { status: 503 });
+      }
+      return originalFetch(input, init);
+    }),
+  );
+
   window.localStorage.setItem(
     "seabird-nestcam-annotations-v1",
     JSON.stringify([
@@ -440,9 +455,10 @@ test("collapses image source after loading and allows re-expanding, filters thum
   // Source starts expanded before loading
   expect(screen.getByLabelText(/add nest camera images/i)).toBeInTheDocument();
 
-  // Unsynced badge count appears on both Sync buttons
-  const syncBadges = screen.getAllByLabelText("1 unsynced");
-  expect(syncBadges).toHaveLength(2);
+  // Failed auto-sync surfaces unsynced badge count on both Retry sync controls
+  await waitFor(() => {
+    expect(screen.getAllByLabelText("1 unsynced")).toHaveLength(2);
+  });
 
   const files = [
     new File(["1"], "img-01.jpg", { type: "image/jpeg" }),
@@ -541,4 +557,186 @@ test("does not hijack plain wheel scroll at 1x, zooms on Ctrl+Wheel, resets thum
   await screen.findByAltText("batch2-a.jpg");
   expect(screen.getByRole("button", { name: "All (1)" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Open batch2-a.jpg" })).toBeInTheDocument();
+});
+
+test("edits and deletes an auto-synced annotation in Supabase using the same UUID", async () => {
+  const requests: Array<{ method: string; url: string; body?: any }> = [];
+  const db: Record<string, any[]> = {
+    cameras: [{ id: "c1", name: "KDOFAW015" }],
+    site_locations: [{ id: "l1", name: "WAIA_TC_RED1884" }],
+    species: [{ id: "s1", species_code: "BFAL", common_name: "black_footed_albatross", scientific_name: "", category: "seabird" }],
+    behaviors: [{ id: "b1", name: "sight" }],
+    team_members: [{ id: "m1", name: "maddy_hartshorn" }],
+  };
+  const originalFetch = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.includes("/rest/v1/annotations") && (method === "POST" || method === "DELETE")) {
+        requests.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+        return Response.json([], { status: method === "POST" ? 201 : 200 });
+      }
+      if (url.includes("/rest/v1/audit_logs") && method === "POST") {
+        requests.push({ method, url, body: JSON.parse(String(init?.body)) });
+        return Response.json([], { status: 201 });
+      }
+      const table = url.match(/\/rest\/v1\/([^?]+)/)?.[1];
+      return table && db[table] ? Response.json(db[table]) : originalFetch(input, init);
+    }),
+  );
+
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+
+  await screen.findByRole("option", { name: "KDOFAW015" });
+  await screen.findByRole("option", { name: /BFAL/ });
+
+  const file = new File(["1"], "nest-01.jpg", { type: "image/jpeg" });
+  await user.upload(screen.getByLabelText(/add nest camera images/i), file);
+  await screen.findByAltText("nest-01.jpg");
+
+  await user.click(screen.getByRole("button", { name: /single/i }));
+  await user.selectOptions(screen.getByLabelText("Camera Location"), "WAIA_TC_RED1884");
+  await user.selectOptions(screen.getByLabelText("Camera Unit"), "KDOFAW015");
+  await user.selectOptions(screen.getByLabelText("Species"), "BFAL");
+  await user.selectOptions(screen.getByLabelText("Behavior"), "sight");
+  await user.type(screen.getByLabelText("Reviewer"), "maddy_hartshorn");
+  await user.type(screen.getByLabelText("Notes"), "First draft");
+
+  await user.click(screen.getByRole("button", { name: /save annotation/i }));
+
+  await waitFor(() => {
+    expect(requests.filter((r) => r.method === "POST" && r.url.includes("/annotations"))).toHaveLength(1);
+  });
+  const createdId = requests.find((r) => r.url.includes("/annotations"))!.body[0].id;
+  await waitFor(() => expect(within(screen.getByRole("table")).getByText("Synced")).toBeInTheDocument());
+
+  // Edit the synced row and save -> upserts same UUID + UPDATE audit log
+  await user.click(screen.getByRole("button", { name: /edit annotation/i }));
+  const notesField = screen.getByLabelText("Notes");
+  await user.clear(notesField);
+  await user.type(notesField, "Revised observation");
+  await user.click(screen.getByRole("button", { name: /update annotation/i }));
+
+  await waitFor(() => {
+    expect(requests.filter((r) => r.method === "POST" && r.url.includes("/annotations"))).toHaveLength(2);
+  });
+  const secondUpsert = requests.filter((r) => r.method === "POST" && r.url.includes("/annotations"))[1];
+  expect(secondUpsert.body[0].id).toBe(createdId);
+  expect(secondUpsert.body[0].notes).toBe("Revised observation");
+  await waitFor(() => {
+    expect(requests.some((r) => r.url.includes("/audit_logs") && r.body.action === "UPDATE" && r.body.record_id === createdId)).toBe(true);
+  });
+
+  // Delete the synced row -> sends DELETE for that UUID + DELETE audit log
+  await user.click(screen.getByRole("button", { name: /delete annotation/i }));
+  await waitFor(() => {
+    expect(requests.some((r) => r.method === "DELETE" && r.url.includes(`id=eq.${createdId}`))).toBe(true);
+  });
+  await waitFor(() => {
+    expect(requests.some((r) => r.url.includes("/audit_logs") && r.body.action === "DELETE" && r.body.record_id === createdId)).toBe(true);
+  });
+  expect(within(screen.getByRole("table")).queryByText("BFAL")).not.toBeInTheDocument();
+});
+
+test("queues failed sync without looping, warns on unload, and recovers on Retry sync", async () => {
+  let shouldFail = true;
+  let postAttempts = 0;
+  const db: Record<string, any[]> = {
+    cameras: [{ id: "c1", name: "KDOFAW015" }],
+    site_locations: [{ id: "l1", name: "WAIA_TC_RED1884" }],
+    quality: [{ id: "q1", quality: "malfunction" }],
+  };
+  const originalFetch = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input, init) => {
+      const url = String(input);
+      if (init?.method === "POST" && url.includes("/rest/v1/annotations")) {
+        postAttempts++;
+        if (shouldFail) {
+          return Response.json({ message: "Temporary database outage" }, { status: 500 });
+        }
+        return Response.json([], { status: 201 });
+      }
+      const table = url.match(/\/rest\/v1\/([^?]+)/)?.[1];
+      return table && db[table] ? Response.json(db[table]) : originalFetch(input, init);
+    }),
+  );
+
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+
+  await screen.findByRole("option", { name: "KDOFAW015" });
+  const file = new File(["1"], "retry-01.jpg", { type: "image/jpeg" });
+  await user.upload(screen.getByLabelText(/add nest camera images/i), file);
+  await screen.findByAltText("retry-01.jpg");
+
+  await user.click(screen.getByRole("button", { name: /single/i }));
+  await user.selectOptions(screen.getByLabelText("Camera Location"), "WAIA_TC_RED1884");
+  await user.selectOptions(screen.getByLabelText("Camera Unit"), "KDOFAW015");
+  await user.selectOptions(screen.getByLabelText("Quality"), "malfunction");
+  await user.type(screen.getByLabelText("Reviewer"), "maddy_hartshorn");
+  await user.click(screen.getByRole("button", { name: /save annotation/i }));
+
+  await waitFor(() => {
+    expect(within(screen.getByRole("table")).getByText("Failed")).toBeInTheDocument();
+  });
+  // Verify no infinite retry loop occurred after the failure
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  expect(postAttempts).toBe(1);
+
+  // Unload warning is active while unsynced rows exist
+  const unloadWhileFailed = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unloadWhileFailed);
+  expect(unloadWhileFailed.defaultPrevented).toBe(true);
+
+  // Recover and retry manually
+  shouldFail = false;
+  await user.click(screen.getAllByRole("button", { name: /retry sync/i })[0]);
+
+  await waitFor(() => {
+    expect(within(screen.getByRole("table")).getByText("Synced")).toBeInTheDocument();
+  });
+  expect(postAttempts).toBe(2);
+  expect(screen.queryByLabelText(/unsynced/)).not.toBeInTheDocument();
+
+  const unloadAfterSync = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unloadAfterSync);
+  expect(unloadAfterSync.defaultPrevented).toBe(false);
+});
+
+test("opens Help guide via button and ? key, isolates viewer shortcuts while open, and closes on Escape", async () => {
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+
+  const file = new File(["1"], "help-frame.jpg", { type: "image/jpeg" });
+  await user.upload(screen.getByLabelText(/add nest camera images/i), file);
+  await screen.findByAltText("help-frame.jpg");
+
+  await user.click(screen.getByRole("button", { name: "Help" }));
+  expect(screen.getByRole("heading", { name: "How Seabird NestCam Works" })).toBeInTheDocument();
+  expect(screen.getByText(/Auto-Sync & Offline Mode/i)).toBeInTheDocument();
+
+  // Pressing S while Help is open must NOT mark Start on the viewer underneath
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", bubbles: true, cancelable: true }));
+  });
+  expect(screen.getByRole("button", { name: /^start$/i })).not.toHaveClass("active");
+
+  // Pressing Escape closes the Help dialog
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  expect(screen.queryByRole("heading", { name: "How Seabird NestCam Works" })).not.toBeInTheDocument();
+
+  // Pressing ? opens the Help dialog again, and Got it closes it
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true, cancelable: true }));
+  });
+  expect(screen.getByRole("heading", { name: "How Seabird NestCam Works" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Got it" }));
+  expect(screen.queryByRole("heading", { name: "How Seabird NestCam Works" })).not.toBeInTheDocument();
 });

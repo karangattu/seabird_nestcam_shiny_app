@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { HelpCircle, RefreshCw, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchChoiceTable, type ChoiceTable } from "@/lib/choices";
@@ -14,6 +14,7 @@ import {
 import { logAuditEvent, type AuditLogRecord } from "@/lib/audit-logger";
 import { AppLogo } from "@/components/AppLogo";
 import type { EditableListItem } from "@/components/EditableListCard";
+import { HelpDialog } from "@/components/HelpDialog";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AnnotationFormModal } from "@/components/dashboard/AnnotationFormModal";
 import { AnnotationsTab } from "@/components/dashboard/AnnotationsTab";
@@ -65,6 +66,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
   const [savingAnnotation, setSavingAnnotation] = useState(false);
 
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   const isMountedRef = useRef(true);
   const tableRequests = useRef<Record<string, number>>({});
@@ -382,8 +384,16 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
             </datalist>
           </label>
           <ThemeToggle />
-          <button className="button" type="button" onClick={() => { void loadAllData(); }} title="Refresh tables">
-            <RefreshCw size={20} aria-hidden="true" /> Sync Data
+          <button
+            className="button button-ghost"
+            type="button"
+            onClick={() => setIsHelpOpen(true)}
+            title="How this app works"
+          >
+            <HelpCircle size={20} aria-hidden="true" /> Help
+          </button>
+          <button className="button" type="button" onClick={() => { void loadAllData(); }} title="Refresh database tables">
+            <RefreshCw size={20} aria-hidden="true" /> Refresh
           </button>
           <button className="button button-primary" type="button" onClick={onBack}>
             Back to Annotations
@@ -440,7 +450,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
       {loading ? (
         <div className="empty-state" style={{ minHeight: "300px" }}>
           <RefreshCw size={32} aria-hidden="true" />
-          <strong>Synchronizing with Supabase database...</strong>
+          <strong>Loading database tables...</strong>
         </div>
       ) : (
         <div>
@@ -522,6 +532,8 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
         onSubmit={handleSaveAnnotationForm}
         onClose={() => setAnnotationModalOpen(false)}
       />
+
+      <HelpDialog open={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </div>
   );
 }

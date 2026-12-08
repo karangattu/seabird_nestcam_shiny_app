@@ -1,32 +1,40 @@
 "use client";
 
-import { Download, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
-import { formatCategoryLabel, type AnnotationRecord } from "@/lib/annotation-data";
-import { compactFileName, type SyncStatus } from "./types";
+import { AlertCircle, Check, CloudOff, Download, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
+import { formatCategoryLabel } from "@/lib/annotation-data";
+import { compactFileName, type SessionAnnotation } from "./types";
 
 interface SavedAnnotationsTableProps {
-  annotations: AnnotationRecord[];
-  recentAnnotations: Array<{ annotation: AnnotationRecord; annotationIndex: number }>;
-  syncStatus: SyncStatus;
+  annotations: SessionAnnotation[];
+  visibleAnnotations: SessionAnnotation[];
+  isOnline: boolean;
+  isSyncing: boolean;
+  pendingCount: number;
+  failedCount: number;
   onClearLocalSession: () => void;
   onExportLocalCsv: () => void;
   onUndoLastAnnotation: () => void;
-  onSyncAnnotations: () => void;
-  onBeginEditAnnotation: (annotation: AnnotationRecord, annotationIndex: number) => void;
-  onDeleteAnnotation: (annotationIndex: number) => void;
+  onRetrySync: () => void;
+  onBeginEditAnnotation: (annotation: SessionAnnotation) => void;
+  onDeleteAnnotation: (id: string) => void;
 }
 
 export function SavedAnnotationsTable({
   annotations,
-  recentAnnotations,
-  syncStatus,
+  visibleAnnotations,
+  isOnline,
+  isSyncing,
+  pendingCount,
+  failedCount,
   onClearLocalSession,
   onExportLocalCsv,
   onUndoLastAnnotation,
-  onSyncAnnotations,
+  onRetrySync,
   onBeginEditAnnotation,
   onDeleteAnnotation,
 }: SavedAnnotationsTableProps) {
+  const unsyncedCount = pendingCount + failedCount;
+
   return (
     <section className="saved-section" aria-label="Saved annotations">
       <div className="section-heading">
@@ -40,7 +48,7 @@ export function SavedAnnotationsTable({
             style={{ borderColor: "var(--coral)", color: "var(--coral)", background: "rgba(200, 95, 74, 0.04)" }}
             type="button"
             onClick={onClearLocalSession}
-            title="Completely clear workspace session (double confirmation)"
+            title="Clear local workspace session view"
           >
             <Trash2 size={20} aria-hidden="true" />
             Reset Session
@@ -53,15 +61,41 @@ export function SavedAnnotationsTable({
             <Undo2 size={20} aria-hidden="true" />
             Undo last
           </button>
-          <button className="button button-primary" type="button" onClick={onSyncAnnotations} disabled={!annotations.length || syncStatus === "syncing"}>
-            <RefreshCw size={20} aria-hidden="true" />
-            Sync annotations
-            {annotations.length > 0 ? (
-              <span className="sync-count-badge" aria-label={`${annotations.length} unsynced`}>
-                {annotations.length}
+          {isSyncing ? (
+            <button className="button button-secondary" type="button" disabled>
+              <RefreshCw size={20} className="sync-spin" aria-hidden="true" />
+              Syncing…
+            </button>
+          ) : failedCount > 0 ? (
+            <button className="button button-danger" type="button" onClick={onRetrySync}>
+              <AlertCircle size={20} aria-hidden="true" />
+              Retry sync
+              <span className="sync-count-badge" aria-label={`${unsyncedCount} unsynced`}>
+                {unsyncedCount}
               </span>
-            ) : null}
-          </button>
+            </button>
+          ) : !isOnline && pendingCount > 0 ? (
+            <button className="button button-secondary sync-pill-button offline" type="button" onClick={onRetrySync}>
+              <CloudOff size={20} aria-hidden="true" />
+              Queued offline
+              <span className="sync-count-badge" aria-label={`${pendingCount} unsynced`}>
+                {pendingCount}
+              </span>
+            </button>
+          ) : pendingCount > 0 ? (
+            <button className="button button-primary" type="button" onClick={onRetrySync}>
+              <RefreshCw size={20} aria-hidden="true" />
+              Sync now
+              <span className="sync-count-badge" aria-label={`${pendingCount} unsynced`}>
+                {pendingCount}
+              </span>
+            </button>
+          ) : (
+            <button className="button sync-pill-button synced" type="button" disabled>
+              <Check size={20} aria-hidden="true" />
+              All synced
+            </button>
+          )}
         </div>
       </div>
 
@@ -77,13 +111,14 @@ export function SavedAnnotationsTable({
               <th>Banded</th>
               <th>Behavior</th>
               <th>Reviewer</th>
+              <th>Status</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {recentAnnotations.length ? (
-              recentAnnotations.map(({ annotation, annotationIndex }) => (
-                <tr key={`${annotation["Start Filename"]}-${annotationIndex}`}>
+            {visibleAnnotations.length ? (
+              visibleAnnotations.map((annotation) => (
+                <tr key={annotation.id}>
                   <td>
                     {annotation.Quality
                       ? `${formatCategoryLabel(annotation.Category)} (${annotation.Quality})`
@@ -99,11 +134,27 @@ export function SavedAnnotationsTable({
                   <td>{annotation.Behavior || "—"}</td>
                   <td>{annotation["Reviewer Name"]}</td>
                   <td>
+                    {annotation.syncState === "synced" ? (
+                      <span className="row-sync-badge synced">Synced</span>
+                    ) : annotation.syncState === "syncing" ? (
+                      <span className="row-sync-badge syncing">Syncing…</span>
+                    ) : annotation.syncState === "error" ? (
+                      <span
+                        className="row-sync-badge error"
+                        title={annotation.syncError || "Sync failed — click Retry sync"}
+                      >
+                        Failed
+                      </span>
+                    ) : (
+                      <span className="row-sync-badge pending">{!isOnline ? "Offline" : "Pending"}</span>
+                    )}
+                  </td>
+                  <td>
                     <div className="row-actions">
                       <button
                         className="icon-button"
                         type="button"
-                        onClick={() => onBeginEditAnnotation(annotation, annotationIndex)}
+                        onClick={() => onBeginEditAnnotation(annotation)}
                         aria-label="Edit annotation"
                         title="Edit annotation"
                       >
@@ -112,7 +163,7 @@ export function SavedAnnotationsTable({
                       <button
                         className="icon-button danger"
                         type="button"
-                        onClick={() => onDeleteAnnotation(annotationIndex)}
+                        onClick={() => onDeleteAnnotation(annotation.id)}
                         aria-label="Delete annotation"
                         title="Delete annotation"
                       >
@@ -124,7 +175,7 @@ export function SavedAnnotationsTable({
               ))
             ) : (
               <tr>
-                <td colSpan={9}>No local annotations saved yet.</td>
+                <td colSpan={10}>No annotations in this session yet.</td>
               </tr>
             )}
           </tbody>

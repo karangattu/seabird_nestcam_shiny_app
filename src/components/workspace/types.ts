@@ -28,6 +28,26 @@ export type AnnotationDraft = {
 
 export type SyncStatus = "idle" | "syncing" | "success" | "error";
 
+export type AnnotationSyncState = "pending" | "syncing" | "synced" | "error";
+
+export type SessionAnnotation = AnnotationRecord & {
+  id: string;
+  syncState: AnnotationSyncState;
+  hasSynced: boolean;
+  revision: number;
+  syncError?: string;
+};
+
+export type PendingDelete = {
+  id: string;
+  startFilename: string;
+  endFilename: string;
+  reviewerName: string;
+  oldData: Record<string, unknown>;
+  syncState: "pending" | "error";
+  syncError?: string;
+};
+
 export type SynologyListResponse = {
   configured: boolean;
   missing?: string[];
@@ -57,8 +77,72 @@ export type ImageAdjustments = {
 
 export const DRAFT_STORAGE_KEY = "seabird-nestcam-draft-v1";
 export const ANNOTATIONS_STORAGE_KEY = "seabird-nestcam-annotations-v1";
+export const PENDING_DELETES_STORAGE_KEY = "seabird-nestcam-pending-deletes-v1";
+export const MAX_SYNCED_SESSION_ROWS = 50;
 export const THUMBNAIL_WINDOW_SIZE = 48;
 export const PREFERRED_CATEGORY_ORDER = ["seabird", "native_bird", "predator"];
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
+export function createUuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const rand = Math.floor(Math.random() * 16);
+    const val = char === "x" ? rand : (rand & 0x3) | 0x8;
+    return val.toString(16);
+  });
+}
+
+export function annotationToDbRow(anno: SessionAnnotation) {
+  return {
+    id: anno.id,
+    start_filename: anno["Start Filename"],
+    end_filename: anno["End Filename"],
+    camera_location: anno["Camera Location"],
+    camera_unit: anno["Camera Unit"],
+    retrieval_date: anno["Retrieval Date"],
+    category: anno.Category,
+    species: anno.Species,
+    age: anno.Age,
+    banded: anno.Banded,
+    behavior: anno.Behavior,
+    quality: anno.Quality || null,
+    sequence_start_time: anno["Sequence Start Time"] || null,
+    sequence_end_time: anno["Sequence End Time"] || null,
+    is_single_image: anno["Is Single Image"],
+    reviewer_name: anno["Reviewer Name"],
+    notes: anno.Notes || null,
+  };
+}
+
+export function pruneSyncedAnnotations(
+  items: SessionAnnotation[],
+  keepId?: string | null,
+  maxSynced = MAX_SYNCED_SESSION_ROWS,
+): SessionAnnotation[] {
+  let syncedCount = 0;
+  for (const item of items) {
+    if (item.syncState === "synced" && item.id !== keepId) {
+      syncedCount++;
+    }
+  }
+  if (syncedCount <= maxSynced) {
+    return items;
+  }
+  let toDrop = syncedCount - maxSynced;
+  return items.filter((item) => {
+    if (item.syncState !== "synced" || item.id === keepId || toDrop <= 0) {
+      return true;
+    }
+    toDrop--;
+    return false;
+  });
+}
 
 export function todayInputValue() {
   return new Date().toISOString().slice(0, 10);
@@ -100,10 +184,16 @@ export function normalizeDraft(raw: unknown): AnnotationDraft {
   };
 }
 
-export function normalizeAnnotationRecord(raw: unknown): AnnotationRecord | null {
+export function normalizeAnnotationRecord(raw: unknown): SessionAnnotation | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
+  const syncState = obj.syncState === "synced" ? "synced" : "pending";
   return {
+    id: isValidUuid(obj.id) ? obj.id : createUuid(),
+    syncState,
+    hasSynced: typeof obj.hasSynced === "boolean" ? obj.hasSynced : syncState === "synced",
+    revision: typeof obj.revision === "number" && obj.revision > 0 ? obj.revision : 1,
+    ...(typeof obj.syncError === "string" && obj.syncError && syncState !== "synced" ? { syncError: obj.syncError } : {}),
     "Start Filename": String(obj["Start Filename"] ?? ""),
     "End Filename": String(obj["End Filename"] ?? ""),
     "Camera Location": String(obj["Camera Location"] ?? obj.Site ?? ""),
@@ -133,7 +223,7 @@ export function readStoredDraft(): AnnotationDraft {
   }
 }
 
-export function readStoredAnnotations(): AnnotationRecord[] {
+export function readStoredAnnotations(): SessionAnnotation[] {
   if (typeof window === "undefined") return [];
   try {
     const storedValue = window.localStorage.getItem(ANNOTATIONS_STORAGE_KEY);
@@ -142,7 +232,29 @@ export function readStoredAnnotations(): AnnotationRecord[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .map(normalizeAnnotationRecord)
-      .filter((item): item is AnnotationRecord => item !== null);
+      .filter((item): item is SessionAnnotation => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function readPendingDeletes(): PendingDelete[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const storedValue = window.localStorage.getItem(PENDING_DELETES_STORAGE_KEY);
+    if (!storedValue) return [];
+    const parsed = JSON.parse(storedValue);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && isValidUuid((item as Record<string, unknown>).id)))
+      .map((item) => ({
+        id: String(item.id),
+        startFilename: String(item.startFilename ?? ""),
+        endFilename: String(item.endFilename ?? ""),
+        reviewerName: String(item.reviewerName ?? ""),
+        oldData: item.oldData && typeof item.oldData === "object" ? (item.oldData as Record<string, unknown>) : {},
+        syncState: "pending" as const,
+      }));
   } catch {
     return [];
   }

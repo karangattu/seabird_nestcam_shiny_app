@@ -4,11 +4,10 @@ import { Check, TriangleAlert, Undo2 } from "lucide-react";
 import {
   formatCategoryLabel,
   formatSpeciesLabel,
-  type AnnotationRecord,
   type DynamicChoices,
   type SpeciesItem,
 } from "@/lib/annotation-data";
-import type { AnnotationDraft, SyncStatus } from "./types";
+import type { AnnotationDraft, SessionAnnotation, SyncStatus } from "./types";
 
 interface AnnotationFormProps {
   choices: DynamicChoices;
@@ -19,10 +18,11 @@ interface AnnotationFormProps {
   sequenceStartTime: string;
   sequenceEndTime: string;
   missingFields: string[];
-  editingAnnotation: AnnotationRecord | null | undefined;
+  editingAnnotation: SessionAnnotation | null | undefined;
   canSubmitAnnotation: boolean;
   syncStatus: SyncStatus;
   syncMessage: string;
+  isOnline: boolean;
   onTemplateChange: (label: string) => void;
   onUpdateDraft: (patch: Partial<AnnotationDraft>) => void;
   onCategoryChange: (category: string) => void;
@@ -46,6 +46,7 @@ export function AnnotationForm({
   canSubmitAnnotation,
   syncStatus,
   syncMessage,
+  isOnline,
   onTemplateChange,
   onUpdateDraft,
   onCategoryChange,
@@ -251,7 +252,10 @@ export function AnnotationForm({
       ) : null}
 
       <div className={`sync-note ${syncStatus}`} aria-live="polite">
-        {syncMessage || "Local session is ready."}
+        {syncMessage ||
+          (isOnline
+            ? "Auto-sync on — saves locally and syncs to Supabase."
+            : "Offline — saves locally and syncs automatically when back online.")}
       </div>
     </aside>
   );
