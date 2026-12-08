@@ -1,20 +1,28 @@
+<div align="center">
+
 # Seabird NestCam Annotation
 
-Review seabird camera images and save observations in the desktop or web app.
+A desktop and web app for reviewing seabird nest camera images
+and recording observations as a team.
 
-## Install and use
+</div>
 
-Download the Windows or macOS installer from [Releases](https://github.com/karangattu/seabird_nestcam_shiny_app/releases).
-Open the app and enter your Synology details in the setup modal.
-Select Save and Start.
+---
 
-## Repository layout
+Nest cameras produce thousands of frames. This app makes reviewing them faster and more consistent: reviewers mark the exact frames where something happens, add structured details, and every annotation is shared instantly — so images are not reviewed twice.
 
-The project uses these folders:
+## Features
 
-- `src/`: Web app, server routes, tests beside the code, and shared test setup in `test/`.
-- `desktop/`: Electron app, setup modal, tests, and installer assets in `resources/`.
-- `supabase/`: Database schema.
-- `scripts/`: Connection checks and desktop build preparation.
-- `public/`: Web icons and offline support.
-- `.github/workflows/`: Project checks and desktop releases.
+- **Review images** — Load local files or browse a Synology NAS. Step frame by frame, play sequences, zoom, adjust brightness and contrast, or open the fullscreen viewer.
+- **Mark sequences** — Flag start and end frames, or a single image, by mouse or keyboard (`←` / `→`, `S`, `E`, `I`, `Space`).
+- **Annotate consistently** — Species, age, banded status, behavior, quality flags, and notes, with reusable templates and shared dropdown lists.
+- **Sync in real time** — Annotations save locally first, then sync automatically to Supabase and retry when back online. Reviewed images update live for everyone.
+- **Manage the project** — Search and export annotations as CSV, edit cameras, locations, species, and templates, and review the audit log in the Manage App dashboard.
+
+## Get started
+
+Download the Windows or macOS installer from [Releases](https://github.com/karangattu/seabird_nestcam_shiny_app/releases), open the app, enter your Synology details in the setup modal, and select **Save and Start**.
+
+---
+
+<sub>Built with Next.js, Supabase, and Electron.</sub>
