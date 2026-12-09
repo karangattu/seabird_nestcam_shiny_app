@@ -87,7 +87,7 @@ SYNOLOGY_PASSWORD='local-password'
     }
   });
 
-  test("accepts valid Synology, Supabase, and Google Sheets configurations", () => {
+  test("accepts valid Synology and Supabase configurations", () => {
     expect(
       hasRequiredDesktopSettings({
         SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
@@ -108,17 +108,6 @@ SYNOLOGY_PASSWORD='local-password'
       }),
     ).toBe(true);
 
-    expect(
-      hasRequiredDesktopSettings({
-        GOOGLE_SERVICE_ACCOUNT_EMAIL: "nestcam@example.iam.gserviceaccount.com",
-        GOOGLE_PRIVATE_KEY: "private-key",
-        GOOGLE_SHEETS_SPREADSHEET_ID: "spreadsheet-id",
-        SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
-        SYNOLOGY_USERNAME: "local-user",
-        SYNOLOGY_PASSWORD: "local-password",
-        SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
-      }),
-    ).toBe(true);
   });
 
   test("rejects missing or partial credentials", () => {
@@ -134,15 +123,6 @@ SYNOLOGY_PASSWORD='local-password'
       }),
     ).toBe(false);
 
-    expect(
-      hasRequiredDesktopSettings({
-        GOOGLE_SERVICE_ACCOUNT_EMAIL: "nestcam@example.iam.gserviceaccount.com",
-        SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
-        SYNOLOGY_USERNAME: "local-user",
-        SYNOLOGY_PASSWORD: "local-password",
-        SYNOLOGY_DEFAULT_FOLDER: "/volume1/camera-folder",
-      }),
-    ).toBe(false);
   });
 
   test("encrypts sensitive settings on disk and decrypts them on load", () => {
@@ -159,25 +139,21 @@ SYNOLOGY_PASSWORD='local-password'
         {
           SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
           SYNOLOGY_PASSWORD: "secret-password",
-          GOOGLE_PRIVATE_KEY: "-----BEGIN RSA PRIVATE KEY-----\nMIIE...",
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb-key-123",
         },
         { safeStorage: mockSafeStorage },
       );
 
       expect(saved.SYNOLOGY_PASSWORD).toBe("secret-password");
-      expect(saved.GOOGLE_PRIVATE_KEY).toContain("RSA PRIVATE KEY");
       expect(saved.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe("sb-key-123");
 
       const diskRaw = JSON.parse(readFileSync(getDesktopSettingsPath(userDataPath), "utf8"));
       expect(diskRaw.SYNOLOGY_BASE_URL).toBe("http://192.168.12.166:5000");
       expect(diskRaw.SYNOLOGY_PASSWORD).toMatch(/^enc:/);
-      expect(diskRaw.GOOGLE_PRIVATE_KEY).toMatch(/^enc:/);
       expect(diskRaw.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toMatch(/^enc:/);
 
       const loaded = loadDesktopSettings(userDataPath, { safeStorage: mockSafeStorage });
       expect(loaded.SYNOLOGY_PASSWORD).toBe("secret-password");
-      expect(loaded.GOOGLE_PRIVATE_KEY).toContain("RSA PRIVATE KEY");
       expect(loaded.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe("sb-key-123");
 
       const loadedWithoutKeyring = loadDesktopSettings(userDataPath, {

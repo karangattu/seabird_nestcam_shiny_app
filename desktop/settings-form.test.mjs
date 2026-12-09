@@ -15,10 +15,8 @@ describe("desktop settings form", () => {
 
     expect(html).not.toContain("Supabase Database");
     expect(html).not.toContain('name="NEXT_PUBLIC_SUPABASE_URL"');
-    expect(html).not.toContain("Google Sheets");
     expect(html).toContain('name="SYNOLOGY_BASE_URL"');
     expect(html).toContain('value="http://192.168.12.166:5000"');
-    expect(html).not.toContain('name="GOOGLE_PRIVATE_KEY"');
     expect(html).toContain('name="saveSettings"');
     expect(html).not.toContain('data-action="cancel"');
   });

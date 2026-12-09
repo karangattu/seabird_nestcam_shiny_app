@@ -282,7 +282,7 @@ export function DropdownsTab({
       <div className="admin-card" style={{ marginTop: "24px" }}>
         <h3>Bulk Import / Batch Upload</h3>
         <p style={{ color: "var(--muted)", fontSize: "0.86rem", marginBottom: "16px", lineHeight: "1.4" }}>
-          Paste a list copied from Excel, Google Sheets, or a text file (one name per line). Duplicates and existing entries are filtered out automatically.
+          Paste a list copied from Excel or a text file (one name per line). Duplicates and existing entries are filtered out automatically.
         </p>
         <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "24px" }}>
           <div style={{ display: "grid", gap: "10px", contentVisibility: "auto" }}>
