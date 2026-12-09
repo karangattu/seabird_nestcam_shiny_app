@@ -23,6 +23,19 @@ Nest cameras produce thousands of frames. This app makes reviewing them faster a
 
 Download the Windows or macOS installer from [Releases](https://github.com/karangattu/seabird_nestcam_shiny_app/releases), open the app, enter your Synology details in the setup modal, and select **Save and Start**.
 
+## Documentation
+
+New to the project? Read the [Beginner guide](docs/GETTING_STARTED.md).
+
+- **Reviewers:** install the app, enter the NAS settings, and record annotations (Path A in the guide).
+- **Maintainers:** create the Supabase project and the NAS app account once (Path B in the guide).
+- **Developers:** run the app from source, test the connections, and build an installer (Path C in the guide).
+
+The guide source is docs/GETTING_STARTED.md.
+Run npm run docs:build to render docs/GETTING_STARTED.html for GitHub Pages.
+The Pages workflow in .github/workflows/pages.yml renders and publishes the guide on each push to main.
+Enable Pages once in the repository settings with Source: GitHub Actions.
+
 ---
 
 <sub>Built with Next.js, Supabase, and Electron.</sub>

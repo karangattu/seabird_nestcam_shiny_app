@@ -11,6 +11,7 @@
 		"build": "next build",
 		"start": "next start",
 		"check:synology": "node scripts/check-synology.mjs",
+		"docs:build": "node scripts/render-guide.mjs",
 		"db:backup": "node scripts/backup-supabase.mjs",
 		"db:ping": "node scripts/ping-supabase.mjs",
 		"db:seed": "node scripts/seed-supabase.mjs",
@@ -100,6 +101,7 @@
 		"electron": "^45.6.1",
 		"electron-builder": "^26.8.1",
 		"jsdom": "^26.1.0",
+		"marked": "^18.4.1",
 		"typescript": "^5.8.3",
 		"vitest": "^4.1.12"
 	},

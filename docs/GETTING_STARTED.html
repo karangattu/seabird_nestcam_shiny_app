@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seabird NestCam Annotation: beginner guide</title>
+<meta name="description" content="A beginner guide to install, configure, and use the Seabird NestCam Annotation app.">
+<style>
+  :root { color-scheme: light; --accent: #1f6f78; --accent-dark: #155057; --text: #17202a; --muted: #56616f; --border: #d8dde6; --code-bg: #0f171a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f7f8fa; line-height: 1.6; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 64px; background: #fff; min-height: 100vh; box-shadow: 0 0 24px rgba(15, 23, 26, 0.08); }
+  h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 16px; color: var(--accent-dark); }
+  h2 { font-size: 1.45rem; margin: 40px 0 12px; padding-top: 16px; border-top: 2px solid var(--border); color: var(--accent-dark); }
+  h3 { font-size: 1.15rem; margin: 28px 0 8px; }
+  p, li { font-size: 1rem; }
+  a { color: var(--accent); }
+  a:hover { color: var(--accent-dark); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; background: #eef2f4; border-radius: 4px; padding: 1px 5px; }
+  pre { background: var(--code-bg); color: #e6edf3; border-radius: 8px; padding: 16px; overflow-x: auto; }
+  pre code { background: transparent; padding: 0; color: inherit; }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--accent); background: #eef6f7; color: var(--text); }
+  blockquote p { margin: 6px 0; }
+  hr { border: 0; border-top: 2px solid var(--border); margin: 32px 0; }
+  .table-wrap { overflow-x: auto; margin: 16px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef6f7; font-weight: 700; }
+  tr:nth-child(even) td { background: #fafbfc; }
+  nav.toc { border: 1px solid var(--border); border-radius: 8px; padding: 12px 20px 12px 8px; margin: 24px 0; background: #fafbfc; }
+  nav.toc p { margin: 4px 0 8px 12px; font-weight: 700; color: var(--accent-dark); }
+  nav.toc ul { margin: 0; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }
+  @media (max-width: 640px) { main { padding: 24px 14px 48px; } h1 { font-size: 1.6rem; } }
+  @media print { body { background: #fff; } main { box-shadow: none; max-width: none; } nav.toc { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="seabird-nestcam-annotation-beginner-guide">Seabird NestCam Annotation: beginner guide</h1>
+<nav class="toc" aria-label="Table of contents">
+  <p>On this page</p>
+  <ul>
+        <li><a href="#choose-your-path">Choose your path</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#path-a-use-the-desktop-app-as-a-reviewer">Path A: use the desktop app as a reviewer</a></li>
+        <li><a href="#path-b-create-the-team-setup-once">Path B: create the team setup once</a></li>
+        <li><a href="#path-c-run-the-app-from-source-code">Path C: run the app from source code</a></li>
+        <li><a href="#keyboard-shortcut-cheat-sheet">Keyboard shortcut cheat sheet</a></li>
+        <li><a href="#troubleshooting">Troubleshooting</a></li>
+        <li><a href="#glossary">Glossary</a></li>
+        <li><a href="#get-help">Get help</a></li>
+  </ul>
+</nav>
+<p>This guide helps a new user install the app, enter the required settings, and record the first annotation.
+The guide also helps a maintainer create the shared database and the NAS account for a team.
+A developer section explains how to run the app from the source code.</p>
+<h2 id="choose-your-path">Choose your path</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Your role</th>
+<th>Do this path</th>
+<th>You need</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Reviewer</td>
+<td><a href="#path-a-use-the-desktop-app-as-a-reviewer">Path A: use the desktop app</a></td>
+<td>Values from your project maintainer</td>
+</tr>
+<tr>
+<td>Maintainer</td>
+<td><a href="#path-b-create-the-team-setup-once">Path B: create the team setup</a> then Path A</td>
+<td>Supabase account and NAS admin access</td>
+</tr>
+<tr>
+<td>Developer</td>
+<td><a href="#path-c-run-the-app-from-source-code">Path C: run the app from source</a></td>
+<td>Node.js 22, Git, Supabase values, NAS values as needed</td>
+</tr>
+</tbody></table></div>
+<p>Path A gives the complete workflow for daily review work.
+Path B creates the shared database and NAS account that Path A uses.
+Path C is for a local test, a website deployment, or a desktop installer build.</p>
+<h2 id="before-you-start">Before you start</h2>
+<p>Ask the project maintainer for these values before you install the app.
+Keep a written copy in a password manager or a private team note.</p>
+<ul>
+<li>NAS URL, for example <code>http://192.168.12.166:5000</code> or <code>https://your-nas.example.com</code>.</li>
+<li>NAS port, if the NAS URL has no port.</li>
+<li>NAS username and NAS password for the app account.</li>
+<li>Default image folder on the NAS, for example <code>/volume1/camera-folder</code>.</li>
+<li>Allowed folder prefix, for example <code>/volume1</code>.</li>
+<li>Your reviewer name. The app records this name with each annotation.</li>
+<li>Supabase URL and publishable key, only for a maintainer or a developer.</li>
+</ul>
+<blockquote>
+<p><strong>Note:</strong> The app has no login screen.
+The reviewer name is a text field.
+The template in <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/blob/main/supabase/schema.sql">the schema file</a> permits public read and write access to the tables.
+Use this setup only for a trusted team and a private project.
+A maintainer must change the database policies before the app holds private data.</p>
+</blockquote>
+<hr>
+<h2 id="path-a-use-the-desktop-app-as-a-reviewer">Path A: use the desktop app as a reviewer</h2>
+<p>This path needs no source code and no Supabase values from you.
+The desktop installer contains the database connection from the build step.
+You enter only the NAS settings at the first start.</p>
+<h3 id="step-a1-install-the-app">Step A1. Install the app</h3>
+<ol>
+<li>Open the <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/releases">GitHub Releases page</a>.</li>
+<li>Download the Windows installer or the macOS disk image for your computer.</li>
+<li>Open the installer file and complete the installation steps.</li>
+<li>Open <strong>Seabird NestCam Annotation</strong> from your applications list.</li>
+</ol>
+<p>The app starts a small local server on your computer.
+Keep the app open while you annotate images.
+Close the app window to stop the local server and quit the app.</p>
+<h3 id="step-a2-enter-the-nas-settings-at-the-first-start">Step A2. Enter the NAS settings at the first start</h3>
+<p>At the first start, the app shows an <strong>App Settings</strong> window.
+The window title is <strong>Settings required</strong> until you save valid settings.
+Complete each field in the table below.
+Select <strong>Save and Start</strong>.
+The main app window opens after the local server starts.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Enter this value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>NAS URL</td>
+<td>Yes</td>
+<td>The NAS address from your maintainer.</td>
+</tr>
+<tr>
+<td>NAS port override</td>
+<td>No</td>
+<td>Leave the field blank if the NAS URL has a port.</td>
+</tr>
+<tr>
+<td>NAS username</td>
+<td>Yes</td>
+<td>The dedicated app account from your maintainer.</td>
+</tr>
+<tr>
+<td>NAS password</td>
+<td>Yes</td>
+<td>The password for that app account.</td>
+</tr>
+<tr>
+<td>Default image folder</td>
+<td>Yes</td>
+<td>The camera folder path from your maintainer.</td>
+</tr>
+<tr>
+<td>Allowed folder prefix</td>
+<td>No</td>
+<td>The parent path for camera folders. The default value is <code>/volume1</code>.</td>
+</tr>
+<tr>
+<td>Verify HTTPS certificates</td>
+<td>No</td>
+<td>Keep the box selected. Clear the box only if your maintainer instructs you to do so.</td>
+</tr>
+<tr>
+<td>Save these settings on this computer</td>
+<td>No</td>
+<td>Keep the box selected to reuse the settings at the next start.</td>
+</tr>
+</tbody></table></div>
+<p>The default values in the window are examples from the project template.
+Replace each example value with the value from your maintainer.</p>
+<p>If you close the App Settings window before you select <strong>Save and Start</strong>, the app quits.
+Open the app again and complete the settings window.</p>
+<p>Connect to the same local network or VPN as the NAS before you continue.
+A private NAS address does not work from a different network.</p>
+<h3 id="step-a3-load-images">Step A3. Load images</h3>
+<p>You can load images from your computer or from the Synology NAS.</p>
+<p><strong>Load local images</strong></p>
+<ol>
+<li>Drag image files or a folder onto the image source panel.</li>
+<li>Or select <strong>Add nest camera images</strong> and select your files.</li>
+<li>The app accepts JPG, PNG, and WebP images.</li>
+</ol>
+<p><strong>Load images from the Synology NAS</strong></p>
+<ol>
+<li>Make sure that the folder path shows the starting folder from Step A2.</li>
+<li>Select a folder with the folder picker, or type a valid folder path.</li>
+<li>Set <strong>Max images</strong> to the number of images for this session.</li>
+<li>Select <strong>Load NAS images</strong>.</li>
+<li>Wait for the image count at the top of the window to change.</li>
+</ol>
+<p>The source panel collapses after images load.
+Select <strong>Change source</strong> to load a different folder or different files.</p>
+<h3 id="step-a4-mark-a-sequence-and-save-an-annotation">Step A4. Mark a sequence and save an annotation</h3>
+<ol>
+<li>Use the <code>←</code> and <code>→</code> arrow keys to step through the images.</li>
+<li>Press <code>Space</code> to play or pause the sequence preview.</li>
+<li>Go to the first frame of the event.</li>
+<li>Press <code>S</code> to mark the start frame.</li>
+<li>Go to the last frame of the event.</li>
+<li>Press <code>E</code> to mark the end frame.</li>
+<li>For one frame only, go to that frame and press <code>I</code> instead of <code>S</code> and <code>E</code>.</li>
+<li>Complete the annotation form on the right side of the window.</li>
+<li>Select <strong>Save annotation</strong>.</li>
+</ol>
+<p>The form has these fields:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Camera Location and Camera Unit</td>
+<td>Both fields are required.</td>
+</tr>
+<tr>
+<td>Retrieval Date</td>
+<td>This field is required.</td>
+</tr>
+<tr>
+<td>Reviewer Name</td>
+<td>This field is required. Enter your team name.</td>
+</tr>
+<tr>
+<td>Species and Behavior</td>
+<td>Both fields are required unless you select a Quality flag.</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td>Select a quality flag alone to record a camera problem.</td>
+</tr>
+<tr>
+<td>Template</td>
+<td>Optional. A template fills common species, age, behavior, banded, and notes values.</td>
+</tr>
+<tr>
+<td>Category, Age, Banded, and Notes</td>
+<td>Optional in most workflows. Complete these fields for your project protocol.</td>
+</tr>
+</tbody></table></div>
+<p>The Save button stays disabled until the required fields pass the form rules.
+The app shows the missing field names in the form alert area.
+The app moves to the frame after the end frame after a save.</p>
+<h3 id="step-a5-read-the-sync-state">Step A5. Read the sync state</h3>
+<p>Each save goes to the local browser storage first.
+The app then syncs the annotation to Supabase in the background.
+Teammates see the reviewed state in the app after a successful sync.</p>
+<p>The saved annotations table shows one badge per row:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Badge</th>
+<th>Meaning</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Synced</td>
+<td>Supabase holds the row.</td>
+<td>No action is necessary.</td>
+</tr>
+<tr>
+<td>Syncing…</td>
+<td>The app sends the row now.</td>
+<td>Wait for the badge to change.</td>
+</tr>
+<tr>
+<td>Pending or Offline</td>
+<td>The app holds the row on this computer.</td>
+<td>Reconnect the network. The app retries on its own.</td>
+</tr>
+<tr>
+<td>Failed</td>
+<td>The last sync attempt failed.</td>
+<td>Select <strong>Retry sync</strong> or <strong>Sync now</strong> in the header bar.</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p><strong>CAUTION:</strong> Do not select <strong>Reset Session</strong> with Pending or Failed rows.
+Reset Session clears unsynced local rows and drafts.
+Synced rows stay in Supabase after a reset.</p>
+</blockquote>
+<h3 id="step-a6-use-the-image-viewer-tools">Step A6. Use the image viewer tools</h3>
+<ul>
+<li>Select <strong>Adjust</strong> to change brightness and contrast for dark night frames.</li>
+<li>Hold <code>Ctrl</code> or <code>Cmd</code> and scroll to zoom the current image.</li>
+<li>Drag the image to pan while zoomed.</li>
+<li>Double-click the image to open the fullscreen viewer.</li>
+<li>Press <code>0</code> to reset the zoom.</li>
+<li>Press <code>Esc</code> to close the fullscreen viewer or a dialog.</li>
+<li>Use the <strong>All</strong>, <strong>Unreviewed</strong>, and <strong>Marked</strong> filter in the thumbnail strip.</li>
+<li>Select <strong>Next unreviewed</strong> to jump to the next unreviewed image.</li>
+<li>Press <code>?</code> to open the in-app help guide at any time.</li>
+</ul>
+<h3 id="step-a7-open-manage-app">Step A7. Open Manage App</h3>
+<p>Select <strong>Manage App</strong> in the top bar to open the management dashboard.
+Changes in the dashboard go to the shared Supabase tables for the whole team.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>Use for this task</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Dropdown lists</td>
+<td>Edit cameras, site locations, team members, age values, banded values, and quality flags.</td>
+</tr>
+<tr>
+<td>Species, Behaviors &amp; Attributes</td>
+<td>Edit species codes, common names, scientific names, categories, and behavior names.</td>
+</tr>
+<tr>
+<td>Annotation Templates</td>
+<td>Create or edit reusable annotation templates.</td>
+</tr>
+<tr>
+<td>Annotations Database</td>
+<td>Search, filter, edit, delete, and export annotations as a CSV file.</td>
+</tr>
+<tr>
+<td>Activity Log</td>
+<td>Read the audit log for shared list and annotation changes.</td>
+</tr>
+</tbody></table></div>
+<p>The dashboard records your name in audit log entries.
+This name is an audit label only.
+The name is not a password.</p>
+<h3 id="step-a8-change-settings-update-or-quit">Step A8. Change settings, update, or quit</h3>
+<ul>
+<li>Select <strong>Server &gt; Settings...</strong> in the app menu to change the NAS settings.</li>
+<li>Select <strong>Server &gt; Restart Server</strong> in the app menu to restart the local server.</li>
+<li>Select <strong>Server &gt; Open Server Log</strong> to open the <code>server.log</code> file.</li>
+<li>Select <strong>Help &gt; Check for Updates...</strong> to get the latest app version.</li>
+<li>Close the app window to quit the app.</li>
+</ul>
+<p>If the local server does not start, the error page shows recent log lines and the log path.
+Send the <code>server.log</code> file to your project maintainer.</p>
+<hr>
+<h2 id="path-b-create-the-team-setup-once">Path B: create the team setup once</h2>
+<p>A maintainer completes Path B one time for each project.
+Reviewers complete Path A after the maintainer sends the NAS values.</p>
+<h3 id="step-b1-create-the-supabase-project">Step B1. Create the Supabase project</h3>
+<ol>
+<li>Create an account at <a href="https://supabase.com">supabase.com</a> or sign in to an existing account.</li>
+<li>Create a new project and give the project a clear team name.</li>
+<li>Save the database password in a password manager.</li>
+<li>Open <strong>Project Settings &gt; API</strong> in the Supabase dashboard.</li>
+<li>Copy the <strong>Project URL</strong> value.</li>
+<li>Copy the publishable key or anon key value.</li>
+</ol>
+<p>Keep these two values for the settings in Path C or for installer builds.
+The publishable key is safe to embed in a client app under the public policies in the schema.
+Never use the service role key as a value for <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>.
+Never commit a service role key to the repository.</p>
+<h3 id="step-b2-create-the-database-tables">Step B2. Create the database tables</h3>
+<ol>
+<li>Open the <strong>SQL Editor</strong> in the Supabase dashboard.</li>
+<li>Create a new query.</li>
+<li>Paste the full contents of <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/blob/main/supabase/schema.sql"><code>supabase/schema.sql</code></a>.</li>
+<li>Select <strong>Run</strong> and read the result message.</li>
+<li>Make sure the editor reports no error.</li>
+</ol>
+<p>The schema file creates these tables:</p>
+<ul>
+<li><code>cameras</code>, <code>site_locations</code>, and <code>team_members</code> for shared lists.</li>
+<li><code>species</code>, <code>behaviors</code>, <code>age</code>, <code>banded</code>, and <code>quality</code> for dropdown values.</li>
+<li><code>templates</code> for reusable annotation templates.</li>
+<li><code>annotations</code> for saved review rows.</li>
+<li><code>audit_logs</code> for change records from Manage App.</li>
+</ul>
+<p>The schema file also enables row level security and creates public policies for each table.
+Read the security note at the top of this guide before you go to production use.</p>
+<blockquote>
+<p><strong>CAUTION:</strong> Do not run the files in <code>supabase/migrations/</code> as part of a new setup.
+One migration file reseeds shared lists and changes existing tables.
+Run a migration file only with a plan from the project maintainer and a fresh backup.
+See <a href="#step-c7-back-up-the-database">Step C7</a> for the backup command.</p>
+</blockquote>
+<h3 id="step-b3-fill-the-shared-lists">Step B3. Fill the shared lists</h3>
+<p>The app shows built-in fallback lists when a table has no rows.
+A new project gets correct dropdown values only after you fill the tables.</p>
+<p><strong>Option 1: use the seed file (developer computer)</strong></p>
+<p>Complete Path C, Steps C2 to C3 first.
+Then run the dry-run command from the repository root:</p>
+<pre><code class="language-bash">npm run db:seed -- --dry-run
+</code></pre>
+<p>Read the row counts in the terminal output.
+Then run the seed command without the dry-run flag:</p>
+<pre><code class="language-bash">npm run db:seed
+</code></pre>
+<blockquote>
+<p><strong>CAUTION:</strong> The seed command replaces all rows in the shared list tables.
+The command deletes camera, location, species, behavior, age, banded, quality, team member, and template rows first.
+The command does not delete rows in <code>annotations</code> or <code>audit_logs</code>.
+The command creates a backup in <code>supabase/backups/</code> before the seed step by default.
+Run <code>npm run db:backup</code> first for a production project.</p>
+</blockquote>
+<p>Edit the seed values in <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/blob/main/supabase/seed-data.json"><code>supabase/seed-data.json</code></a> before you run the command.
+A project gets correct camera and species lists only from correct seed values.</p>
+<p><strong>Option 2: use Manage App</strong></p>
+<p>Open the app and select <strong>Manage App</strong>.
+Add cameras, locations, species, behaviors, team members, and templates in the dashboard tabs.
+All reviewers see the new values after a refresh.
+Real-time updates push most list changes to open app windows.</p>
+<h3 id="step-b4-create-the-nas-app-account">Step B4. Create the NAS app account</h3>
+<p>Ask the NAS administrator to complete these tasks in Synology DSM:</p>
+<ol>
+<li>Create a separate user account for the NestCam app.</li>
+<li>Grant the app account <strong>File Station</strong> access.</li>
+<li>Grant the app account read access to the shared folder with the camera images.</li>
+<li>Make sure that you have the absolute folder path for File Station, for example <code>/volume1/camera-folder</code>.</li>
+<li>Make sure that you have the DSM address and port for this network.
+Examples are port <code>5000</code> for HTTP and port <code>5001</code> for HTTPS.</li>
+<li>Make sure that you have the allowed folder prefix as the parent path, for example <code>/volume1</code>.</li>
+</ol>
+<p>Do not give reviewers a personal administrator account.
+A read-only app account limits the damage from a disclosed password.</p>
+<h3 id="step-b5-send-the-starter-values-to-reviewers">Step B5. Send the starter values to reviewers</h3>
+<p>Copy the block below to each reviewer.
+Replace each placeholder value before you send the block.</p>
+<pre><code class="language-text">NAS URL: &lt;for example http://192.168.12.166:5000&gt;
+NAS port override: &lt;leave blank if the NAS URL has a port&gt;
+NAS username: &lt;app account name&gt;
+NAS password: &lt;app account password&gt;
+Default image folder: &lt;for example /volume1/camera-folder&gt;
+Allowed folder prefix: &lt;for example /volume1&gt;
+Network: &lt;office network name or VPN name&gt;
+Reviewer name: &lt;reviewer team name&gt;
+</code></pre>
+<h3 id="step-b6-keep-a-free-supabase-project-awake">Step B6. Keep a free Supabase project awake</h3>
+<p>Free-tier Supabase projects pause after a period with no API activity.
+The repository contains a daily ping workflow in <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/blob/main/.github/workflows/supabase-ping.yml"><code>.github/workflows/supabase-ping.yml</code></a>.
+The workflow runs the <code>npm run db:ping</code> command once per day.</p>
+<ol>
+<li>Add the <code>NEXT_PUBLIC_SUPABASE_URL</code> secret to the GitHub repository.</li>
+<li>Add the <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> secret to the GitHub repository.</li>
+<li>Open the <strong>Actions</strong> tab in GitHub and run the workflow one time by hand.</li>
+<li>Read the workflow log and make sure the ping step passes.</li>
+</ol>
+<p>A ping command cannot revive a paused project.
+Open the Supabase dashboard and restore a paused project from the dashboard.</p>
+<hr>
+<h2 id="path-c-run-the-app-from-source-code">Path C: run the app from source code</h2>
+<h3 id="step-c1-install-the-prerequisites">Step C1. Install the prerequisites</h3>
+<ul>
+<li>Install <strong>Node.js 22 LTS</strong> from <a href="https://nodejs.org">nodejs.org</a>. The CI workflows use Node.js 22.</li>
+<li>Install <strong>Git</strong> from <a href="https://git-scm.com">git-scm.com</a>.</li>
+<li>Create the Supabase project from <a href="#step-b1-create-the-supabase-project">Step B1</a> and <a href="#step-b2-create-the-database-tables">Step B2</a>.</li>
+<li>Get the NAS app account values from <a href="#step-b4-create-the-nas-app-account">Step B4</a> for NAS image tests.</li>
+</ul>
+<p>Open a terminal in each step below.
+The commands in this section run from the repository root directory.</p>
+<h3 id="step-c2-get-the-code-and-install-packages">Step C2. Get the code and install packages</h3>
+<pre><code class="language-bash">git clone https://github.com/karangattu/seabird_nestcam_shiny_app.git
+cd seabird_nestcam_shiny_app
+npm ci
+</code></pre>
+<h3 id="step-c3-create-the-local-settings-file">Step C3. Create the local settings file</h3>
+<p>Copy the example settings file to a local file with the name <code>.env.local</code>.</p>
+<pre><code class="language-bash">cp .env.example .env.local
+</code></pre>
+<p>On Windows PowerShell, run the command below instead:</p>
+<pre><code class="language-powershell">Copy-Item .env.example .env.local
+</code></pre>
+<p>Open <code>.env.local</code> in a text editor.
+Replace the placeholder values with the values from Path B.
+Keep the <code>.env.local</code> file out of version control.
+The <code>.gitignore</code> file already excludes local settings files.</p>
+<p>The table below lists each setting name and the use case for the value.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting name</th>
+<th>Required for</th>
+<th>Value and rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>NEXT_PUBLIC_SUPABASE_URL</code></td>
+<td>Normal sync</td>
+<td>Project URL from Supabase <strong>Project Settings &gt; API</strong>.</td>
+</tr>
+<tr>
+<td><code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code></td>
+<td>Normal sync</td>
+<td>Publishable key from the same Supabase page.</td>
+</tr>
+<tr>
+<td><code>SYNOLOGY_BASE_URL</code></td>
+<td>NAS images</td>
+<td>NAS address with <code>http://</code> or <code>https://</code> prefix.</td>
+</tr>
+<tr>
+<td><code>SYNOLOGY_USERNAME</code></td>
+<td>NAS images</td>
+<td>App account name with File Station read access.</td>
+</tr>
+<tr>
+<td><code>SYNOLOGY_PASSWORD</code></td>
+<td>NAS images</td>
+<td>Password for the app account.</td>
+</tr>
+<tr>
+<td><code>SYNOLOGY_DEFAULT_FOLDER</code></td>
+<td>NAS images</td>
+<td>Starting folder in File Station format. The desktop app requires this field.</td>
+</tr>
+<tr>
+<td><code>SYNOLOGY_PORT</code></td>
+<td>NAS images</td>
+<td>Optional. Leave the value blank if <code>SYNOLOGY_BASE_URL</code> has a port.</td>
+</tr>
+<tr>
+<td><code>SYNOLOGY_VERIFY_SSL</code></td>
+<td>NAS images</td>
+<td>Optional. The default value is <code>true</code>. Set <code>false</code> only for a trusted local network.</td>
+</tr>
+<tr>
+<td><code>SYNOLOGY_ALLOWED_FOLDER_PREFIX</code></td>
+<td>NAS images</td>
+<td>Optional. Set the parent path for camera folders, for example <code>/volume1</code>.</td>
+</tr>
+<tr>
+<td><code>SUPABASE_SERVICE_ROLE_KEY</code></td>
+<td>Seed and backup scripts only</td>
+<td>Optional, server-only value for maintainer scripts. Never prefix the name with <code>NEXT_PUBLIC_</code>.</td>
+</tr>
+</tbody></table></div>
+<p>Alternative Supabase key names also work in the code.
+Use the two canonical names in the first two rows for a new setup.
+The code also accepts <code>SUPABASE_URL</code>, <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and <code>SUPABASE_ANON_KEY</code>.</p>
+<p>A local file test needs no NAS values.
+Drag local image files into the web app or the desktop app.
+The NAS values are necessary only for the NAS image source.</p>
+<p>Restart the development server after each change to <code>.env.local</code>.
+The server reads the settings file at startup only.</p>
+<h3 id="step-c4-test-the-database-and-nas-connections">Step C4. Test the database and NAS connections</h3>
+<p>Run these commands from the repository root:</p>
+<pre><code class="language-bash">npm run db:ping
+npm run check:synology
+</code></pre>
+<p>The database test reads one row from the <code>cameras</code> table.
+A pass message shows the Supabase host name and the row count.
+The NAS test signs in to File Station and lists the default folder.
+A pass message shows the authentication result and the image count.</p>
+<p>Fix each error message before you continue to Step C5.
+The <a href="#troubleshooting">Troubleshooting</a> section lists the common causes.</p>
+<h3 id="step-c5-run-the-web-app">Step C5. Run the web app</h3>
+<p>Run the development server for local work:</p>
+<pre><code class="language-bash">npm run dev
+</code></pre>
+<p>Open <code>http://localhost:3000</code> in your browser.
+The terminal shows the local address for the server.</p>
+<p>Run a production build and the production server for a small deployment:</p>
+<pre><code class="language-bash">npm run build
+npm run start
+</code></pre>
+<p>Set the same environment values on the production host before you run the build.
+A hosted web server must reach the NAS over HTTPS.
+A private LAN address works only from the same network or VPN.</p>
+<h3 id="step-c6-run-the-desktop-app-in-development-mode">Step C6. Run the desktop app in development mode</h3>
+<pre><code class="language-bash">npm run desktop:dev
+</code></pre>
+<p>The command builds the web app, prepares the desktop runtime, and opens the Electron app.
+The desktop app shows the App Settings window at the first start, as in Path A.
+Development builds disable the app auto-updater.</p>
+<h3 id="step-c7-back-up-the-database">Step C7. Back up the database</h3>
+<p>Run the backup command before a seed run or a migration:</p>
+<pre><code class="language-bash">npm run db:backup
+</code></pre>
+<p>The command writes one JSON file per table to <code>supabase/backups/&lt;timestamp&gt;/</code>.
+The command also writes a <code>manifest.json</code> file with row counts.
+The <code>.gitignore</code> file excludes the <code>supabase/backups/</code> directory from version control.
+Copy the backup folder to a separate location for a production project.</p>
+<h3 id="step-c8-build-a-desktop-installer">Step C8. Build a desktop installer</h3>
+<p>The build embeds the Supabase settings in the installer.
+Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> before the build.
+The values can come from the shell environment or from <code>.env.local</code>.
+The <code>desktop:prepare</code> step copies the two values to <code>desktop-runtime/server/.env</code>.
+Reviewers enter only the NAS settings in the installed app.</p>
+<p>Build an unpacked app in the <code>release/</code> folder for a smoke test:</p>
+<pre><code class="language-bash">npm run desktop:pack
+</code></pre>
+<p>Build the platform installer for the current operating system:</p>
+<pre><code class="language-bash">npm run desktop:dist
+</code></pre>
+<p>Build Windows installers on Windows and macOS installers on macOS.
+The CI workflow in <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/blob/main/.github/workflows/desktop-build.yml"><code>.github/workflows/desktop-build.yml</code></a> builds both platforms on matching hosted runners.
+The workflow reads the Supabase values from GitHub repository secrets.</p>
+<h3 id="step-c9-run-the-project-tests">Step C9. Run the project tests</h3>
+<p>Run the same controls as the CI workflow before you publish a change:</p>
+<pre><code class="language-bash">npm run typecheck
+npm test
+npm run build
+</code></pre>
+<h3 id="project-map-for-developers">Project map for developers</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>src/app/</code></td>
+<td>Next.js pages and API routes for config and Synology.</td>
+</tr>
+<tr>
+<td><code>src/components/</code></td>
+<td>Annotation workspace, image viewer, help dialog, and Manage App dashboard.</td>
+</tr>
+<tr>
+<td><code>src/lib/</code></td>
+<td>Supabase client, Synology client, choices, realtime sync, and audit logging.</td>
+</tr>
+<tr>
+<td><code>desktop/</code></td>
+<td>Electron main process, settings form, runtime helpers, and auto-updater.</td>
+</tr>
+<tr>
+<td><code>scripts/</code></td>
+<td>Database ping, seed, and backup commands, plus Synology and desktop build helpers.</td>
+</tr>
+<tr>
+<td><code>supabase/</code></td>
+<td>SQL schema, migration files, and seed data.</td>
+</tr>
+<tr>
+<td><code>public/</code></td>
+<td>App icons, offline page, and the service worker.</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="keyboard-shortcut-cheat-sheet">Keyboard shortcut cheat sheet</h2>
+<p>The in-app help dialog lists the same shortcuts.
+Press <code>?</code> in the workspace to open the help dialog.
+Shortcuts do not fire while you type in a form field.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Keys</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>←</code> / <code>→</code></td>
+<td>Previous or next image</td>
+</tr>
+<tr>
+<td><code>S</code></td>
+<td>Mark or clear the start image</td>
+</tr>
+<tr>
+<td><code>E</code></td>
+<td>Mark or clear the end image</td>
+</tr>
+<tr>
+<td><code>I</code></td>
+<td>Toggle single image mode for the current frame</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>Play or pause the sequence preview</td>
+</tr>
+<tr>
+<td><code>Ctrl</code> or <code>Cmd</code> + scroll</td>
+<td>Zoom the image</td>
+</tr>
+<tr>
+<td>Double-click</td>
+<td>Open the fullscreen viewer</td>
+</tr>
+<tr>
+<td><code>0</code> / <code>Esc</code></td>
+<td>Reset zoom, or close fullscreen and dialogs</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>Open the help guide</td>
+</tr>
+</tbody></table></div>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>First action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>App Settings window rejects a save</td>
+<td>Complete each required field in <a href="#step-a2-enter-the-nas-settings-at-the-first-start">Step A2</a>. The window shows the missing settings in the alert text.</td>
+</tr>
+<tr>
+<td>Desktop app shows a server start error</td>
+<td>Select <strong>Server &gt; Open Server Log</strong>. Send the <code>server.log</code> file to the maintainer. Select <strong>Server &gt; Restart Server</strong> after a settings fix.</td>
+</tr>
+<tr>
+<td>NAS load times out</td>
+<td>Connect to the same network or VPN as the NAS. Ask the maintainer to make sure the NAS URL and port match the working DSM address. Developers run <code>npm run check:synology</code>.</td>
+</tr>
+<tr>
+<td>NAS load reports a refused connection</td>
+<td>Ask the NAS administrator to make sure the DSM or File Station port is correct and open from your computer.</td>
+</tr>
+<tr>
+<td>NAS load reports a certificate error</td>
+<td>Use the HTTP NAS address on a trusted local network for a test. Or ask the maintainer about certificate settings for the NAS. Set <code>SYNOLOGY_VERIFY_SSL=false</code> only on a trusted network.</td>
+</tr>
+<tr>
+<td>NAS load reports a folder access error</td>
+<td>Ask the NAS administrator to grant the app account read access to the shared folder. Make sure the folder path is inside the allowed folder prefix.</td>
+</tr>
+<tr>
+<td>NAS folder shows no images</td>
+<td>Open the folder in File Station and make sure the folder holds JPG, PNG, or WebP files directly. Raise <strong>Max images</strong> for a large folder. The maximum value is 2000.</td>
+</tr>
+<tr>
+<td>Annotations stay Pending or Failed</td>
+<td>Restore the network connection. Select <strong>Retry sync</strong> or <strong>Sync now</strong>. Developers run <code>npm run db:ping</code> and read the error text. A paused free-tier project needs a restore in the Supabase dashboard.</td>
+</tr>
+<tr>
+<td>Dropdown lists look empty or wrong</td>
+<td>Make sure the schema from <a href="#step-b2-create-the-database-tables">Step B2</a> ran without errors. Fill the tables from <a href="#step-b3-fill-the-shared-lists">Step B3</a>. Developers run <code>npm run db:ping</code>.</td>
+</tr>
+<tr>
+<td>Desktop sync fails after a fresh install</td>
+<td>The installer build had no Supabase values. Rebuild the installer with the values from <a href="#step-c8-build-a-desktop-installer">Step C8</a>.</td>
+</tr>
+<tr>
+<td>App update check finds no update</td>
+<td>Select <strong>Help &gt; Check for Updates...</strong> in the desktop app. Or open the <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/releases">GitHub Releases page</a> and compare version numbers.</td>
+</tr>
+</tbody></table></div>
+<h2 id="glossary">Glossary</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning in this project</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>NAS</td>
+<td>A network storage device on your local network or VPN.</td>
+</tr>
+<tr>
+<td>DSM</td>
+<td>The Synology DiskStation Manager web interface for NAS administration.</td>
+</tr>
+<tr>
+<td>File Station</td>
+<td>The Synology app for file and folder access through the NAS API.</td>
+</tr>
+<tr>
+<td>Supabase</td>
+<td>The hosted PostgreSQL database and real-time sync service for the team data.</td>
+</tr>
+<tr>
+<td>Publishable key</td>
+<td>The client-side Supabase key for browser and desktop app access.</td>
+</tr>
+<tr>
+<td>Annotation</td>
+<td>One saved review row with start and end filenames and structured details.</td>
+</tr>
+<tr>
+<td>Sequence</td>
+<td>A range of frames from a start frame to an end frame.</td>
+</tr>
+<tr>
+<td>Template</td>
+<td>A saved set of form values for a common observation type.</td>
+</tr>
+<tr>
+<td>Audit log</td>
+<td>The <code>audit_logs</code> table with a record of Manage App changes.</td>
+</tr>
+</tbody></table></div>
+<h2 id="get-help">Get help</h2>
+<p>Press <code>?</code> in the annotation workspace for the in-app help guide.
+The help dialog covers the review workflow, sync states, and viewer tools.
+For a desktop server problem, send the <code>server.log</code> file to the project maintainer.
+Include your app version, your operating system, and the exact error text in the message.</p>
+
+<footer>
+  <p>Generated from <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/blob/main/docs/GETTING_STARTED.md">docs/GETTING_STARTED.md</a> with <code>npm run docs:build</code>. Edit the Markdown source, not this HTML file.</p>
+</footer>
+</main>
+</body>
+</html>
