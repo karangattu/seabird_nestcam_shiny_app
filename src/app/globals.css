@@ -1947,3 +1947,22 @@ kbd.help-kbd {
     grid-template-columns: 1fr;
   }
 }
+
+.review-navigation, .frame-jump {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: .84rem;
+}
+.review-navigation { margin: 10px 0; font-weight: 700; }
+.frame-jump { margin-left: auto; }
+.frame-jump input {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  width: min(240px, 100%);
+}
+.frame-jump .button { min-height: 34px; padding: 6px 12px; }

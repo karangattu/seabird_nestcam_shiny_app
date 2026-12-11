@@ -13,6 +13,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const folder = url.searchParams.get("folder") ?? "";
   const limit = Number(url.searchParams.get("limit") ?? 300);
+  const offset = Number(url.searchParams.get("offset") ?? 0);
+  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 2000) {
+    return NextResponse.json({ message: "Invalid image page." }, {status:400});
+  }
   const status = getSynologyStatus();
 
   if (!status.configured) {
@@ -20,8 +24,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const images = await listSynologyImages(folder || status.defaultFolder, limit);
-    return NextResponse.json({ ...status, images });
+    const page = await listSynologyImages(folder || status.defaultFolder, limit, offset);
+    return NextResponse.json({ ...status, ...page });
   } catch (error) {
     if (isSynologyConfigError(error)) {
       return NextResponse.json(

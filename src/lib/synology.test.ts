@@ -108,7 +108,10 @@ describe("Synology folder browsing", () => {
 
   test("loads and downloads images from a volume path through the shared-folder API", async () => {
     useNas();
-    const images = await listSynologyImages("/volume1/cameras/2024");
+    const {images} = await listSynologyImages("/volume1/cameras/2024", 300, 2400);
+    const request = vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url))).find(u => u.searchParams.get("filetype")==="file");
+    expect(request?.searchParams.get("offset")).toBe("2400");
+    expect(request?.searchParams.get("limit")).toBe("300");
     expect(images[0].path).toBe("/volume1/cameras/2024/frame.jpg");
     const response = await downloadSynologyImage(images[0].path);
     expect(await response.text()).toBe("image bytes");

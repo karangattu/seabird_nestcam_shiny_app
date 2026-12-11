@@ -31,6 +31,7 @@ import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistratio
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AnnotationForm } from "@/components/workspace/AnnotationForm";
 import { ImageSourcePanel } from "@/components/workspace/ImageSourcePanel";
+import { FrameJump } from "@/components/workspace/FrameJump";
 import { ImageViewer } from "@/components/workspace/ImageViewer";
 import { SavedAnnotationsTable } from "@/components/workspace/SavedAnnotationsTable";
 import { ThumbnailStrip } from "@/components/workspace/ThumbnailStrip";
@@ -102,6 +103,11 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const [synologyFolder, setSynologyFolder] = useState("");
   const [synologyLimit, setSynologyLimit] = useState(300);
   const [isLoadingSynology, setIsLoadingSynology] = useState(false);
+  const listing = useRef<AbortController | null>(null);
+  const [nasTotal, setNasTotal] = useState(0);
+  const [loadedFolder, setLoadedFolder] = useState("");
+  const [interrupted, setInterrupted] = useState<number | null>(null);
+  useEffect(() => () => listing.current?.abort(), []);
   const [choices, setChoices] = useState<DynamicChoices>(fallbackChoices);
   const objectUrlsRef = useRef<string[]>([]);
 
@@ -313,6 +319,11 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
 
   const replaceImages = useCallback(
     (files: File[]) => {
+      listing.current?.abort();
+      setIsLoadingSynology(false);
+      setNasTotal(0);
+      setLoadedFolder("");
+      setInterrupted(null);
       clearObjectUrls();
       const nextImages = files
         .filter(isImageFile)
@@ -409,58 +420,58 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     [replaceImages],
   );
 
-  const loadSynologyImages = useCallback(async () => {
+  const loadSynologyImages = useCallback(async (folder = synologyFolder, offset = 0) => {
+    listing.current?.abort();
+    const controller = new AbortController();
+    listing.current = controller;
     setIsLoadingSynology(true);
-    setSyncStatus("syncing");
-    setSyncMessage("Loading images from Synology...");
-
+    setInterrupted(null);
+    const seen = new Set(offset ? images.map(image => image.path) : []);
+    let expected = offset ? nasTotal : 0;
     try {
-      const params = new URLSearchParams({
-        folder: synologyFolder,
-        limit: String(synologyLimit),
-      });
-      const response = await fetch(`/api/synology/list?${params.toString()}`);
-      const result = (await response.json()) as SynologyListResponse;
-
-      if (!response.ok) {
-        throw new Error(result.message ?? "Could not load images from Synology.");
-      }
-      if (!result.configured) {
-        throw new Error(
-          result.missing?.length
-            ? `Missing Synology settings: ${result.missing.join(", ")}`
-            : "Synology is not configured on the server.",
-        );
-      }
-
-      clearObjectUrls();
-      const loadedImages = result.images.map((image, imageIndex) => ({
-        id: `synology-${image.path}-${imageIndex}`,
-        name: image.name,
-        url: image.url,
-        thumbnailUrl: image.thumbnailUrl,
-        size: image.size,
-        lastModified: image.lastModified ?? 0,
-        source: "synology" as const,
-        path: image.path,
-      }));
-      setImages(loadedImages);
-      setCurrentIndex(0);
-      setIsPlaying(false);
-      setIsSourceExpanded(loadedImages.length === 0);
-      resetMarks();
-      if (!synologyFolder && result.defaultFolder) {
-        setSynologyFolder(result.defaultFolder);
+      for (;;) {
+        const params = new URLSearchParams({folder, limit: String(synologyLimit), offset: String(offset)});
+        const response = await fetch("/api/synology/list?" + params, {signal: controller.signal});
+        const result = await response.json() as SynologyListResponse;
+        if (controller.signal.aborted) return;
+        if (!response.ok || !result.configured) throw new Error(result.message || "Synology is unavailable. Check the server settings.");
+        const total = result.total ?? result.images.length;
+        if (offset && total !== expected) throw new Error("Folder contents changed. Reload the folder.");
+        expected = total;
+        const page = result.images.map(image => {
+          if (seen.has(image.path)) throw new Error("Folder order changed. Reload the folder.");
+          seen.add(image.path);
+          return {...image, id: "synology-" + image.path, source: "synology" as const, lastModified: image.lastModified ?? 0};
+        });
+        if (result.nextOffset != null && result.nextOffset <= offset) throw new Error("NAS returned an incomplete page.");
+        if (offset === 0) {
+          clearObjectUrls();
+          folder = folder || result.defaultFolder || "";
+          setLoadedFolder(folder);
+          setSynologyFolder(folder);
+          setCurrentIndex(0);
+          setIsPlaying(false);
+          setIsSourceExpanded(total === 0);
+          resetMarks();
+          setImages(page);
+          setNasTotal(total);
+        } else {
+          setImages(previous => previous.concat(page));
+        }
+        if (result.nextOffset == null) break;
+        offset = result.nextOffset;
       }
       setSyncStatus("success");
-      setSyncMessage(`Loaded ${result.images.length} Synology images.`);
+      setSyncMessage("Loaded " + seen.size + " Synology images.");
     } catch (error) {
+      if (controller.signal.aborted) return;
+      if (offset) setInterrupted(offset);
       setSyncStatus("error");
       setSyncMessage(error instanceof Error ? error.message : "Could not load Synology images.");
     } finally {
-      setIsLoadingSynology(false);
+      if (!controller.signal.aborted) setIsLoadingSynology(false);
     }
-  }, [clearObjectUrls, resetMarks, synologyFolder, synologyLimit]);
+  }, [clearObjectUrls, resetMarks, synologyFolder, synologyLimit, images, nasTotal]);
 
   const updateDraft = useCallback((patch: Partial<AnnotationDraft>) => {
     setDraft((previousDraft) => ({ ...previousDraft, ...patch }));
@@ -1020,6 +1031,10 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       return;
     }
 
+    listing.current?.abort();
+    setIsLoadingSynology(false);
+    setNasTotal(0);
+    setInterrupted(null);
     clearObjectUrls();
     setImages([]);
     setCurrentIndex(0);
@@ -1261,9 +1276,15 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               synologyLimit={synologyLimit}
               onSynologyLimitChange={setSynologyLimit}
               isLoadingSynology={isLoadingSynology}
-              onLoadSynologyImages={loadSynologyImages}
+              onLoadSynologyImages={() => void loadSynologyImages()}
             />
 
+            {images.length > 0 && <div className="review-navigation">
+              <span>Frame {currentIndex + 1} of {nasTotal || images.length}</span>
+              {isLoadingSynology && <span>Indexed {images.length}</span>}
+              {interrupted !== null && <button className="button" onClick={() => void loadSynologyImages(loadedFolder, interrupted)}>Retry indexing</button>}
+              <FrameJump images={images} zone={zone} onSelect={index => { setIsPlaying(false); setCurrentIndex(index); }}/>
+            </div>}
             {duplicateNames.size > 0 && <div role="alert" className="form-alert">Duplicate filenames detected. Load one folder at a time to identify frames reliably.</div>}
             <ImageViewer
               images={images}

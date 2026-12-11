@@ -52,6 +52,8 @@ export type SynologyListResponse = {
   configured: boolean;
   missing?: string[];
   defaultFolder?: string;
+  total?: number;
+  nextOffset?: number | null;
   images: Array<{
     name: string;
     path: string;

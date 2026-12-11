@@ -34,6 +34,7 @@ type SynologyBaseInput = {
 type SynologyListResponse = {
   success?: boolean;
   data?: {
+    total?: number;
     files?: Array<{
       name?: string;
       path?: string;
@@ -346,7 +347,7 @@ export async function listSynologyFolders(folderPath: string): Promise<SynologyF
   });
 }
 
-export async function listSynologyImages(folderPath: string, limit = 300): Promise<SynologyImage[]> {
+export async function listSynologyImages(folderPath: string, limit = 300, offset = 0) {
   const config = getSynologyConfig();
   const folder = normalizeSynologyPath(folderPath || config.defaultFolder);
   if (!isAllowedSynologyPath(folder, config.allowedFolderPrefix)) {
@@ -361,6 +362,9 @@ export async function listSynologyImages(folderPath: string, limit = 300): Promi
       method: "list",
       folder_path: resolved.apiPath,
       filetype: "file",
+      pattern: "*.jpg,*.jpeg,*.png,*.webp",
+      offset: String(offset),
+      limit: String(limit),
       additional: "size,time",
       sort_by: "name",
       sort_direction: "asc",
@@ -369,9 +373,8 @@ export async function listSynologyImages(folderPath: string, limit = 300): Promi
   const result = await synologyJsonRequest<SynologyListResponse>(config, "/webapi/entry.cgi", params);
   const files = result.data?.files ?? [];
 
-  return files
+  const images: SynologyImage[] = files
     .filter((file) => file.name && file.path && isImageName(file.name) && isAllowedSynologyPath(resolved.toLocalPath(file.path), config.allowedFolderPrefix))
-    .slice(0, Math.max(1, Math.min(limit, 2000)))
     .map((file) => ({
       name: file.name ?? "image",
       path: resolved.toLocalPath(file.path ?? ""),
@@ -380,6 +383,8 @@ export async function listSynologyImages(folderPath: string, limit = 300): Promi
       url: `/api/synology/image?path=${encodeURIComponent(resolved.toLocalPath(file.path ?? ""))}&v=${file.additional?.time?.mtime ?? 0}`,
       thumbnailUrl: `/api/synology/image?path=${encodeURIComponent(resolved.toLocalPath(file.path ?? ""))}&thumbnail=1&v=${file.additional?.time?.mtime ?? 0}`,
     }));
+  const total = result.data?.total ?? offset + files.length;
+  return { images, total, nextOffset: offset + files.length < total ? offset + files.length : null };
   });
 }
 

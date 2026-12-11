@@ -126,7 +126,7 @@ export function ImageSourcePanel({
           <NasFolderPicker value={synologyFolder} onChange={onSynologyFolderChange} disabled={isLoadingSynology} />
         </div>
         <label>
-          Max images
+          Page size
           <input
             min={1}
             max={2000}

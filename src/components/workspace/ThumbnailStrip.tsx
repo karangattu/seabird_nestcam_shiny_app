@@ -43,9 +43,7 @@ export function ThumbnailStrip({
 }: ThumbnailStripProps) {
   const [filter, setFilter] = useState<ThumbnailFilter>("all");
 
-  useEffect(() => {
-    setFilter("all");
-  }, [images]);
+  useEffect(() => { setFilter("all"); }, [images[0]]);
 
   const hasBothBounds = markedStartIndex !== null && markedEndIndex !== null;
   const rangeMin = hasBothBounds ? Math.min(markedStartIndex, markedEndIndex) : null;
