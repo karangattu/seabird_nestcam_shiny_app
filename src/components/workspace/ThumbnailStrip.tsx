@@ -1,10 +1,12 @@
 "use client";
 
 import { Check, CirclePlay, CircleStop, SkipForward } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { THUMBNAIL_WINDOW_SIZE, type LocalImage, type ThumbnailFilter } from "./types";
 
 interface ThumbnailStripProps {
+  filter: ThumbnailFilter;
+  setFilter: (filter: ThumbnailFilter) => void;
   images: LocalImage[];
   currentIndex: number;
   markedStartIndex: number | null;
@@ -34,6 +36,7 @@ function windowEntries<T extends { imageIndex: number }>(items: T[], currentInde
 }
 
 export function ThumbnailStrip({
+  filter, setFilter,
   images,
   currentIndex,
   markedStartIndex,
@@ -41,10 +44,6 @@ export function ThumbnailStrip({
   reviewedNames,
   onSelectIndex,
 }: ThumbnailStripProps) {
-  const [filter, setFilter] = useState<ThumbnailFilter>("all");
-
-  useEffect(() => { setFilter("all"); }, [images[0]]);
-
   const hasBothBounds = markedStartIndex !== null && markedEndIndex !== null;
   const rangeMin = hasBothBounds ? Math.min(markedStartIndex, markedEndIndex) : null;
   const rangeMax = hasBothBounds ? Math.max(markedStartIndex, markedEndIndex) : null;

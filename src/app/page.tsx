@@ -49,11 +49,10 @@ export default function HomePage() {
   return (
     <>
       <UpdateBanner />
-      {view === "dashboard" ? (
-        <ManagementDashboard onBack={() => setView("workspace")} />
-      ) : (
-        <AnnotationWorkspace onOpenDashboard={() => setView("dashboard")} />
-      )}
+      <div hidden={view !== "workspace"}>
+        <AnnotationWorkspace active={view === "workspace"} onOpenDashboard={() => setView("dashboard")} />
+      </div>
+      {view === "dashboard" && <ManagementDashboard onBack={() => setView("workspace")} />}
     </>
   );
 }

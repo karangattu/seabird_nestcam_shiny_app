@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readPreference } from "./session";
 import { AppLogo } from "@/components/AppLogo";
 import { compactFileName, isTypingTarget, type ImageAdjustments, type LocalImage } from "./types";
 
@@ -67,9 +68,13 @@ export function ImageViewer({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const [playbackFps, setPlaybackFps] = useState(2);
+  const [playbackFps, setPlaybackFps] = useState(() => readPreference("nest-fps", 2));
   const [showAdjustments, setShowAdjustments] = useState(false);
-  const [adjustments, setAdjustments] = useState<ImageAdjustments>(DEFAULT_ADJUSTMENTS);
+  const [adjustments, setAdjustments] = useState<ImageAdjustments>(() => readPreference("nest-adjustments", DEFAULT_ADJUSTMENTS));
+  useEffect(() => {
+    localStorage.setItem("nest-fps", JSON.stringify(playbackFps));
+    localStorage.setItem("nest-adjustments", JSON.stringify(adjustments));
+  }, [playbackFps, adjustments]);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);

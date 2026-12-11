@@ -746,3 +746,24 @@ test("opens Help guide via button and ? key, isolates viewer shortcuts while ope
   await user.click(screen.getByRole("button", { name: "Got it" }));
   expect(screen.queryByRole("heading", { name: "How Seabird NestCam Works" })).not.toBeInTheDocument();
 });
+
+test("restores a paused local session only for the original selection", async () => {
+  const user = userEvent.setup();
+  const files = ["one.jpg","two.jpg"].map(name => new File(["file"], name, {type:"image/jpeg",lastModified:42}));
+  const first = render(<AnnotationWorkspace />);
+  await user.upload(screen.getByLabelText(/add nest camera images/i), files);
+  await user.click(screen.getByRole("button",{name:"Open two.jpg"}));
+  await user.keyboard("i");
+  fireEvent.change(screen.getByLabelText("Start time"), {target:{value:"2026-12-11 11:22:33"}});
+  await user.click(screen.getByRole("button",{name:"Marked (1)"}));
+  first.unmount();
+  render(<AnnotationWorkspace />);
+  expect(screen.getByText(/Frame 2 of 2/)).toBeInTheDocument();
+  const input = screen.getByLabelText("Reselect previous files");
+  await user.upload(input,files[0]);
+  expect(screen.getByRole("alert")).toHaveTextContent("files differ");
+  await user.upload(input, files);
+  expect(screen.getByAltText("two.jpg")).toBeInTheDocument();
+  expect(screen.getByLabelText("Start time")).toHaveValue("2026-12-11 11:22:33");
+  expect(screen.getByRole("button",{name:"Marked (1)"})).toHaveAttribute("aria-pressed","true");
+});

@@ -1966,3 +1966,14 @@ kbd.help-kbd {
   width: min(240px, 100%);
 }
 .frame-jump .button { min-height: 34px; padding: 6px 12px; }
+.resume-card {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  margin-bottom: 14px;
+  background: var(--banner-bg);
+  border: 1px solid var(--banner-border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.resume-card progress, .review-navigation progress { width: 100%; accent-color: var(--sea); }
