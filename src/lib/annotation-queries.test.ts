@@ -38,8 +38,9 @@ test("loads narrow reviewed markers beyond the first database response", async (
       : Array.from({ length: 500 }, (_, i) => ({ id: `id-${i}`, start_filename: "frame.jpg", end_filename: "frame.jpg" }));
     return Response.json(rows);
   }));
-  const rows = await fetchReviewedMarkers();
+  const rows = await fetchReviewedMarkers({camera_location:"Site",camera_unit:"Cam",retrieval_date:"2026-04-01"});
+  expect(requests[0].searchParams.get("camera_unit")).toBe("eq.Cam");
   expect(rows).toHaveLength(501);
-  expect(requests[0].searchParams.get("select")).toBe("id,start_filename,end_filename");
+  expect(requests[0].searchParams.get("select")).toBe("id,start_filename,end_filename,camera_location,camera_unit,retrieval_date");
   expect(requests[1].searchParams.get("id")).toBe("gt.id-499");
 });

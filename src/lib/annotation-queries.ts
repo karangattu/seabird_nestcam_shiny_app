@@ -67,11 +67,13 @@ export async function fetchAnnotationPage(filters: AnnotationFilters, cursor: An
   return { rows: (data ?? []).slice(0, size) as DbAnnotation[], hasNext: (data?.length ?? 0) > size };
 }
 
-export async function fetchReviewedMarkers() {
-  const rows: Array<{ id: string; start_filename: string; end_filename: string }> = [];
+export async function fetchReviewedMarkers(batch: import("./review").Batch) {
+  const rows: import("./review").Marker[] = [];
   let lastId: string | undefined;
   for (;;) {
-    let query = supabase.from("annotations").select("id,start_filename,end_filename").order("id").limit(500);
+    let query = supabase.from("annotations").select("id,start_filename,end_filename,camera_location,camera_unit,retrieval_date")
+      .eq("camera_location", batch.camera_location).eq("camera_unit", batch.camera_unit)
+      .eq("retrieval_date", batch.retrieval_date).order("id").limit(500);
     if (lastId) query = query.gt("id", lastId);
     const { data, error } = await query;
     if (error) throw error;

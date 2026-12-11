@@ -65,11 +65,7 @@ import {
   type SynologyListResponse,
 } from "@/components/workspace/types";
 
-type DbReviewedMarker = {
-  id: string;
-  "Start Filename": string;
-  "End Filename": string;
-};
+import { coveredNames, indexFrames, sameBatch, type Marker } from "@/lib/review";
 
 export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () => void }) {
   const [images, setImages] = useState<LocalImage[]>([]);
@@ -85,7 +81,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const [draft, setDraft] = useState<AnnotationDraft>(() => readStoredDraft());
   const [annotations, setAnnotations] = useState<SessionAnnotation[]>(() => readStoredAnnotations());
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>(() => readPendingDeletes());
-  const [dbAnnotations, setDbAnnotations] = useState<DbReviewedMarker[]>([]);
+  const [dbAnnotations, setDbAnnotations] = useState<Marker[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true,
   );
@@ -121,45 +117,19 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     };
   }, []);
 
+  const batch = useMemo(() => ({
+    camera_location: draft.cameraLocation, camera_unit: draft.cameraUnit, retrieval_date: draft.retrievalDate,
+  }), [draft.cameraLocation, draft.cameraUnit, draft.retrievalDate]);
+  const frameNames = useMemo(() => images.map(image => image.name), [images]);
+  const duplicateNames = useMemo(() => new Set([...indexFrames(frameNames)].filter(([, i]) => i < 0).map(([name]) => name)), [frameNames]);
   const reviewedNames = useMemo(() => {
-    const names = new Set<string>();
-    const pendingDeleteIds = new Set(pendingDeletes.map((item) => item.id));
-    const imageIndexMap = new Map<string, number>();
-    for (let i = 0; i < images.length; i++) {
-      imageIndexMap.set(images[i].name, i);
+    const rows = new Map(dbAnnotations.map(row => [row.id, row]));
+    for (const item of annotations) {
+      if (item.syncState !== "synced" || !isOnline) rows.set(item.id, annotationToDbRow(item));
     }
-
-    const processAnnotation = (anno: Pick<AnnotationRecord, "Start Filename" | "End Filename">) => {
-      const startIndex = imageIndexMap.get(anno["Start Filename"]);
-      const endIndex = imageIndexMap.get(anno["End Filename"]);
-      if (startIndex !== undefined && endIndex !== undefined) {
-        const rangeStart = Math.min(startIndex, endIndex);
-        const rangeEnd = Math.max(startIndex, endIndex);
-        for (let i = rangeStart; i <= rangeEnd; i++) {
-          if (images[i]) {
-            names.add(images[i].name);
-          }
-        }
-      } else {
-        names.add(anno["Start Filename"]);
-        names.add(anno["End Filename"]);
-      }
-    };
-
-    for (const anno of annotations) {
-      if (anno.syncState !== "synced") {
-        processAnnotation(anno);
-      }
-    }
-
-    for (const anno of dbAnnotations) {
-      if (!pendingDeleteIds.has(anno.id)) {
-        processAnnotation(anno);
-      }
-    }
-
-    return names;
-  }, [images, annotations, dbAnnotations, pendingDeletes]);
+    for (const item of pendingDeletes) rows.delete(item.id);
+    return coveredNames(frameNames, batch, rows.values());
+  }, [frameNames, batch, annotations, dbAnnotations, pendingDeletes, isOnline]);
 
   useEffect(() => {
     let isMounted = true;
@@ -191,19 +161,12 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   useEffect(() => {
     let isMounted = true;
     let latestRequest = 0;
+    if (!sameBatch(batch, batch)) return;
     async function loadDbAnnotations() {
       const request = ++latestRequest;
       try {
-        const data = await fetchReviewedMarkers();
-        if (data && isMounted && request === latestRequest) {
-          setDbAnnotations(
-            data.map((row) => ({
-              id: row.id,
-              "Start Filename": row.start_filename,
-              "End Filename": row.end_filename,
-            })),
-          );
-        }
+        const data = await fetchReviewedMarkers(batch);
+        if (isMounted && request === latestRequest) setDbAnnotations(data);
       } catch (err) {
         console.error("Failed to load annotations from database:", err);
       }
@@ -219,7 +182,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       isMounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [batch, isOnline]);
 
   const currentImage = images[currentIndex] ?? null;
 
@@ -621,11 +584,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               const nextById = new Map(prev.map((row) => [row.id, row]));
               for (const snap of snapshots) {
                 if (!deletedIds.has(snap.id)) {
-                  nextById.set(snap.id, {
-                    id: snap.id,
-                    "Start Filename": snap.record["Start Filename"],
-                    "End Filename": snap.record["End Filename"],
-                  });
+                  nextById.set(snap.id, annotationToDbRow(snap.record));
                 }
               }
               return Array.from(nextById.values());
@@ -848,6 +807,11 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     const startFilename = startImage?.name ?? currentEditingRecord?.["Start Filename"] ?? "";
     const endFilename = endImage?.name ?? currentEditingRecord?.["End Filename"] ?? "";
 
+    if (duplicateNames.has(startFilename) || duplicateNames.has(endFilename)) {
+      setSyncStatus("error");
+      setSyncMessage("Select files with unique names before marking this range.");
+      return;
+    }
     if (!startFilename || !endFilename) {
       setSyncStatus("error");
       setSyncMessage("Mark a start and end image before saving.");
@@ -907,6 +871,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     }
   }, [
     annotations,
+    duplicateNames,
     canSubmitAnnotation,
     draft,
     editingAnnotationId,
@@ -931,8 +896,9 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       setSequenceEndTime(annotation["Sequence End Time"]);
       setIsSingleImage(annotation["Is Single Image"] === "true");
 
-      const startIndex = images.findIndex((image) => image.name === annotation["Start Filename"]);
-      const endIndex = images.findIndex((image) => image.name === annotation["End Filename"]);
+      const positions = sameBatch(batch, annotationToDbRow(annotation)) ? indexFrames(frameNames) : new Map<string, number>();
+      const startIndex = positions.get(annotation["Start Filename"]) ?? -1;
+      const endIndex = positions.get(annotation["End Filename"]) ?? -1;
       setMarkedStartIndex(startIndex >= 0 ? startIndex : null);
       setMarkedEndIndex(endIndex >= 0 ? endIndex : null);
       if (startIndex >= 0) {
@@ -941,7 +907,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       setSyncStatus("idle");
       setSyncMessage("Editing annotation.");
     },
-    [images],
+    [batch, frameNames],
   );
 
   const cancelEditAnnotation = useCallback(() => {
@@ -1292,6 +1258,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               onLoadSynologyImages={loadSynologyImages}
             />
 
+            {duplicateNames.size > 0 && <div role="alert" className="form-alert">Duplicate filenames detected. Load one folder at a time to identify frames reliably.</div>}
             <ImageViewer
               images={images}
               currentIndex={currentIndex}

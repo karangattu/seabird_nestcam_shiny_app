@@ -431,6 +431,8 @@ test("collapses image source after loading and allows re-expanding, filters thum
     "fetch",
     vi.fn(async (input, init) => {
       const url = String(input);
+      if (url.includes("/site_locations?")) return Response.json([{name:storedAnnotation["Camera Location"]}]);
+      if (url.includes("/cameras?")) return Response.json([{name:storedAnnotation["Camera Unit"]}]);
       if (init?.method === "POST" && url.includes("/rest/v1/annotations")) {
         return Response.json({ message: "Network offline" }, { status: 503 });
       }
@@ -485,6 +487,10 @@ test("collapses image source after loading and allows re-expanding, filters thum
   expect(screen.getByRole("button", { name: "Open img-04.jpg" })).toHaveClass("in-range");
   expect(screen.getByRole("button", { name: "Open img-01.jpg" })).not.toHaveClass("in-range");
 
+  expect(screen.getByRole("button", {name:"Unreviewed (4)"})).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText("Camera Location"), storedAnnotation["Camera Location"]);
+  await user.selectOptions(screen.getByLabelText("Camera Unit"), storedAnnotation["Camera Unit"]);
+  fireEvent.change(screen.getByLabelText("Retrieval date"), {target:{value:storedAnnotation["Retrieval Date"]}});
   // Filter thumbnails to Unreviewed (img-01 is reviewed by stored annotation, so 3 remain)
   await user.click(screen.getByRole("button", { name: "Unreviewed (3)" }));
   expect(screen.queryByRole("button", { name: "Open img-01.jpg" })).not.toBeInTheDocument();
