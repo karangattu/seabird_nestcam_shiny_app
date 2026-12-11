@@ -15,6 +15,9 @@ interface AnnotationFormProps {
   speciesChoices: SpeciesItem[];
   selectedTemplate: string;
   draft: AnnotationDraft;
+  zone: string;
+  onZoneChange: (zone: string) => void;
+  timeHint: string;
   sequenceStartTime: string;
   sequenceEndTime: string;
   missingFields: string[];
@@ -39,6 +42,7 @@ export function AnnotationForm({
   speciesChoices,
   selectedTemplate,
   draft,
+  zone, onZoneChange, timeHint,
   sequenceStartTime,
   sequenceEndTime,
   missingFields,
@@ -121,6 +125,11 @@ export function AnnotationForm({
           />
         </label>
 
+        <label>Camera timezone
+          <select value={zone} onChange={event => onZoneChange(event.currentTarget.value)}>
+            {["UTC", ...Intl.supportedValuesOf("timeZone")].map(name => <option key={name}>{name}</option>)}
+          </select>
+        </label>
         <fieldset className="segmented-control">
           <legend>Category</legend>
           {categories.map((category) => (
@@ -222,6 +231,7 @@ export function AnnotationForm({
           </label>
         </div>
 
+        {timeHint && <small role="status">{timeHint}</small>}
         <label>
           Notes
           <textarea

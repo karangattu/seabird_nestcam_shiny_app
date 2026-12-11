@@ -41,7 +41,6 @@ import {
   createDefaultDraft,
   createUuid,
   DRAFT_STORAGE_KEY,
-  formatDateTime,
   getMissingFields,
   isImageFile,
   isTypingTarget,
@@ -65,6 +64,7 @@ import {
   type SynologyListResponse,
 } from "@/components/workspace/types";
 
+import { DEFAULT_ZONE, useCapture, timeWarning } from "@/lib/capture-time";
 import { coveredNames, indexFrames, sameBatch, type Marker } from "@/lib/review";
 
 export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () => void }) {
@@ -72,8 +72,15 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [markedStartIndex, setMarkedStartIndex] = useState<number | null>(null);
   const [markedEndIndex, setMarkedEndIndex] = useState<number | null>(null);
-  const [sequenceStartTime, setSequenceStartTime] = useState("");
-  const [sequenceEndTime, setSequenceEndTime] = useState("");
+  const [zone, setZone] = useState(() => localStorage.getItem("nest-zone") || DEFAULT_ZONE);
+  const [manualStart, setSequenceStartTime] = useState<string | null>(null);
+  const [manualEnd, setSequenceEndTime] = useState<string | null>(null);
+  const currentCapture = useCapture(images[currentIndex], zone);
+  const startCapture = useCapture(images[markedStartIndex ?? -1], zone);
+  const endCapture = useCapture(images[markedEndIndex ?? -1], zone);
+  const sequenceStartTime = manualStart ?? startCapture.time;
+  const sequenceEndTime = manualEnd ?? endCapture.time;
+  const readingTime = (manualStart === null && startCapture.pending) || (manualEnd === null && endCapture.pending);
   const [isSingleImage, setIsSingleImage] = useState(false);
   const [isSourceExpanded, setIsSourceExpanded] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -226,7 +233,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
     () => (editingAnnotationId === null ? null : annotations.find((item) => item.id === editingAnnotationId) ?? null),
     [annotations, editingAnnotationId],
   );
-  const canSubmitAnnotation = editingAnnotation ? missingFields.length === 0 : canSave;
+  const canSubmitAnnotation = !readingTime && (editingAnnotation ? missingFields.length === 0 : canSave);
 
   const selectedRangeLabel = useMemo(() => {
     if (markedStartIndex === null || markedEndIndex === null) {
@@ -318,7 +325,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
             name: file.name,
             url: objectUrl,
             size: file.size,
-            captureTime: formatDateTime(file.lastModified),
+            file,
             lastModified: file.lastModified,
             source: "local" as const,
           };
@@ -353,7 +360,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
         return null;
       }
 
-      setSequenceStartTime(currentImage.captureTime);
+      setSequenceStartTime(null);
       return currentIndex;
     });
   }, [currentImage, currentIndex, isSingleImage]);
@@ -370,7 +377,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
         return null;
       }
 
-      setSequenceEndTime(currentImage.captureTime);
+      setSequenceEndTime(null);
       return currentIndex;
     });
   }, [currentImage, currentIndex, isSingleImage]);
@@ -386,8 +393,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       if (nextValue) {
         setMarkedStartIndex(currentIndex);
         setMarkedEndIndex(currentIndex);
-        setSequenceStartTime(currentImage.captureTime);
-        setSequenceEndTime(currentImage.captureTime);
+        setSequenceStartTime(null);
+        setSequenceEndTime(null);
       } else {
         resetMarks();
       }
@@ -433,8 +440,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
         url: image.url,
         thumbnailUrl: image.thumbnailUrl,
         size: image.size,
-        captureTime: image.captureTime,
-        lastModified: 0,
+        lastModified: image.lastModified ?? 0,
         source: "synology" as const,
         path: image.path,
       }));
@@ -841,8 +847,8 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
       Banded: draft.banded,
       Behavior: draft.behavior,
       Quality: draft.quality,
-      "Sequence Start Time": sequenceStartTime || currentEditingRecord?.["Sequence Start Time"] || "",
-      "Sequence End Time": sequenceEndTime || currentEditingRecord?.["Sequence End Time"] || "",
+      "Sequence Start Time": sequenceStartTime,
+      "Sequence End Time": sequenceEndTime,
       "Is Single Image": String(isSingleImage),
       "Reviewer Name": draft.reviewerName,
       Notes: draft.notes,
@@ -1263,6 +1269,7 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
               images={images}
               currentIndex={currentIndex}
               currentImage={currentImage}
+              timeLabel={currentCapture.pending ? "Reading timestamp…" : [currentCapture.time, currentCapture.source, zone].filter(Boolean).join(" · ")}
               markedStartIndex={markedStartIndex}
               markedEndIndex={markedEndIndex}
               isSingleImage={isSingleImage}
@@ -1298,6 +1305,10 @@ export function AnnotationWorkspace({ onOpenDashboard }: { onOpenDashboard?: () 
             speciesChoices={speciesChoices}
             selectedTemplate={selectedTemplate}
             draft={draft}
+            zone={zone}
+            onZoneChange={value => { setZone(value); localStorage.setItem("nest-zone", value); }}
+            timeHint={readingTime ? "Reading capture time…" : timeWarning(sequenceStartTime, sequenceEndTime) ||
+              (hasMarkedRange ? [manualStart === null ? startCapture.source : "Manual", manualEnd === null ? endCapture.source : "Manual"].join(" → ") : "")}
             sequenceStartTime={sequenceStartTime}
             sequenceEndTime={sequenceEndTime}
             missingFields={missingFields}

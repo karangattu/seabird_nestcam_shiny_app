@@ -5,7 +5,7 @@ export type LocalImage = {
   name: string;
   url: string;
   size: number;
-  captureTime: string;
+  file?: File;
   lastModified: number;
   source: "local" | "synology";
   path?: string;
@@ -56,7 +56,7 @@ export type SynologyListResponse = {
     name: string;
     path: string;
     size: number;
-    captureTime: string;
+    lastModified: number;
     url: string;
     thumbnailUrl?: string;
   }>;

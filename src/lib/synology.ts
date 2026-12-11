@@ -12,7 +12,7 @@ export type SynologyImage = {
   name: string;
   path: string;
   size: number;
-  captureTime: string;
+  lastModified: number;
   url: string;
   thumbnailUrl: string;
 };
@@ -255,13 +255,6 @@ function isImageName(name: string) {
   return IMAGE_EXTENSIONS.has(extension);
 }
 
-function formatSynologyTime(seconds?: number) {
-  if (!seconds) {
-    return "";
-  }
-  return new Date(seconds * 1000).toISOString().replace("T", " ").slice(0, 19);
-}
-
 export type SynologyFolderListing = {
   folder: string;
   parentFolder: string | null;
@@ -383,7 +376,7 @@ export async function listSynologyImages(folderPath: string, limit = 300): Promi
       name: file.name ?? "image",
       path: resolved.toLocalPath(file.path ?? ""),
       size: file.additional?.size ?? 0,
-      captureTime: formatSynologyTime(file.additional?.time?.mtime),
+      lastModified: (file.additional?.time?.mtime ?? 0) * 1000,
       url: `/api/synology/image?path=${encodeURIComponent(resolved.toLocalPath(file.path ?? ""))}&v=${file.additional?.time?.mtime ?? 0}`,
       thumbnailUrl: `/api/synology/image?path=${encodeURIComponent(resolved.toLocalPath(file.path ?? ""))}&thumbnail=1&v=${file.additional?.time?.mtime ?? 0}`,
     }));

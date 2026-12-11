@@ -22,6 +22,7 @@ interface ImageViewerProps {
   images: LocalImage[];
   currentIndex: number;
   currentImage: LocalImage | null;
+  timeLabel: string;
   markedStartIndex: number | null;
   markedEndIndex: number | null;
   isSingleImage: boolean;
@@ -47,6 +48,7 @@ export function ImageViewer({
   images,
   currentIndex,
   currentImage,
+  timeLabel,
   markedStartIndex,
   markedEndIndex,
   isSingleImage,
@@ -316,7 +318,7 @@ export function ImageViewer({
           </button>
           <div className="file-readout">
             <strong>{currentImage ? compactFileName(currentImage.name, 54) : "No image selected"}</strong>
-            <span>{currentImage?.captureTime || "Load images to begin"}</span>
+            <span>{currentImage ? timeLabel : "Load images to begin"}</span>
           </div>
           <button
             className="icon-button"
