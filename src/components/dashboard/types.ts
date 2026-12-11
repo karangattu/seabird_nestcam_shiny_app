@@ -1,3 +1,4 @@
+import { todayInputValue } from "../workspace/types";
 import type { DbAnnotation } from "@/lib/annotation-queries";
 
 export type ActiveTab = "progress" | "dropdowns" | "species_behaviors" | "templates" | "annotations" | "audit_trail";
@@ -28,7 +29,7 @@ export function createEmptyAnnotationForm(): AnnotationFormState {
     end_filename: "",
     camera_location: "",
     camera_unit: "",
-    retrieval_date: new Date().toISOString().slice(0, 10),
+    retrieval_date: todayInputValue(),
     category: "seabird",
     species: "",
     age: "",

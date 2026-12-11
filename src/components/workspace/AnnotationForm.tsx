@@ -1,14 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Check, TriangleAlert, Undo2 } from "lucide-react";
-import {
-  formatCategoryLabel,
-  formatSpeciesLabel,
-  type DynamicChoices,
-  type SpeciesItem,
-} from "@/lib/annotation-data";
+import { formatCategoryLabel, formatSpeciesLabel, type DynamicChoices, type SpeciesItem } from "@/lib/annotation-data";
 import type { AnnotationDraft, SessionAnnotation, SyncStatus } from "./types";
+
+const ZoneSelect = memo(function ZoneSelect({
+  zone,
+  onZoneChange,
+}: Pick<AnnotationFormProps, "zone" | "onZoneChange">) {
+  const [open, setOpen] = useState(false);
+  const options = open ? ["UTC", ...Intl.supportedValuesOf("timeZone")] : [zone];
+  return (
+    <label>
+      Camera timezone
+      <select
+        value={zone}
+        onFocus={() => setOpen(true)}
+        onPointerDown={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onChange={(event) => onZoneChange(event.currentTarget.value)}
+      >
+        {options.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+    </label>
+  );
+});
 
 interface AnnotationFormProps {
   recent: string[];
@@ -41,13 +60,17 @@ interface AnnotationFormProps {
 }
 
 export function AnnotationForm({
-  recent, skipReviewed, onSkipChange,
+  recent,
+  skipReviewed,
+  onSkipChange,
   choices,
   categories,
   speciesChoices,
   selectedTemplate,
   draft,
-  zone, onZoneChange, timeHint,
+  zone,
+  onZoneChange,
+  timeHint,
   sequenceStartTime,
   sequenceEndTime,
   missingFields,
@@ -65,7 +88,9 @@ export function AnnotationForm({
   onCancelEditAnnotation,
   onResetForm,
 }: AnnotationFormProps) {
-  const [expanded, setExpanded] = useState(() => !draft.cameraUnit || !draft.cameraLocation || !draft.reviewerName || !draft.retrievalDate);
+  const [expanded, setExpanded] = useState(
+    () => !draft.cameraUnit || !draft.cameraLocation || !draft.reviewerName || !draft.retrievalDate,
+  );
   return (
     <aside className="annotation-panel" aria-label="Annotation details">
       <div className="panel-header">
@@ -84,70 +109,87 @@ export function AnnotationForm({
         </button>
       </div>
 
-      <details className="session-fields" open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
-        <summary>Session · {[draft.cameraUnit, draft.cameraLocation, draft.retrievalDate, draft.reviewerName].filter(Boolean).join(" · ")}</summary>
+      <details className="session-fields" open={expanded} onToggle={(e) => setExpanded(e.currentTarget.open)}>
+        <summary>
+          Session ·{" "}
+          {[draft.cameraUnit, draft.cameraLocation, draft.retrievalDate, draft.reviewerName]
+            .filter(Boolean)
+            .join(" · ")}
+        </summary>
         <div className="form-grid">
-        <div className="inline-fields">
+          <div className="inline-fields">
+            <label>
+              Camera Location
+              <select
+                value={draft.cameraLocation}
+                onChange={(event) => onUpdateDraft({ cameraLocation: event.currentTarget.value })}
+              >
+                <option value="">Select</option>
+                {choices.locations.map((loc) => (
+                  <option key={loc.name} value={loc.name}>
+                    {loc.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Camera Unit
+              <select
+                value={draft.cameraUnit}
+                onChange={(event) => onUpdateDraft({ cameraUnit: event.currentTarget.value })}
+              >
+                <option value="">Select</option>
+                {choices.cameras.map((camera) => (
+                  <option key={camera.name} value={camera.name}>
+                    {camera.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           <label>
-            Camera Location
-            <select value={draft.cameraLocation} onChange={(event) => onUpdateDraft({ cameraLocation: event.currentTarget.value })}>
-              <option value="">Select</option>
-              {choices.locations.map((loc) => (
-                <option key={loc.name} value={loc.name}>
-                  {loc.name}
-                </option>
-              ))}
-            </select>
+            Retrieval date
+            <input
+              type="date"
+              value={draft.retrievalDate}
+              onChange={(event) => onUpdateDraft({ retrievalDate: event.currentTarget.value })}
+            />
           </label>
+
+          <ZoneSelect zone={zone} onZoneChange={onZoneChange} />
           <label>
-            Camera Unit
-            <select value={draft.cameraUnit} onChange={(event) => onUpdateDraft({ cameraUnit: event.currentTarget.value })}>
-              <option value="">Select</option>
-              {choices.cameras.map((camera) => (
-                <option key={camera.name} value={camera.name}>
-                  {camera.name}
-                </option>
+            Reviewer
+            <input
+              list="reviewer-options"
+              value={draft.reviewerName}
+              onChange={(event) => onUpdateDraft({ reviewerName: event.currentTarget.value })}
+              placeholder="Name"
+            />
+            <datalist id="reviewer-options">
+              {choices.teamMembers.map((member) => (
+                <option key={member.name} value={member.name} />
               ))}
-            </select>
+            </datalist>
           </label>
-        </div>
-
-        <label>
-          Retrieval date
-          <input
-            type="date"
-            value={draft.retrievalDate}
-            onChange={(event) => onUpdateDraft({ retrievalDate: event.currentTarget.value })}
-          />
-        </label>
-
-        <label>Camera timezone
-          <select value={zone} onChange={event => onZoneChange(event.currentTarget.value)}>
-            {["UTC", ...Intl.supportedValuesOf("timeZone")].map(name => <option key={name}>{name}</option>)}
-          </select>
-        </label>
-        <label>
-          Reviewer
-          <input
-            list="reviewer-options"
-            value={draft.reviewerName}
-            onChange={(event) => onUpdateDraft({ reviewerName: event.currentTarget.value })}
-            placeholder="Name"
-          />
-          <datalist id="reviewer-options">
-            {choices.teamMembers.map((member) => (
-              <option key={member.name} value={member.name} />
-            ))}
-          </datalist>
-        </label>
-
         </div>
       </details>
       <div className="form-grid">
-        {recent.length > 0 && <div className="recent-templates" role="group" aria-label="Recent templates">
-          {recent.map(label => <button type="button" className="filter-pill" key={label} title={label}
-            onClick={() => onTemplateChange(label)}>{label}</button>)}
-        </div>}
+        {recent.length > 0 && (
+          <div className="recent-templates" role="group" aria-label="Recent templates">
+            {recent.map((label) => (
+              <button
+                type="button"
+                className="filter-pill"
+                key={label}
+                title={label}
+                onClick={() => onTemplateChange(label)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <label>
           Template
           <select value={selectedTemplate} onChange={(event) => onTemplateChange(event.currentTarget.value)}>
@@ -238,7 +280,10 @@ export function AnnotationForm({
         <div className="inline-fields">
           <label>
             Start time
-            <input value={sequenceStartTime} onChange={(event) => onSequenceStartTimeChange(event.currentTarget.value)} />
+            <input
+              value={sequenceStartTime}
+              onChange={(event) => onSequenceStartTimeChange(event.currentTarget.value)}
+            />
           </label>
           <label>
             End time
@@ -265,12 +310,20 @@ export function AnnotationForm({
       ) : null}
 
       <div className="save-bar">
-      <label><input type="checkbox" checked={skipReviewed} onChange={event => onSkipChange(event.target.checked)}/> Save and next unreviewed</label>
-      <button title="Ctrl/⌘ + Enter" className="button button-save" type="button" onClick={onSaveAnnotation} disabled={!canSubmitAnnotation}>
-        <Check size={20} aria-hidden="true" />
-        {editingAnnotation ? "Update annotation" : "Save annotation"}
-      </button>
-
+        <label>
+          <input type="checkbox" checked={skipReviewed} onChange={(event) => onSkipChange(event.target.checked)} /> Save
+          and next unreviewed
+        </label>
+        <button
+          title="Ctrl/⌘ + Enter"
+          className="button button-save"
+          type="button"
+          onClick={onSaveAnnotation}
+          disabled={!canSubmitAnnotation}
+        >
+          <Check size={20} aria-hidden="true" />
+          {editingAnnotation ? "Update annotation" : "Save annotation"}
+        </button>
       </div>
       {editingAnnotation ? (
         <button className="button button-secondary button-cancel-edit" type="button" onClick={onCancelEditAnnotation}>

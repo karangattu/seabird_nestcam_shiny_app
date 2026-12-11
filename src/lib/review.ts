@@ -5,9 +5,17 @@ export function batchKey(batch: Batch) {
   return JSON.stringify([batch.camera_location, batch.camera_unit, batch.retrieval_date]);
 }
 
+export function hasBatch(batch: Batch) {
+  return !!batch.camera_location && !!batch.camera_unit && !!batch.retrieval_date;
+}
+
 export function sameBatch(a: Batch, b: Batch) {
-  return !!a.camera_location && !!a.camera_unit && !!a.retrieval_date &&
-    a.camera_location === b.camera_location && a.camera_unit === b.camera_unit && a.retrieval_date === b.retrieval_date;
+  return (
+    hasBatch(a) &&
+    a.camera_location === b.camera_location &&
+    a.camera_unit === b.camera_unit &&
+    a.retrieval_date === b.retrieval_date
+  );
 }
 
 // An endpoint cannot identify a frame if the selection contains duplicate names.

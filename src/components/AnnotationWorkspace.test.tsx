@@ -83,6 +83,7 @@ describe("AnnotationWorkspace", () => {
       window.dispatchEvent(normalSEvent);
     });
     expect(normalSEvent.defaultPrevented).toBe(true);
+    await waitFor(() => expect(screen.queryByText("Reading capture time…")).toBeNull());
   });
 
   test("applies template values and switches between seabird, native_bird, and predator categories", async () => {
@@ -376,6 +377,7 @@ test("plays sequence frames and automatically pauses when S mark key is pressed"
     });
     expect(screen.getByRole("button", { name: "Play sequence" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^start$/i })).toHaveClass("active");
+    await waitFor(() => expect(screen.queryByText("Reading capture time…")).toBeNull());
   } finally {
     vi.useRealTimers();
   }
@@ -766,4 +768,29 @@ test("restores a paused local session only for the original selection", async ()
   expect(screen.getByAltText("two.jpg")).toBeInTheDocument();
   expect(screen.getByLabelText("Start time")).toHaveValue("2026-12-11 11:22:33");
   expect(screen.getByRole("button",{name:"Marked (1)"})).toHaveAttribute("aria-pressed","true");
+});
+
+test("keyboard save skips the next reviewed frame without skipping the same filename on another camera", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("seabird-nestcam-draft-v1", JSON.stringify({
+    cameraLocation: "Point", cameraUnit:"CAM-1", retrievalDate:"2026-11-11", reviewerName:"Reviewer",quality:"no_flash",
+  }));
+  const original = fetch;
+  vi.stubGlobal("fetch",vi.fn(async (input,init) => {
+    if (String(input).includes("/annotations?") && init?.method !== "POST") {
+      return Response.json(["CAM-1","CAM-2"].map((camera_unit,i) => ({
+        id:String(i),camera_location:"Point",camera_unit,retrieval_date:"2026-11-11",
+        start_filename:(i+2)+".jpg",end_filename:(i+2)+".jpg",
+      })));
+    }
+    return original(input,init);
+  }));
+  render(<AnnotationWorkspace/>);
+  await user.upload(screen.getByLabelText(/add nest camera images/i),[1,2,3].map(n=>new File(["i"],n+".jpg",{type:"image/jpeg"})));
+  await user.click(screen.getByLabelText("Save and next unreviewed"));
+  await user.click(screen.getByRole("button",{name:"Single"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Save annotation"})).toBeEnabled());
+  fireEvent.keyDown(screen.getByLabelText("Notes"),{key:"Enter",ctrlKey:true});
+  expect(await screen.findByAltText("3.jpg")).toBeInTheDocument();
+  await waitFor(()=>expect(within(screen.getByRole("table")).getByText("Synced")).toBeInTheDocument());
 });

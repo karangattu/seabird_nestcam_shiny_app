@@ -19,13 +19,16 @@ export interface ReviewSession {
   draft: AnnotationDraft;
   template: string;
   editing: string | null;
+  beforeEdit: AnnotationDraft | null;
 }
 
 export function readPreference<T>(key: string, fallback: T): T {
   try {
     const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) ?? fallback : fallback;
-  } catch { return fallback; }
+    return value ? (JSON.parse(value) ?? fallback) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 // Check the ordered file selection without persisting filenames for every frame.

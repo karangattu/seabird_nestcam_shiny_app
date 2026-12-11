@@ -1,3 +1,4 @@
+import { cameraZone, projectTime } from "@/lib/capture-time";
 import { ANNOTATION_COLUMNS, type AnnotationRecord } from "@/lib/annotation-data";
 
 export type LocalImage = {
@@ -147,7 +148,7 @@ export function pruneSyncedAnnotations(
 }
 
 export function todayInputValue() {
-  return new Date().toISOString().slice(0, 10);
+  return projectTime(Date.now(), cameraZone()).slice(0, 10);
 }
 
 export function createDefaultDraft(): AnnotationDraft {
@@ -268,23 +269,6 @@ export function writeStoredJson(key: string, value: unknown) {
   }
 
   window.localStorage.setItem(key, JSON.stringify(value));
-}
-
-function padDatePart(value: number) {
-  return String(value).padStart(2, "0");
-}
-
-export function formatDateTime(timestamp: number) {
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(
-    date.getDate(),
-  )} ${padDatePart(date.getHours())}:${padDatePart(date.getMinutes())}:${padDatePart(
-    date.getSeconds(),
-  )}`;
 }
 
 export function isImageFile(file: File) {

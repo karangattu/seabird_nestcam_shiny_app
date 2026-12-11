@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  AlertCircle,
-  Check,
-  CloudOff,
-  Download,
-  HelpCircle,
-  MonitorDown,
-  RefreshCw,
-  Settings,
-} from "lucide-react";
+import { AlertCircle, Check, CloudOff, Download, HelpCircle, MonitorDown, RefreshCw, Settings } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchChoiceTable, type ChoiceTable } from "@/lib/choices";
@@ -64,10 +55,16 @@ import {
   type SynologyListResponse,
 } from "@/components/workspace/types";
 
-import { DEFAULT_ZONE, useCapture, timeWarning } from "@/lib/capture-time";
-import { coveredNames, indexFrames, sameBatch, type Marker } from "@/lib/review";
+import { cameraZone, useCapture, timeWarning } from "@/lib/capture-time";
+import { hasBatch, coveredNames, indexFrames, sameBatch, type Marker } from "@/lib/review";
 
-export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpenDashboard?: () => void; active?: boolean }) {
+export function AnnotationWorkspace({
+  onOpenDashboard,
+  active = true,
+}: {
+  onOpenDashboard?: () => void;
+  active?: boolean;
+}) {
   const [images, setImages] = useState<LocalImage[]>([]);
   const [saved, setSaved] = useState(() => readPreference<ReviewSession | null>(SESSION_KEY, null));
   const [filter, setFilter] = useState<ReviewSession["filter"]>("all");
@@ -75,7 +72,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   const [currentIndex, setCurrentIndex] = useState(0);
   const [markedStartIndex, setMarkedStartIndex] = useState<number | null>(null);
   const [markedEndIndex, setMarkedEndIndex] = useState<number | null>(null);
-  const [zone, setZone] = useState(() => localStorage.getItem("nest-zone") || DEFAULT_ZONE);
+  const [zone, setZone] = useState(cameraZone);
   const [manualStart, setSequenceStartTime] = useState<string | null>(null);
   const [manualEnd, setSequenceEndTime] = useState<string | null>(null);
   const currentCapture = useCapture(images[currentIndex], zone);
@@ -94,15 +91,14 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   const [annotations, setAnnotations] = useState<SessionAnnotation[]>(() => readStoredAnnotations());
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>(() => readPendingDeletes());
   const [dbAnnotations, setDbAnnotations] = useState<Marker[]>([]);
-  const [isOnline, setIsOnline] = useState<boolean>(() =>
-    typeof navigator !== "undefined" ? navigator.onLine : true,
-  );
+  const [isOnline, setIsOnline] = useState<boolean>(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
   const [isFlushing, setIsFlushing] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [syncMessage, setSyncMessage] = useState("");
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [beforeEdit, setBeforeEdit] = useState<AnnotationDraft | null>(null);
   const [editingAnnotationId, setEditingAnnotationId] = useState<string | null>(null);
   const [synologyFolder, setSynologyFolder] = useState("");
   const [synologyLimit, setSynologyLimit] = useState(300);
@@ -134,17 +130,31 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     };
   }, []);
 
-  const batch = useMemo(() => ({
-    camera_location: draft.cameraLocation, camera_unit: draft.cameraUnit, retrieval_date: draft.retrievalDate,
-  }), [draft.cameraLocation, draft.cameraUnit, draft.retrievalDate]);
-  const frameNames = useMemo(() => images.map(image => image.name), [images]);
-  const duplicateNames = useMemo(() => new Set([...indexFrames(frameNames)].filter(([, i]) => i < 0).map(([name]) => name)), [frameNames]);
+  const sessionDraft = beforeEdit ?? draft;
+  const batch = useMemo(
+    () => ({
+      camera_location: sessionDraft.cameraLocation,
+      camera_unit: sessionDraft.cameraUnit,
+      retrieval_date: sessionDraft.retrievalDate,
+    }),
+    [sessionDraft.cameraLocation, sessionDraft.cameraUnit, sessionDraft.retrievalDate],
+  );
+  const frameNames = useMemo(() => images.map((image) => image.name), [images]);
+  const duplicateNames = useMemo(
+    () => new Set([...indexFrames(frameNames)].filter(([, i]) => i < 0).map(([name]) => name)),
+    [frameNames],
+  );
   const progress = useReviewProgress();
   const decisions = progress?.decisions;
-  const lastEmpty = useMemo(() => decisions?.filter(row => sameBatch(batch, row) && row.reviewer_name === draft.reviewerName)
-    .sort((a,b) => b.created_at.localeCompare(a.created_at))[0], [batch, decisions, draft.reviewerName]);
+  const lastEmpty = useMemo(
+    () =>
+      decisions
+        ?.filter((row) => sameBatch(batch, row) && row.reviewer_name === draft.reviewerName)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))[0],
+    [batch, decisions, draft.reviewerName],
+  );
   const reviewedNames = useMemo(() => {
-    const rows = new Map(dbAnnotations.map(row => [row.id, row]));
+    const rows = new Map(dbAnnotations.map((row) => [row.id, row]));
     for (const item of annotations) {
       if (item.syncState !== "synced" || !isOnline) rows.set(item.id, annotationToDbRow(item));
     }
@@ -182,7 +192,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   useEffect(() => {
     let isMounted = true;
     let latestRequest = 0;
-    if (!sameBatch(batch, batch)) return;
+    if (!hasBatch(batch)) return;
     async function loadDbAnnotations() {
       const request = ++latestRequest;
       try {
@@ -244,7 +254,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   const hasMarkedRange = markedStartIndex !== null && markedEndIndex !== null;
   const canSave = images.length > 0 && hasMarkedRange && missingFields.length === 0;
   const editingAnnotation = useMemo(
-    () => (editingAnnotationId === null ? null : annotations.find((item) => item.id === editingAnnotationId) ?? null),
+    () => (editingAnnotationId === null ? null : (annotations.find((item) => item.id === editingAnnotationId) ?? null)),
     [annotations, editingAnnotationId],
   );
   const canSubmitAnnotation = !readingTime && (editingAnnotation ? missingFields.length === 0 : canSave);
@@ -329,14 +339,45 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   useEffect(() => {
     if (!currentImage) return;
     const session: ReviewSession = {
-      folder: loadedFolder, source: currentImage.source, current: currentIndex, name: currentImage.name,
-      total: nasTotal || images.length, indexed: images.length, signature, reviewed: reviewedNames.size,
-      start: markedStartIndex, end: markedEndIndex, manualStart, manualEnd, single: isSingleImage,
-      filter, draft, template: selectedTemplate, editing: editingAnnotationId,
+      folder: loadedFolder,
+      source: currentImage.source,
+      current: currentIndex,
+      name: currentImage.name,
+      total: nasTotal || images.length,
+      indexed: images.length,
+      signature,
+      reviewed: reviewedNames.size,
+      start: markedStartIndex,
+      end: markedEndIndex,
+      manualStart,
+      manualEnd,
+      single: isSingleImage,
+      filter,
+      draft,
+      beforeEdit,
+      template: selectedTemplate,
+      editing: editingAnnotationId,
     };
     writeStoredJson(SESSION_KEY, session);
-  }, [currentImage, loadedFolder, currentIndex, nasTotal, images.length, signature, reviewedNames.size,
-    markedStartIndex, markedEndIndex, manualStart, manualEnd, isSingleImage, filter, draft, selectedTemplate, editingAnnotationId]);
+  }, [
+    currentImage,
+    loadedFolder,
+    currentIndex,
+    nasTotal,
+    images.length,
+    signature,
+    reviewedNames.size,
+    markedStartIndex,
+    markedEndIndex,
+    manualStart,
+    manualEnd,
+    isSingleImage,
+    filter,
+    draft,
+    beforeEdit,
+    selectedTemplate,
+    editingAnnotationId,
+  ]);
 
   const restore = useCallback((session: ReviewSession) => {
     setDraft(session.draft);
@@ -349,6 +390,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     setFilter(session.filter);
     setSelectedTemplate(session.template);
     setEditingAnnotationId(session.editing);
+    setBeforeEdit(session.beforeEdit ?? null);
     setSaved(null);
     setSyncStatus("idle");
     setSyncMessage("Review resumed.");
@@ -356,7 +398,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
 
   const replaceImages = useCallback(
     (files: File[], resume?: ReviewSession) => {
-      const sorted = files.filter(isImageFile).sort((a,b) => a.name.localeCompare(b.name));
+      const sorted = files.filter(isImageFile).sort((a, b) => a.name.localeCompare(b.name));
       if (resume && (sorted.length !== resume.total || selectionSignature(sorted) !== resume.signature)) {
         setSyncStatus("error");
         setSyncMessage("The files differ from your saved session. Select the original files to resume.");
@@ -368,20 +410,19 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
       setLoadedFolder("");
       setInterrupted(null);
       clearObjectUrls();
-      const nextImages = sorted
-        .map((file, fileIndex) => {
-          const objectUrl = URL.createObjectURL(file);
-          objectUrlsRef.current.push(objectUrl);
-          return {
-            id: `${file.name}-${file.size}-${file.lastModified}-${fileIndex}`,
-            name: file.name,
-            url: objectUrl,
-            size: file.size,
-            file,
-            lastModified: file.lastModified,
-            source: "local" as const,
-          };
-        });
+      const nextImages = sorted.map((file, fileIndex) => {
+        const objectUrl = URL.createObjectURL(file);
+        objectUrlsRef.current.push(objectUrl);
+        return {
+          id: `${file.name}-${file.size}-${file.lastModified}-${fileIndex}`,
+          name: file.name,
+          url: objectUrl,
+          size: file.size,
+          file,
+          lastModified: file.lastModified,
+          source: "local" as const,
+        };
+      });
 
       setImages(nextImages);
       setCurrentIndex(0);
@@ -390,11 +431,13 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
       resetMarks();
       setFilter("all");
       setLoadedFolder("");
+      if (beforeEdit) setDraft(beforeEdit);
+      setBeforeEdit(null);
       setEditingAnnotationId(null);
       if (resume) restore(resume);
       else if (nextImages.length) setSaved(null);
     },
-    [clearObjectUrls, resetMarks, restore],
+    [beforeEdit, clearObjectUrls, resetMarks, restore],
   );
 
   const goToPreviousImage = useCallback(() => {
@@ -402,7 +445,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   }, []);
 
   const goToNextImage = useCallback(() => {
-    setCurrentIndex((previousIndex) => Math.min(images.length - 1, previousIndex + 1));
+    setCurrentIndex((previousIndex) => Math.max(0, Math.min(images.length - 1, previousIndex + 1)));
   }, [images.length]);
 
   const markStart = useCallback(() => {
@@ -411,53 +454,30 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     }
 
     setIsPlaying(false);
-    setMarkedStartIndex((previousIndex) => {
-      if (previousIndex === currentIndex) {
-        setSequenceStartTime("");
-        return null;
-      }
-
-      setSequenceStartTime(null);
-      return currentIndex;
-    });
-  }, [currentImage, currentIndex, isSingleImage]);
+    setMarkedStartIndex(markedStartIndex === currentIndex ? null : currentIndex);
+    setSequenceStartTime(null);
+  }, [currentImage, currentIndex, isSingleImage, markedStartIndex]);
 
   const markEnd = useCallback(() => {
-    if (!currentImage || isSingleImage) {
-      return;
-    }
-
+    if (!currentImage || isSingleImage) return;
     setIsPlaying(false);
-    setMarkedEndIndex((previousIndex) => {
-      if (previousIndex === currentIndex) {
-        setSequenceEndTime("");
-        return null;
-      }
-
-      setSequenceEndTime(null);
-      return currentIndex;
-    });
-  }, [currentImage, currentIndex, isSingleImage]);
+    setMarkedEndIndex(markedEndIndex === currentIndex ? null : currentIndex);
+    setSequenceEndTime(null);
+  }, [currentImage, currentIndex, isSingleImage, markedEndIndex]);
 
   const toggleSingleImage = useCallback(() => {
-    if (!currentImage) {
+    if (!currentImage) return;
+    setIsPlaying(false);
+    if (isSingleImage) {
+      resetMarks();
       return;
     }
-
-    setIsPlaying(false);
-    setIsSingleImage((previousValue) => {
-      const nextValue = !previousValue;
-      if (nextValue) {
-        setMarkedStartIndex(currentIndex);
-        setMarkedEndIndex(currentIndex);
-        setSequenceStartTime(null);
-        setSequenceEndTime(null);
-      } else {
-        resetMarks();
-      }
-      return nextValue;
-    });
-  }, [currentImage, currentIndex, resetMarks]);
+    setIsSingleImage(true);
+    setMarkedStartIndex(currentIndex);
+    setMarkedEndIndex(currentIndex);
+    setSequenceStartTime(null);
+    setSequenceEndTime(null);
+  }, [currentImage, currentIndex, resetMarks, isSingleImage]);
 
   const handleFilesSelected = useCallback(
     (fileList: FileList | File[]) => {
@@ -466,77 +486,94 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     [replaceImages],
   );
 
-  const loadSynologyImages = useCallback(async (folder = synologyFolder, offset = 0, resume?: ReviewSession) => {
-    const restoring: LocalImage[] = [];
-    listing.current?.abort();
-    const controller = new AbortController();
-    listing.current = controller;
-    setIsLoadingSynology(true);
-    setInterrupted(null);
-    const seen = new Set(offset ? images.map(image => image.path) : []);
-    let expected = offset ? nasTotal : 0;
-    try {
-      for (;;) {
-        const params = new URLSearchParams({folder, limit: String(synologyLimit), offset: String(offset)});
-        const response = await fetch("/api/synology/list?" + params, {signal: controller.signal});
-        const result = await response.json() as SynologyListResponse;
-        if (controller.signal.aborted) return;
-        if (!response.ok || !result.configured) throw new Error(result.message || "Synology is unavailable. Check the server settings.");
-        const total = result.total ?? result.images.length;
-        if (offset && total !== expected) throw new Error("Folder contents changed. Reload the folder.");
-        expected = total;
-        const page = result.images.map(image => {
-          if (seen.has(image.path)) throw new Error("Folder order changed. Reload the folder.");
-          seen.add(image.path);
-          return {...image, id: "synology-" + image.path, source: "synology" as const, lastModified: image.lastModified ?? 0};
-        });
-        if (result.nextOffset != null && result.nextOffset <= offset) throw new Error("NAS returned an incomplete page.");
-        if (resume) {
-          restoring.push(...page);
-          if (result.nextOffset == null) {
-            if (restoring.length !== resume.total || selectionSignature(restoring.slice(0, resume.indexed)) !== resume.signature) {
-              throw new Error("Folder contents changed. Load the folder as a new session.");
+  const loadSynologyImages = useCallback(
+    async (folder = synologyFolder, offset = 0, resume?: ReviewSession) => {
+      const restoring: LocalImage[] = [];
+      listing.current?.abort();
+      const controller = new AbortController();
+      listing.current = controller;
+      setIsLoadingSynology(true);
+      setInterrupted(null);
+      const seen = new Set(offset ? images.map((image) => image.path) : []);
+      let expected = offset ? nasTotal : 0;
+      try {
+        for (;;) {
+          const params = new URLSearchParams({ folder, limit: String(synologyLimit), offset: String(offset) });
+          const response = await fetch("/api/synology/list?" + params, {
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+          });
+          const result = (await response.json()) as SynologyListResponse;
+          if (controller.signal.aborted) return;
+          if (!response.ok || !result.configured)
+            throw new Error(result.message || "Synology is unavailable. Check the server settings.");
+          const total = result.total ?? result.images.length;
+          if (offset && total !== expected) throw new Error("Folder contents changed. Reload the folder.");
+          expected = total;
+          const page = result.images.map((image) => {
+            if (seen.has(image.path)) throw new Error("Folder order changed. Reload the folder.");
+            seen.add(image.path);
+            return {
+              ...image,
+              id: "synology-" + image.path,
+              source: "synology" as const,
+              lastModified: image.lastModified ?? 0,
+            };
+          });
+          if (result.nextOffset != null && result.nextOffset <= offset)
+            throw new Error("NAS returned an incomplete page.");
+          if (resume) {
+            restoring.push(...page);
+            if (result.nextOffset == null) {
+              if (
+                restoring.length !== resume.total ||
+                selectionSignature(restoring.slice(0, resume.indexed)) !== resume.signature
+              ) {
+                throw new Error("Folder contents changed. Load the folder as a new session.");
+              }
+              clearObjectUrls();
+              setImages(restoring);
+              setSynologyFolder(folder);
+              setLoadedFolder(folder);
+              setNasTotal(total);
+              setIsPlaying(false);
+              setIsSourceExpanded(false);
+              restore(resume);
             }
+          } else if (offset === 0) {
+            setFilter("all");
+            if (beforeEdit) setDraft(beforeEdit);
+            setBeforeEdit(null);
+            setEditingAnnotationId(null);
+            if (total) setSaved(null);
             clearObjectUrls();
-            setImages(restoring);
-            setSynologyFolder(folder);
+            folder = folder || result.defaultFolder || "";
             setLoadedFolder(folder);
-            setNasTotal(total);
+            setSynologyFolder(folder);
+            setCurrentIndex(0);
             setIsPlaying(false);
-            setIsSourceExpanded(false);
-            restore(resume);
+            setIsSourceExpanded(total === 0);
+            resetMarks();
+            setImages(page);
+            setNasTotal(total);
+          } else {
+            setImages((previous) => previous.concat(page));
           }
-        } else if (offset === 0) {
-          setFilter("all");
-          setEditingAnnotationId(null);
-          if (total) setSaved(null);
-          clearObjectUrls();
-          folder = folder || result.defaultFolder || "";
-          setLoadedFolder(folder);
-          setSynologyFolder(folder);
-          setCurrentIndex(0);
-          setIsPlaying(false);
-          setIsSourceExpanded(total === 0);
-          resetMarks();
-          setImages(page);
-          setNasTotal(total);
-        } else {
-          setImages(previous => previous.concat(page));
+          if (result.nextOffset == null) break;
+          offset = result.nextOffset;
         }
-        if (result.nextOffset == null) break;
-        offset = result.nextOffset;
+        setSyncStatus("success");
+        setSyncMessage("Loaded " + seen.size + " Synology images.");
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (offset && !resume) setInterrupted(offset);
+        setSyncStatus("error");
+        setSyncMessage(error instanceof Error ? error.message : "Could not load Synology images.");
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingSynology(false);
       }
-      setSyncStatus("success");
-      setSyncMessage("Loaded " + seen.size + " Synology images.");
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      if (offset && !resume) setInterrupted(offset);
-      setSyncStatus("error");
-      setSyncMessage(error instanceof Error ? error.message : "Could not load Synology images.");
-    } finally {
-      if (!controller.signal.aborted) setIsLoadingSynology(false);
-    }
-  }, [clearObjectUrls, resetMarks, synologyFolder, synologyLimit, images, nasTotal, restore]);
+    },
+    [clearObjectUrls, resetMarks, synologyFolder, synologyLimit, images, nasTotal, restore, beforeEdit],
+  );
 
   const updateDraft = useCallback((patch: Partial<AnnotationDraft>) => {
     setDraft((previousDraft) => ({ ...previousDraft, ...patch }));
@@ -565,7 +602,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
         return;
       }
 
-      const updated = [templateLabel, ...recent.filter(label => label !== templateLabel)].slice(0, 5);
+      const updated = [templateLabel, ...recent.filter((label) => label !== templateLabel)].slice(0, 5);
       setRecent(updated);
       writeStoredJson("nest-recent", updated);
       const matchedSpecies = speciesByCode.get(template.species);
@@ -635,12 +672,10 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
         setAnnotations(nextSyncing);
 
         try {
-          const { error } = await supabase
-            .from("annotations")
-            .upsert(
-              snapshots.map((snap) => snap.payload),
-              { onConflict: "id" },
-            );
+          const { error } = await supabase.from("annotations").upsert(
+            snapshots.map((snap) => snap.payload),
+            { onConflict: "id" },
+          );
           if (error) {
             throw new Error(error.message || "Supabase sync failed.");
           }
@@ -860,28 +895,18 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
 
   const saveAnnotation = useCallback(() => {
     const currentEditingRecord =
-      editingAnnotationId === null ? null : annotations.find((item) => item.id === editingAnnotationId) ?? null;
+      editingAnnotationId === null ? null : (annotations.find((item) => item.id === editingAnnotationId) ?? null);
     const requiresMarkedImages = !currentEditingRecord;
 
-    if (
-      !canSubmitAnnotation ||
-      (requiresMarkedImages && (markedStartIndex === null || markedEndIndex === null))
-    ) {
+    if (!canSubmitAnnotation || (requiresMarkedImages && (markedStartIndex === null || markedEndIndex === null))) {
       setSyncStatus("error");
       setSyncMessage(
-        missingFields.length
-          ? `Missing: ${missingFields.join(", ")}`
-          : "Mark a start and end image before saving.",
+        missingFields.length ? `Missing: ${missingFields.join(", ")}` : "Mark a start and end image before saving.",
       );
       return;
     }
 
-    if (
-      !isSingleImage &&
-      markedStartIndex !== null &&
-      markedEndIndex !== null &&
-      markedEndIndex < markedStartIndex
-    ) {
+    if (!isSingleImage && markedStartIndex !== null && markedEndIndex !== null && markedEndIndex < markedStartIndex) {
       setSyncStatus("error");
       setSyncMessage("End image cannot be before the start image.");
       return;
@@ -892,7 +917,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     const startFilename = startImage?.name ?? currentEditingRecord?.["Start Filename"] ?? "";
     const endFilename = endImage?.name ?? currentEditingRecord?.["End Filename"] ?? "";
 
-    if (duplicateNames.has(startFilename) || duplicateNames.has(endFilename)) {
+    if (duplicateNames.size && (startImage || endImage)) {
       setSyncStatus("error");
       setSyncMessage("Select files with unique names before marking this range.");
       return;
@@ -903,11 +928,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
       return;
     }
 
-    const effectiveCategory = draft.species
-      ? draft.category
-      : draft.quality
-        ? "quality"
-        : draft.category || "quality";
+    const effectiveCategory = draft.species ? draft.category : draft.quality ? "quality" : draft.category || "quality";
 
     const isEdit = currentEditingRecord !== null;
     const record: SessionAnnotation = {
@@ -949,7 +970,9 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
 
     setEditingAnnotationId(null);
     setSelectedTemplate("");
-    updateDraft({ notes: "", quality: "" });
+    if (beforeEdit) setDraft(beforeEdit);
+    else updateDraft({ notes: "", quality: "" });
+    setBeforeEdit(null);
     resetMarks();
     if (markedEndIndex !== null && images.length) {
       setIsPlaying(false);
@@ -968,7 +991,10 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     }
   }, [
     annotations,
-    duplicateNames, skipReviewed, reviewedNames,
+    beforeEdit,
+    duplicateNames,
+    skipReviewed,
+    reviewedNames,
     canSubmitAnnotation,
     draft,
     editingAnnotationId,
@@ -986,6 +1012,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
 
   const beginEditAnnotation = useCallback(
     (annotation: SessionAnnotation) => {
+      setBeforeEdit(sessionDraft);
       setEditingAnnotationId(annotation.id);
       setSelectedTemplate("");
       setDraft(recordToDraft(annotation));
@@ -993,7 +1020,9 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
       setSequenceEndTime(annotation["Sequence End Time"]);
       setIsSingleImage(annotation["Is Single Image"] === "true");
 
-      const positions = sameBatch(batch, annotationToDbRow(annotation)) ? indexFrames(frameNames) : new Map<string, number>();
+      const positions = sameBatch(batch, annotationToDbRow(annotation))
+        ? indexFrames(frameNames)
+        : new Map<string, number>();
       const startIndex = positions.get(annotation["Start Filename"]) ?? -1;
       const endIndex = positions.get(annotation["End Filename"]) ?? -1;
       setMarkedStartIndex(startIndex >= 0 ? startIndex : null);
@@ -1004,17 +1033,18 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
       setSyncStatus("idle");
       setSyncMessage("Editing annotation.");
     },
-    [batch, frameNames],
+    [batch, frameNames, sessionDraft],
   );
 
   const cancelEditAnnotation = useCallback(() => {
     setEditingAnnotationId(null);
     setSelectedTemplate("");
-    updateDraft({ notes: "", quality: "" });
+    if (beforeEdit) setDraft(beforeEdit);
+    setBeforeEdit(null);
     resetMarks();
     setSyncStatus("idle");
     setSyncMessage("Edit cancelled.");
-  }, [resetMarks, updateDraft]);
+  }, [resetMarks, beforeEdit]);
 
   const deleteAnnotation = useCallback(
     (id: string) => {
@@ -1024,8 +1054,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
       setAnnotations(nextAnnotations);
 
       if (editingAnnotationIdRef.current === id) {
-        setEditingAnnotationId(null);
-        resetMarks();
+        cancelEditAnnotation();
       }
 
       if (target && (target.hasSynced || inFlightUpsertIdsRef.current.has(target.id))) {
@@ -1059,7 +1088,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
         setSyncMessage("Annotation removed.");
       }
     },
-    [isOnline, resetMarks],
+    [isOnline, cancelEditAnnotation],
   );
 
   function markEmpty() {
@@ -1071,21 +1100,31 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
       setSyncMessage("Mark both ends in order, or clear the marks to review one frame.");
       return;
     }
-    if (images.slice(start, end+1).some(image => reviewedNames.has(image.name))) {
+    if (images.slice(start, end + 1).some((image) => reviewedNames.has(image.name))) {
       setSyncStatus("error");
       setSyncMessage("This range includes reviewed frames. Select only unreviewed frames.");
       return;
     }
-    if (end > start && !window.confirm("Record no activity for " + (end-start+1) + " frames?")) return;
-    if (!progress.change({table:"review_decisions", row: {
-      ...batch, id:createUuid(), reviewer_name:draft.reviewerName, created_at:new Date().toISOString(),
-      start_filename:images[start].name, end_filename:images[end].name,
-    }})) return;
+    if (end > start && !window.confirm("Record no activity for " + (end - start + 1) + " frames?")) return;
+    if (
+      !progress.change({
+        table: "review_decisions",
+        row: {
+          ...batch,
+          id: createUuid(),
+          reviewer_name: draft.reviewerName,
+          created_at: new Date().toISOString(),
+          start_filename: images[start].name,
+          end_filename: images[end].name,
+        },
+      })
+    )
+      return;
     setIsPlaying(false);
     resetMarks();
-    setCurrentIndex(Math.min(end+1, images.length-1));
+    setCurrentIndex(Math.min(end + 1, images.length - 1));
     setSyncStatus("success");
-    setSyncMessage("Recorded no activity for " + (end-start+1) + " frame(s).");
+    setSyncMessage("Recorded no activity for " + (end - start + 1) + " frame(s).");
   }
 
   const undoLastAnnotation = useCallback(() => {
@@ -1097,6 +1136,8 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   }, [deleteAnnotation]);
 
   const resetForm = useCallback(() => {
+    if (beforeEdit) setDraft(beforeEdit);
+    setBeforeEdit(null);
     resetMarks();
     setSelectedTemplate("");
     updateDraft({
@@ -1110,7 +1151,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     setEditingAnnotationId(null);
     setSyncStatus("idle");
     setSyncMessage("Form fields cleared.");
-  }, [resetMarks, updateDraft]);
+  }, [beforeEdit, resetMarks, updateDraft]);
 
   const exportLocalCsv = useCallback(() => {
     if (!annotations.length) {
@@ -1152,6 +1193,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     setAnnotations([]);
     setEditingAnnotationId(null);
     setSelectedTemplate("");
+    setBeforeEdit(null);
     setDraft(createDefaultDraft());
     resetMarks();
     setSyncStatus("idle");
@@ -1199,7 +1241,8 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
         return;
       }
 
-      if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]:not(.fullscreen-dialog)')) return;
+      if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]:not(.fullscreen-dialog)"))
+        return;
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey) {
         event.preventDefault();
         if (!event.repeat && canSubmitAnnotation) saveAnnotation();
@@ -1239,7 +1282,17 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [active, canSubmitAnnotation, saveAnnotation, goToNextImage, goToPreviousImage, isHelpOpen, markEnd, markStart, toggleSingleImage]);
+  }, [
+    active,
+    canSubmitAnnotation,
+    saveAnnotation,
+    goToNextImage,
+    goToPreviousImage,
+    isHelpOpen,
+    markEnd,
+    markStart,
+    toggleSingleImage,
+  ]);
 
   return (
     <>
@@ -1273,7 +1326,10 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
               <button
                 className="button button-ghost"
                 type="button"
-                onClick={() => { setIsPlaying(false); onOpenDashboard(); }}
+                onClick={() => {
+                  setIsPlaying(false);
+                  onOpenDashboard();
+                }}
                 title="Manage settings and dropdowns"
               >
                 <Settings size={20} aria-hidden="true" />
@@ -1332,7 +1388,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
             ) : (
               <button className="button sync-pill-button synced" type="button" disabled>
                 <Check size={20} aria-hidden="true" />
-                Synced
+                {progress?.pending ? "Annotations synced" : "Synced"}
               </button>
             )}
           </div>
@@ -1340,28 +1396,57 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
 
         <main className="workspace-grid">
           <section className="image-column" aria-label="Image review workspace">
-            {saved && !images.length && <section className="resume-card" aria-label="Previous session">
-              <span className="eyebrow">Continue reviewing</span>
-              <strong>{saved.draft.cameraUnit || "Camera not selected"} · {saved.draft.retrievalDate}</strong>
-              <span>{saved.folder || "Local files"} · {saved.name} · Frame {saved.current + 1} of {saved.total}</span>
-              <progress value={saved.reviewed} max={saved.total}/>
-              <span>{saved.reviewed} of {saved.total} reviewed</span>
-              <div className="review-navigation">
-                <button className="button button-primary" disabled={isLoadingSynology} onClick={() => {
-                  if (saved.source === "local") resumeInput.current?.click();
-                  else void loadSynologyImages(saved.folder, 0, saved);
-                }}>Resume review</button>
-                {saved.source === "local" && <small>Select the original files to resume.</small>}
-                <input ref={resumeInput} type="file" multiple hidden aria-label="Reselect previous files" onChange={event => {
-                  if (event.target.files?.length) replaceImages(Array.from(event.target.files), saved);
-                  event.target.value = "";
-                }}/>
-                <button className="button" disabled={isLoadingSynology} onClick={() => {
-                  setSaved(null); localStorage.removeItem(SESSION_KEY); resetForm();
-                }}>Start another session</button>
-              </div>
-              {syncStatus === "error" && <span role="alert">{syncMessage}</span>}
-            </section>}
+            {saved && !images.length && (
+              <section className="resume-card" aria-label="Previous session">
+                <span className="eyebrow">Continue reviewing</span>
+                <strong>
+                  {saved.draft.cameraUnit || "Camera not selected"} · {saved.draft.retrievalDate}
+                </strong>
+                <span>
+                  {saved.folder || "Local files"} · {saved.name} · Frame {saved.current + 1} of {saved.total}
+                </span>
+                <progress value={saved.reviewed} max={saved.total} />
+                <span>
+                  {saved.reviewed} of {saved.total} reviewed
+                </span>
+                <div className="review-navigation">
+                  <button
+                    className="button button-primary"
+                    disabled={isLoadingSynology}
+                    onClick={() => {
+                      if (saved.source === "local") resumeInput.current?.click();
+                      else void loadSynologyImages(saved.folder, 0, saved);
+                    }}
+                  >
+                    Resume review
+                  </button>
+                  {saved.source === "local" && <small>Select the original files to resume.</small>}
+                  <input
+                    ref={resumeInput}
+                    type="file"
+                    multiple
+                    hidden
+                    aria-label="Reselect previous files"
+                    onChange={(event) => {
+                      if (event.target.files?.length) replaceImages(Array.from(event.target.files), saved);
+                      event.target.value = "";
+                    }}
+                  />
+                  <button
+                    className="button"
+                    disabled={isLoadingSynology}
+                    onClick={() => {
+                      setSaved(null);
+                      localStorage.removeItem(SESSION_KEY);
+                      resetForm();
+                    }}
+                  >
+                    Start another session
+                  </button>
+                </div>
+                {syncStatus === "error" && <span role="alert">{syncMessage}</span>}
+              </section>
+            )}
             <ImageSourcePanel
               imageCount={images.length}
               sourceLabel={sourceLabel}
@@ -1376,37 +1461,112 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
               onLoadSynologyImages={() => void loadSynologyImages()}
             />
 
-            {images.length > 0 && <div className="review-navigation">
-              <strong>Frame {currentIndex + 1} of {nasTotal || images.length}</strong>
-              <progress aria-label="Review coverage" value={reviewedNames.size} max={nasTotal || images.length}/>
-              <span>{reviewedNames.size} reviewed</span>
-              {isLoadingSynology && <span>Indexed {images.length}</span>}
-              {interrupted !== null && <button className="button" onClick={() => void loadSynologyImages(loadedFolder, interrupted)}>Retry indexing</button>}
-              <FrameJump images={images} zone={zone} onSelect={index => { setIsPlaying(false); setCurrentIndex(index); }}/>
-            </div>}
-            <ProgressNotice/>
-            {progress && images.length > 0 && <div className="review-actions">
-              <button className="button" onClick={markEmpty} disabled={!!editingAnnotation || duplicateNames.size > 0 || !sameBatch(batch,batch) || !draft.reviewerName.trim()}
-                title="Complete session details to record an empty frame or marked range">No activity</button>
-              {lastEmpty && <button className="button" title={lastEmpty.start_filename + " – " + lastEmpty.end_filename}
-                onClick={() => progress.change({table:"review_decisions", row:lastEmpty, remove:true})}>Undo no activity</button>}
-              <button className="button" disabled={!!editingAnnotation || isLoadingSynology || interrupted !== null || duplicateNames.size > 0 || !sameBatch(batch,batch) || !draft.reviewerName.trim() || (nasTotal > 0 && images.length !== nasTotal)}
-                title="Confirm the complete set of frames for the progress dashboard"
-                onClick={() => {
-                  if (window.confirm("Use these " + images.length + " files as the COMPLETE inventory for " + draft.cameraLocation + " / " + draft.cameraUnit + " / " + draft.retrievalDate + "? This replaces the previous list. Only filenames are shared.")) {
-                    if (progress.change({table:"review_inventories", row:{...batch, filenames:frameNames, reviewer_name:draft.reviewerName, updated_at:new Date().toISOString()}})) {
-                      setSyncStatus("success");
-                      setSyncMessage("Inventory recorded for the progress dashboard.");
-                    }
+            {images.length > 0 && (
+              <div className="review-navigation">
+                <strong>
+                  Frame {currentIndex + 1} of {nasTotal || images.length}
+                </strong>
+                <progress aria-label="Review coverage" value={reviewedNames.size} max={nasTotal || images.length} />
+                <span>{reviewedNames.size} reviewed</span>
+                {!!progress?.pending && <a href="#workspace-progress">{progress.pending} progress pending</a>}
+                {isLoadingSynology && <span>Indexed {images.length}</span>}
+                {interrupted !== null && (
+                  <button className="button" onClick={() => void loadSynologyImages(loadedFolder, interrupted)}>
+                    Retry indexing
+                  </button>
+                )}
+                <FrameJump
+                  images={images}
+                  zone={zone}
+                  onSelect={(index) => {
+                    setIsPlaying(false);
+                    setCurrentIndex(index);
+                  }}
+                />
+              </div>
+            )}
+            {progress && images.length > 0 && (
+              <div className="review-actions">
+                <button
+                  className="button"
+                  onClick={markEmpty}
+                  disabled={
+                    !!editingAnnotation || duplicateNames.size > 0 || !hasBatch(batch) || !draft.reviewerName.trim()
                   }
-                }}>Set inventory</button>
-            </div>}
-            {duplicateNames.size > 0 && <div role="alert" className="form-alert">Duplicate filenames detected. Load one folder at a time to identify frames reliably.</div>}
+                  title="Complete session details to record an empty frame or marked range"
+                >
+                  No activity
+                </button>
+                {lastEmpty && (
+                  <button
+                    className="button"
+                    title={lastEmpty.start_filename + " – " + lastEmpty.end_filename}
+                    onClick={() => progress.change({ table: "review_decisions", row: lastEmpty, remove: true })}
+                  >
+                    Undo no activity
+                  </button>
+                )}
+                <button
+                  className="button"
+                  disabled={
+                    !!editingAnnotation ||
+                    isLoadingSynology ||
+                    interrupted !== null ||
+                    duplicateNames.size > 0 ||
+                    !hasBatch(batch) ||
+                    !draft.reviewerName.trim() ||
+                    (nasTotal > 0 && images.length !== nasTotal)
+                  }
+                  title="Confirm the complete set of frames for the progress dashboard"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Use these " +
+                          images.length +
+                          " files as the COMPLETE inventory for " +
+                          draft.cameraLocation +
+                          " / " +
+                          draft.cameraUnit +
+                          " / " +
+                          draft.retrievalDate +
+                          "? This replaces the previous list. Only filenames are shared.",
+                      )
+                    ) {
+                      if (
+                        progress.change({
+                          table: "review_inventories",
+                          row: {
+                            ...batch,
+                            filenames: frameNames,
+                            reviewer_name: draft.reviewerName,
+                            updated_at: new Date().toISOString(),
+                          },
+                        })
+                      ) {
+                        setSyncStatus("success");
+                        setSyncMessage("Inventory recorded for the progress dashboard.");
+                      }
+                    }
+                  }}
+                >
+                  Set inventory
+                </button>
+              </div>
+            )}
+            {duplicateNames.size > 0 && (
+              <div role="alert" className="form-alert">
+                Duplicate filenames detected. Load one folder at a time to identify frames reliably.
+              </div>
+            )}
             <ImageViewer
               images={images}
               currentIndex={currentIndex}
               currentImage={currentImage}
-              timeLabel={currentCapture.pending ? "Reading timestamp…" : [currentCapture.time, currentCapture.source, zone].filter(Boolean).join(" · ")}
+              timeLabel={
+                currentCapture.pending
+                  ? "Reading timestamp…"
+                  : [currentCapture.time, currentCapture.source, zone].filter(Boolean).join(" · ")
+              }
               markedStartIndex={markedStartIndex}
               markedEndIndex={markedEndIndex}
               isSingleImage={isSingleImage}
@@ -1439,18 +1599,33 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
           </section>
 
           <AnnotationForm
-            recent={recent.filter(label => templateByLabel.has(label))}
+            recent={recent.filter((label) => templateByLabel.has(label))}
             skipReviewed={skipReviewed}
-            onSkipChange={value => { setSkipReviewed(value); writeStoredJson("nest-skip", value); }}
+            onSkipChange={(value) => {
+              setSkipReviewed(value);
+              writeStoredJson("nest-skip", value);
+            }}
             choices={choices}
             categories={categories}
             speciesChoices={speciesChoices}
             selectedTemplate={selectedTemplate}
             draft={draft}
             zone={zone}
-            onZoneChange={value => { setZone(value); localStorage.setItem("nest-zone", value); }}
-            timeHint={readingTime ? "Reading capture time…" : timeWarning(sequenceStartTime, sequenceEndTime) ||
-              (hasMarkedRange ? [manualStart === null ? startCapture.source : "Manual", manualEnd === null ? endCapture.source : "Manual"].join(" → ") : "")}
+            onZoneChange={(value) => {
+              setZone(value);
+              localStorage.setItem("nest-zone", value);
+            }}
+            timeHint={
+              readingTime
+                ? "Reading capture time…"
+                : timeWarning(sequenceStartTime, sequenceEndTime) ||
+                  (hasMarkedRange
+                    ? [
+                        manualStart === null ? startCapture.source : "Manual",
+                        manualEnd === null ? endCapture.source : "Manual",
+                      ].join(" → ")
+                    : "")
+            }
             sequenceStartTime={sequenceStartTime}
             sequenceEndTime={sequenceEndTime}
             missingFields={missingFields}
@@ -1470,6 +1645,9 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
           />
         </main>
 
+        <div id="workspace-progress">
+          <ProgressNotice />
+        </div>
         <SavedAnnotationsTable
           annotations={annotations}
           visibleAnnotations={visibleAnnotations}
