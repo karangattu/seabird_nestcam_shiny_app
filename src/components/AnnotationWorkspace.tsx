@@ -29,6 +29,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { AnnotationForm } from "@/components/workspace/AnnotationForm";
 import { ImageSourcePanel } from "@/components/workspace/ImageSourcePanel";
 import { readPreference, selectionSignature, SESSION_KEY, type ReviewSession } from "./workspace/session";
+import { ProgressNotice, useReviewProgress } from "./ReviewProgress";
 import { FrameJump } from "@/components/workspace/FrameJump";
 import { ImageViewer } from "@/components/workspace/ImageViewer";
 import { SavedAnnotationsTable } from "@/components/workspace/SavedAnnotationsTable";
@@ -138,14 +139,18 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   }), [draft.cameraLocation, draft.cameraUnit, draft.retrievalDate]);
   const frameNames = useMemo(() => images.map(image => image.name), [images]);
   const duplicateNames = useMemo(() => new Set([...indexFrames(frameNames)].filter(([, i]) => i < 0).map(([name]) => name)), [frameNames]);
+  const progress = useReviewProgress();
+  const decisions = progress?.decisions;
+  const lastEmpty = useMemo(() => decisions?.filter(row => sameBatch(batch, row) && row.reviewer_name === draft.reviewerName)
+    .sort((a,b) => b.created_at.localeCompare(a.created_at))[0], [batch, decisions, draft.reviewerName]);
   const reviewedNames = useMemo(() => {
     const rows = new Map(dbAnnotations.map(row => [row.id, row]));
     for (const item of annotations) {
       if (item.syncState !== "synced" || !isOnline) rows.set(item.id, annotationToDbRow(item));
     }
     for (const item of pendingDeletes) rows.delete(item.id);
-    return coveredNames(frameNames, batch, rows.values());
-  }, [frameNames, batch, annotations, dbAnnotations, pendingDeletes, isOnline]);
+    return coveredNames(frameNames, batch, [...rows.values(), ...(decisions ?? [])]);
+  }, [frameNames, batch, annotations, dbAnnotations, pendingDeletes, isOnline, decisions]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1057,6 +1062,32 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     [isOnline, resetMarks],
   );
 
+  function markEmpty() {
+    if (!progress || !currentImage || editingAnnotation) return;
+    const start = markedStartIndex ?? currentIndex;
+    const end = markedEndIndex ?? currentIndex;
+    if ((markedStartIndex === null) !== (markedEndIndex === null) || end < start) {
+      setSyncStatus("error");
+      setSyncMessage("Mark both ends in order, or clear the marks to review one frame.");
+      return;
+    }
+    if (images.slice(start, end+1).some(image => reviewedNames.has(image.name))) {
+      setSyncStatus("error");
+      setSyncMessage("This range includes reviewed frames. Select only unreviewed frames.");
+      return;
+    }
+    if (end > start && !window.confirm("Record no activity for " + (end-start+1) + " frames?")) return;
+    if (!progress.change({table:"review_decisions", row: {
+      ...batch, id:createUuid(), reviewer_name:draft.reviewerName, created_at:new Date().toISOString(),
+      start_filename:images[start].name, end_filename:images[end].name,
+    }})) return;
+    setIsPlaying(false);
+    resetMarks();
+    setCurrentIndex(Math.min(end+1, images.length-1));
+    setSyncStatus("success");
+    setSyncMessage("Recorded no activity for " + (end-start+1) + " frame(s).");
+  }
+
   const undoLastAnnotation = useCallback(() => {
     const list = annotationsRef.current;
     if (!list.length) {
@@ -1352,6 +1383,23 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
               {isLoadingSynology && <span>Indexed {images.length}</span>}
               {interrupted !== null && <button className="button" onClick={() => void loadSynologyImages(loadedFolder, interrupted)}>Retry indexing</button>}
               <FrameJump images={images} zone={zone} onSelect={index => { setIsPlaying(false); setCurrentIndex(index); }}/>
+            </div>}
+            <ProgressNotice/>
+            {progress && images.length > 0 && <div className="review-actions">
+              <button className="button" onClick={markEmpty} disabled={!!editingAnnotation || duplicateNames.size > 0 || !sameBatch(batch,batch) || !draft.reviewerName.trim()}
+                title="Complete session details to record an empty frame or marked range">No activity</button>
+              {lastEmpty && <button className="button" title={lastEmpty.start_filename + " – " + lastEmpty.end_filename}
+                onClick={() => progress.change({table:"review_decisions", row:lastEmpty, remove:true})}>Undo no activity</button>}
+              <button className="button" disabled={!!editingAnnotation || isLoadingSynology || interrupted !== null || duplicateNames.size > 0 || !sameBatch(batch,batch) || !draft.reviewerName.trim() || (nasTotal > 0 && images.length !== nasTotal)}
+                title="Confirm the complete set of frames for the progress dashboard"
+                onClick={() => {
+                  if (window.confirm("Use these " + images.length + " files as the COMPLETE inventory for " + draft.cameraLocation + " / " + draft.cameraUnit + " / " + draft.retrievalDate + "? This replaces the previous list. Only filenames are shared.")) {
+                    if (progress.change({table:"review_inventories", row:{...batch, filenames:frameNames, reviewer_name:draft.reviewerName, updated_at:new Date().toISOString()}})) {
+                      setSyncStatus("success");
+                      setSyncMessage("Inventory recorded for the progress dashboard.");
+                    }
+                  }
+                }}>Set inventory</button>
             </div>}
             {duplicateNames.size > 0 && <div role="alert" className="form-alert">Duplicate filenames detected. Load one folder at a time to identify frames reliably.</div>}
             <ImageViewer

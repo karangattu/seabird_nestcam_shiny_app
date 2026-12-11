@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { ReviewProgressProvider } from "@/components/ReviewProgress";
 import { AnnotationWorkspace } from "@/components/AnnotationWorkspace";
 import { ManagementDashboard } from "@/components/ManagementDashboard";
 import { UpdateBanner } from "@/components/UpdateBanner";
@@ -47,12 +48,12 @@ export default function HomePage() {
   }
 
   return (
-    <>
+    <ReviewProgressProvider>
       <UpdateBanner />
       <div hidden={view !== "workspace"}>
         <AnnotationWorkspace active={view === "workspace"} onOpenDashboard={() => setView("dashboard")} />
       </div>
       {view === "dashboard" && <ManagementDashboard onBack={() => setView("workspace")} />}
-    </>
+    </ReviewProgressProvider>
   );
 }

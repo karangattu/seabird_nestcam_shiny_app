@@ -15,6 +15,9 @@ export const BACKUP_TABLES = [
   "templates",
   "annotations",
   "audit_logs",
+  "review_inventories",
+  "review_decisions",
+  "review_flags",
 ];
 
 function parseEnvFile(filePath) {

@@ -2015,3 +2015,15 @@ kbd.help-kbd {
   .annotation-panel .form-grid { gap: 10px; }
   .annotation-panel .form-grid textarea { min-height: 72px; }
 }
+.progress-notice, .review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: .85rem;
+}
+.progress-notice { padding: 8px 12px; border-radius: 8px; background: var(--banner-bg); }
+.progress-notice button, .review-actions button { min-height: 32px; padding: 5px 10px; font-size: .82rem; }
+.review-actions button:last-child { margin-left: auto; }
+.row-actions button[aria-pressed=true] { background: var(--sea); color: var(--surface); }

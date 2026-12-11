@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertCircle, Check, CloudOff, Download, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
+import { useReviewProgress } from "../ReviewProgress";
+import { Flag, AlertCircle, Check, CloudOff, Download, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { formatCategoryLabel } from "@/lib/annotation-data";
 import { compactFileName, type SessionAnnotation } from "./types";
 
@@ -33,6 +34,7 @@ export function SavedAnnotationsTable({
   onBeginEditAnnotation,
   onDeleteAnnotation,
 }: SavedAnnotationsTableProps) {
+  const progress = useReviewProgress();
   const unsyncedCount = pendingCount + failedCount;
 
   return (
@@ -151,6 +153,13 @@ export function SavedAnnotationsTable({
                   </td>
                   <td>
                     <div className="row-actions">
+                      {progress && annotation.syncState === "synced" && <button type="button" className="icon-button"
+                        aria-label="Request second opinion" title="Request second opinion"
+                        aria-pressed={progress.flags.some(flag => flag.id === annotation.id)}
+                        onClick={() => progress.change({table:"review_flags", row:{id:annotation.id, reviewer_name:annotation["Reviewer Name"]},
+                          remove:progress.flags.some(flag => flag.id === annotation.id)})}>
+                        <Flag size={18} aria-hidden="true"/>
+                      </button>}
                       <button
                         className="icon-button"
                         type="button"
