@@ -73,12 +73,18 @@ SYNOLOGY_PASSWORD='local-password'
     const userDataPath = mkdtempSync(path.join(tmpdir(), "nestcam-settings-"));
 
     try {
-      saveDesktopSettings(userDataPath, {
-        SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
-        SYNOLOGY_USERNAME: "local-user",
-      });
+      // Avoid resolving the Electron binary (and downloading it on fresh CI runners).
+      const options = { safeStorage: null };
+      saveDesktopSettings(
+        userDataPath,
+        {
+          SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
+          SYNOLOGY_USERNAME: "local-user",
+        },
+        options,
+      );
 
-      expect(loadDesktopSettings(userDataPath)).toMatchObject({
+      expect(loadDesktopSettings(userDataPath, options)).toMatchObject({
         SYNOLOGY_BASE_URL: "http://192.168.12.166:5000",
         SYNOLOGY_USERNAME: "local-user",
       });
@@ -178,7 +184,7 @@ SYNOLOGY_PASSWORD='local-password'
         "utf8",
       );
 
-      const loaded = loadDesktopSettings(userDataPath);
+      const loaded = loadDesktopSettings(userDataPath, { safeStorage: null });
       expect(loaded.SYNOLOGY_PASSWORD).toBe("plain-password");
     } finally {
       rmSync(userDataPath, { recursive: true, force: true });
