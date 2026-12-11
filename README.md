@@ -13,15 +13,21 @@ Nest cameras produce thousands of frames. This app makes reviewing them faster a
 
 ## Features
 
+- **Resume a review** — Restore the last NAS folder or reselect local files. The app checks the file list before restoring the frame, marks, draft, and filters.
 - **Review images** — Load local files or browse a Synology NAS. Step frame by frame, play sequences, zoom, adjust brightness and contrast, or open the fullscreen viewer.
 - **Mark sequences** — Flag start and end frames, or a single image, by mouse or keyboard (`←` / `→`, `S`, `E`, `I`, `Space`).
 - **Annotate consistently** — Species, age, banded status, behavior, quality flags, and notes, with reusable templates and shared dropdown lists.
 - **Sync in real time** — Annotations save locally first, then sync automatically to Supabase and retry when back online. Reviewed images update live for everyone.
+- **Track coverage** — Confirm the full retrieval with **Set inventory**, mark empty frames with **No activity**, and use **Manage App → Progress** for coverage, reviewer and species counts, quality flags, second opinions, and CSV export.
 - **Manage the project** — Search and export annotations as CSV, edit cameras, locations, species, and templates, and review the audit log in the Manage App dashboard.
 
 ## Get started
 
 Download the Windows or macOS installer from [Releases](https://github.com/karangattu/seabird_nestcam_shiny_app/releases), open the app, enter your Synology details in the setup modal, and select **Save and Start**.
+
+### Upgrading an existing project to 0.3.0
+
+Back up the database and apply the [additive progress migration](supabase/migrations/202612110001_review_progress.sql) once in the Supabase SQL Editor. Until then, annotations continue syncing and progress changes wait on each device. Use **Retry progress** after upgrading. The app shares filenames when a reviewer confirms an inventory. The existing trusted-team access model still applies.
 
 ## Documentation
 

@@ -96,12 +96,24 @@ You can load images from your computer or from the Synology NAS.
 
 1. Make sure that the folder path shows the starting folder from Step A2.
 2. Select a folder with the folder picker, or type a valid folder path.
-3. Set **Max images** to the number of images for this session.
+3. Leave **Page size** at 300 unless you need smaller or larger requests. The app loads the remaining pages in the background.
 4. Select **Load NAS images**.
 5. Wait for the image count at the top of the window to change.
 
 The source panel collapses after images load.
 Select **Change source** to load a different folder or different files.
+
+**Before you review**
+
+Open **Session** and check your camera location, camera unit, retrieval date, reviewer name, and camera timezone. A reviewed badge applies only to that location, unit, retrieval date, and filename. Load one retrieval at a time. If filenames repeat in the selection, resolve the duplicates before saving.
+
+Enter a frame number, filename, or file modification date (`YYYY-MM-DD`) and select **Go**. Search covers the frames loaded so far. Choose **Retry indexing** after an interruption. If the folder contents changed, reload the folder.
+
+Select **Set inventory** only when the entire retrieval is loaded. Confirmation replaces the ordered filename list for this camera and date. Photos and folder paths stay out of the shared inventory.
+
+**Continue later**
+
+Return from **Manage App** to keep your place. After reopening the app, select **Resume review**. For local files, select the same files again. The app checks filenames, sizes, and modification times before restoring your marks. Playback resumes paused. The browser stores the last session on this device.
 
 ### Step A4. Mark a sequence and save an annotation
 
@@ -113,7 +125,15 @@ Select **Change source** to load a different folder or different files.
 6. Press `E` to mark the end frame.
 7. For one frame only, go to that frame and press `I` instead of `S` and `E`.
 8. Complete the annotation form on the right side of the window.
-9. Select **Save annotation**.
+9. Select **Save annotation** or press **Ctrl + Enter** (Windows) or **Cmd + Enter** (Mac). Enable **Save and next unreviewed** to skip reviewed frames.
+
+The last five templates you chose appear above the template list. Collapse **Session** to leave more room for observation fields.
+
+The viewer reads the original EXIF time if available. Times with a recorded offset and file modification times display in the selected camera timezone (Hawaii by default). Without an offset, the app keeps the camera clock reading. **File modified** indicates a fallback. Check times if the end precedes the start or the sequence exceeds one hour. You can edit both times before saving.
+
+For an empty frame, clear the marks and select **No activity**. To cover several frames, mark both ends and confirm the count. Use **Undo no activity** to remove the latest such decision for your reviewer and retrieval. No activity contributes to coverage without creating a species observation.
+
+Use the flag on a synced row in **Saved annotations** to request a second opinion. Open **Manage App → Progress** to review or resolve requests.
 
 The form has these fields:
 
@@ -124,7 +144,7 @@ The form has these fields:
 | Reviewer Name | This field is required. Enter your team name. |
 | Species and Behavior | Both fields are required unless you select a Quality flag. |
 | Quality | Select a quality flag alone to record a camera problem. |
-| Template | Optional. A template fills common species, age, behavior, banded, and notes values. |
+| Template | Optional. A template fills common species, age, behavior, and banded values. |
 | Category, Age, Banded, and Notes | Optional in most workflows. Complete these fields for your project protocol. |
 
 The Save button stays disabled until the required fields pass the form rules.
@@ -169,6 +189,7 @@ Changes in the dashboard go to the shared Supabase tables for the whole team.
 
 | Tab | Use for this task |
 | --- | --- |
+| Progress | Filter by camera, location or date. Export coverage as CSV. Overlapping ranges count once. Unknown totals need a confirmed inventory. |
 | Dropdown lists | Edit cameras, site locations, team members, age values, banded values, and quality flags. |
 | Species, Behaviors & Attributes | Edit species codes, common names, scientific names, categories, and behavior names. |
 | Annotation Templates | Create or edit reusable annotation templates. |
@@ -213,6 +234,12 @@ Never commit a service role key to the repository.
 
 ### Step B2. Create the database tables
 
+**Existing 0.2.21 projects** — Back up the database and verify that all existing tables were saved. Run only the [progress migration](../supabase/migrations/202612110001_review_progress.sql) in the Supabase SQL Editor. The migration adds three tables and indexes without replacing existing observations or dropdowns. Skip the seed step on an existing project.
+
+Until the migration runs, existing annotations continue syncing. Inventory, no-activity and flag changes remain queued locally. After migration, select **Retry progress** below the workspace or on the Progress tab. Keep browser data intact until the pending count clears.
+
+**New projects**
+
 1. Open the **SQL Editor** in the Supabase dashboard.
 2. Create a new query.
 3. Paste the full contents of [`supabase/schema.sql`](../supabase/schema.sql).
@@ -225,6 +252,7 @@ The schema file creates these tables:
 - `species`, `behaviors`, `age`, `banded`, and `quality` for dropdown values.
 - `templates` for reusable annotation templates.
 - `annotations` for saved review rows.
+- `review_inventories`, `review_decisions`, and `review_flags` for confirmed filenames, no-activity ranges, and second opinions.
 - `audit_logs` for change records from Manage App.
 
 The schema file also enables row level security and creates public policies for each table.
@@ -507,6 +535,7 @@ Shortcuts do not fire while you type in a form field.
 | `E` | Mark or clear the end image |
 | `I` | Toggle single image mode for the current frame |
 | `Space` | Play or pause the sequence preview |
+| `Ctrl` or `Cmd` + `Enter` | Save a complete annotation and advance |
 | `Ctrl` or `Cmd` + scroll | Zoom the image |
 | Double-click | Open the fullscreen viewer |
 | `0` / `Esc` | Reset zoom, or close fullscreen and dialogs |
@@ -522,7 +551,7 @@ Shortcuts do not fire while you type in a form field.
 | NAS load reports a refused connection | Ask the NAS administrator to make sure the DSM or File Station port is correct and open from your computer. |
 | NAS load reports a certificate error | Use the HTTP NAS address on a trusted local network for a test. Or ask the maintainer about certificate settings for the NAS. Set `SYNOLOGY_VERIFY_SSL=false` only on a trusted network. |
 | NAS load reports a folder access error | Ask the NAS administrator to grant the app account read access to the shared folder. Make sure the folder path is inside the allowed folder prefix. |
-| NAS folder shows no images | Open the folder in File Station and make sure the folder holds JPG, PNG, or WebP files directly. Raise **Max images** for a large folder. The maximum value is 2000. |
+| NAS folder shows no images | Open the folder in File Station and make sure the folder holds JPG, PNG, or WebP files directly. The page size limits each request. The app loads later pages automatically. |
 | Annotations stay Pending or Failed | Restore the network connection. Select **Retry sync** or **Sync now**. Developers run `npm run db:ping` and read the error text. A paused free-tier project needs a restore in the Supabase dashboard. |
 | Dropdown lists look empty or wrong | Make sure the schema from [Step B2](#step-b2-create-the-database-tables) ran without errors. Fill the tables from [Step B3](#step-b3-fill-the-shared-lists). Developers run `npm run db:ping`. |
 | Desktop sync fails after a fresh install | The installer build had no Supabase values. Rebuild the installer with the values from [Step C8](#step-c8-build-a-desktop-installer). |

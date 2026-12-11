@@ -190,12 +190,18 @@ A private NAS address does not work from a different network.</p>
 <ol>
 <li>Make sure that the folder path shows the starting folder from Step A2.</li>
 <li>Select a folder with the folder picker, or type a valid folder path.</li>
-<li>Set <strong>Max images</strong> to the number of images for this session.</li>
+<li>Leave <strong>Page size</strong> at 300 unless you need smaller or larger requests. The app loads the remaining pages in the background.</li>
 <li>Select <strong>Load NAS images</strong>.</li>
 <li>Wait for the image count at the top of the window to change.</li>
 </ol>
 <p>The source panel collapses after images load.
 Select <strong>Change source</strong> to load a different folder or different files.</p>
+<p><strong>Before you review</strong></p>
+<p>Open <strong>Session</strong> and check your camera location, camera unit, retrieval date, reviewer name, and camera timezone. A reviewed badge applies only to that location, unit, retrieval date, and filename. Load one retrieval at a time. If filenames repeat in the selection, resolve the duplicates before saving.</p>
+<p>Enter a frame number, filename, or file modification date (<code>YYYY-MM-DD</code>) and select <strong>Go</strong>. Search covers the frames loaded so far. Choose <strong>Retry indexing</strong> after an interruption. If the folder contents changed, reload the folder.</p>
+<p>Select <strong>Set inventory</strong> only when the entire retrieval is loaded. Confirmation replaces the ordered filename list for this camera and date. Photos and folder paths stay out of the shared inventory.</p>
+<p><strong>Continue later</strong></p>
+<p>Return from <strong>Manage App</strong> to keep your place. After reopening the app, select <strong>Resume review</strong>. For local files, select the same files again. The app checks filenames, sizes, and modification times before restoring your marks. Playback resumes paused. The browser stores the last session on this device.</p>
 <h3 id="step-a4-mark-a-sequence-and-save-an-annotation">Step A4. Mark a sequence and save an annotation</h3>
 <ol>
 <li>Use the <code>←</code> and <code>→</code> arrow keys to step through the images.</li>
@@ -206,8 +212,12 @@ Select <strong>Change source</strong> to load a different folder or different fi
 <li>Press <code>E</code> to mark the end frame.</li>
 <li>For one frame only, go to that frame and press <code>I</code> instead of <code>S</code> and <code>E</code>.</li>
 <li>Complete the annotation form on the right side of the window.</li>
-<li>Select <strong>Save annotation</strong>.</li>
+<li>Select <strong>Save annotation</strong> or press <strong>Ctrl + Enter</strong> (Windows) or <strong>Cmd + Enter</strong> (Mac). Enable <strong>Save and next unreviewed</strong> to skip reviewed frames.</li>
 </ol>
+<p>The last five templates you chose appear above the template list. Collapse <strong>Session</strong> to leave more room for observation fields.</p>
+<p>The viewer reads the original EXIF time if available. Times with a recorded offset and file modification times display in the selected camera timezone (Hawaii by default). Without an offset, the app keeps the camera clock reading. <strong>File modified</strong> indicates a fallback. Check times if the end precedes the start or the sequence exceeds one hour. You can edit both times before saving.</p>
+<p>For an empty frame, clear the marks and select <strong>No activity</strong>. To cover several frames, mark both ends and confirm the count. Use <strong>Undo no activity</strong> to remove the latest such decision for your reviewer and retrieval. No activity contributes to coverage without creating a species observation.</p>
+<p>Use the flag on a synced row in <strong>Saved annotations</strong> to request a second opinion. Open <strong>Manage App → Progress</strong> to review or resolve requests.</p>
 <p>The form has these fields:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -238,7 +248,7 @@ Select <strong>Change source</strong> to load a different folder or different fi
 </tr>
 <tr>
 <td>Template</td>
-<td>Optional. A template fills common species, age, behavior, banded, and notes values.</td>
+<td>Optional. A template fills common species, age, behavior, and banded values.</td>
 </tr>
 <tr>
 <td>Category, Age, Banded, and Notes</td>
@@ -310,6 +320,10 @@ Changes in the dashboard go to the shared Supabase tables for the whole team.</p
 </tr>
 </thead>
 <tbody><tr>
+<td>Progress</td>
+<td>Filter by camera, location or date. Export coverage as CSV. Overlapping ranges count once. Unknown totals need a confirmed inventory.</td>
+</tr>
+<tr>
 <td>Dropdown lists</td>
 <td>Edit cameras, site locations, team members, age values, banded values, and quality flags.</td>
 </tr>
@@ -361,6 +375,9 @@ The publishable key is safe to embed in a client app under the public policies i
 Never use the service role key as a value for <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>.
 Never commit a service role key to the repository.</p>
 <h3 id="step-b2-create-the-database-tables">Step B2. Create the database tables</h3>
+<p><strong>Existing 0.2.21 projects</strong> — Back up the database and verify that all existing tables were saved. Run only the <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/blob/main/supabase/migrations/202612110001_review_progress.sql">progress migration</a> in the Supabase SQL Editor. The migration adds three tables and indexes without replacing existing observations or dropdowns. Skip the seed step on an existing project.</p>
+<p>Until the migration runs, existing annotations continue syncing. Inventory, no-activity and flag changes remain queued locally. After migration, select <strong>Retry progress</strong> below the workspace or on the Progress tab. Keep browser data intact until the pending count clears.</p>
+<p><strong>New projects</strong></p>
 <ol>
 <li>Open the <strong>SQL Editor</strong> in the Supabase dashboard.</li>
 <li>Create a new query.</li>
@@ -374,6 +391,7 @@ Never commit a service role key to the repository.</p>
 <li><code>species</code>, <code>behaviors</code>, <code>age</code>, <code>banded</code>, and <code>quality</code> for dropdown values.</li>
 <li><code>templates</code> for reusable annotation templates.</li>
 <li><code>annotations</code> for saved review rows.</li>
+<li><code>review_inventories</code>, <code>review_decisions</code>, and <code>review_flags</code> for confirmed filenames, no-activity ranges, and second opinions.</li>
 <li><code>audit_logs</code> for change records from Manage App.</li>
 </ul>
 <p>The schema file also enables row level security and creates public policies for each table.
@@ -671,6 +689,10 @@ Shortcuts do not fire while you type in a form field.</p>
 <td>Play or pause the sequence preview</td>
 </tr>
 <tr>
+<td><code>Ctrl</code> or <code>Cmd</code> + <code>Enter</code></td>
+<td>Save a complete annotation and advance</td>
+</tr>
+<tr>
 <td><code>Ctrl</code> or <code>Cmd</code> + scroll</td>
 <td>Zoom the image</td>
 </tr>
@@ -721,7 +743,7 @@ Shortcuts do not fire while you type in a form field.</p>
 </tr>
 <tr>
 <td>NAS folder shows no images</td>
-<td>Open the folder in File Station and make sure the folder holds JPG, PNG, or WebP files directly. Raise <strong>Max images</strong> for a large folder. The maximum value is 2000.</td>
+<td>Open the folder in File Station and make sure the folder holds JPG, PNG, or WebP files directly. The page size limits each request. The app loads later pages automatically.</td>
 </tr>
 <tr>
 <td>Annotations stay Pending or Failed</td>

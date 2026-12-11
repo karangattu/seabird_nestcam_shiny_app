@@ -14,6 +14,7 @@ const KEYBOARD_SHORTCUTS = [
   { keys: ["E"], label: "Mark or clear End image" },
   { keys: ["I"], label: "Toggle Single image" },
   { keys: ["Space"], label: "Play / Pause sequence preview" },
+  { keys: ["Ctrl/Cmd + Enter"], label: "Save a complete annotation and advance" },
   { keys: ["Ctrl/Cmd + Scroll"], label: "Zoom image (drag to pan when zoomed)" },
   { keys: ["Double-click"], label: "Open fullscreen viewer" },
   { keys: ["0", "Esc"], label: "Reset zoom / Close fullscreen or dialog" },
@@ -174,6 +175,9 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
             <span>Viewer, Filters &amp; Management</span>
           </h3>
           <ul className="help-tips-list">
+            <li>Check <strong>Session</strong> before reviewing. Camera, location and retrieval date determine which filenames count as reviewed. The viewer shows EXIF time or file modification time in the selected timezone.</li>
+            <li>Use <strong>Go</strong> with a frame number, filename or file date (YYYY-MM-DD). Use <strong>Resume review</strong> to reopen a NAS session or reselect the original local files.</li>
+            <li>Choose <strong>Set inventory</strong> only for a complete retrieval. Use <strong>No activity</strong> on an empty frame or marked range. Flag a synced observation for a second opinion. Find coverage and requests under <strong>Manage App → Progress</strong>.</li>
             <li>
               Use <strong>Adjust</strong> (Brightness / Contrast) for dark IR night frames and the topbar <strong>Dark mode</strong> toggle for low-glare review.
             </li>
