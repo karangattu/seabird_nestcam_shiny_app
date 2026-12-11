@@ -17,6 +17,7 @@ import type { EditableListItem } from "@/components/EditableListCard";
 import { HelpDialog } from "@/components/HelpDialog";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AnnotationFormModal } from "@/components/dashboard/AnnotationFormModal";
+import { ProgressTab } from "./dashboard/ProgressTab";
 import { AnnotationsTab } from "@/components/dashboard/AnnotationsTab";
 import { AuditTrailTab } from "@/components/dashboard/AuditTrailTab";
 import { DropdownsTab } from "@/components/dashboard/DropdownsTab";
@@ -402,6 +403,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
       </div>
 
       <nav className="nav-tab-bar" aria-label="Management options">
+        <button className={`nav-tab ${activeTab === "progress" ? "active" : ""}`} onClick={() => setActiveTab("progress")}>Progress</button>
         <button
           className={`nav-tab ${activeTab === "dropdowns" ? "active" : ""}`}
           onClick={() => setActiveTab("dropdowns")}
@@ -454,6 +456,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
         </div>
       ) : (
         <div>
+          {activeTab === "progress" && <ProgressTab/>}
           {activeTab === "dropdowns" && (
             <DropdownsTab
               choices={choices}

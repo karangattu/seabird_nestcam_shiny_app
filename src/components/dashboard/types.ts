@@ -1,6 +1,6 @@
 import type { DbAnnotation } from "@/lib/annotation-queries";
 
-export type ActiveTab = "dropdowns" | "species_behaviors" | "templates" | "annotations" | "audit_trail";
+export type ActiveTab = "progress" | "dropdowns" | "species_behaviors" | "templates" | "annotations" | "audit_trail";
 
 export type AnnotationFormState = {
   id?: string;
