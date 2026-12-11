@@ -1977,3 +1977,41 @@ kbd.help-kbd {
   overflow-wrap: anywhere;
 }
 .resume-card progress, .review-navigation progress { width: 100%; accent-color: var(--sea); }
+
+.session-fields {
+  margin-bottom: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  background: var(--surface-soft);
+}
+.session-fields summary {
+  cursor: pointer;
+  color: var(--sea);
+  font-size: .84rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.session-fields[open] summary { margin-bottom: 12px; }
+.form-grid, .form-grid label, .form-grid select { min-width: 0; }
+.recent-templates { display: flex; flex-wrap: wrap; gap: 6px; }
+.recent-templates button { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.save-bar {
+  position: sticky;
+  bottom: -1px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  margin-top: 12px;
+  z-index: 2;
+}
+.save-bar label { display: flex; gap: 6px; align-items: center; font-size: .86rem; }
+.save-bar input { accent-color: var(--sea); }
+.save-bar .button-save { margin-top: 8px; }
+.review-navigation progress { width: 90px; height: 10px; }
+@media (min-width: 1181px) {
+  .workspace-grid { grid-template-columns: minmax(0, 1fr) clamp(360px, 29vw, 410px); }
+  .annotation-panel { padding: 14px; scroll-padding-bottom: 120px; }
+  .annotation-panel .form-grid { gap: 10px; }
+  .annotation-panel .form-grid textarea { min-height: 72px; }
+}

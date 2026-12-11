@@ -2,10 +2,7 @@
 
 import {
   AlertCircle,
-  Camera,
   Check,
-  CirclePlay,
-  Cloud,
   CloudOff,
   Download,
   HelpCircle,
@@ -89,6 +86,8 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
   const [isSingleImage, setIsSingleImage] = useState(false);
   const [isSourceExpanded, setIsSourceExpanded] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [recent, setRecent] = useState(() => readPreference<string[]>("nest-recent", []));
+  const [skipReviewed, setSkipReviewed] = useState(() => readPreference("nest-skip", false));
   const [selectedTemplate, setSelectedTemplate] = useState("");
   const [draft, setDraft] = useState<AnnotationDraft>(() => readStoredDraft());
   const [annotations, setAnnotations] = useState<SessionAnnotation[]>(() => readStoredAnnotations());
@@ -561,6 +560,9 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
         return;
       }
 
+      const updated = [templateLabel, ...recent.filter(label => label !== templateLabel)].slice(0, 5);
+      setRecent(updated);
+      writeStoredJson("nest-recent", updated);
       const matchedSpecies = speciesByCode.get(template.species);
       setDraft((prev) => ({
         ...prev,
@@ -571,7 +573,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
         behavior: template.behavior,
       }));
     },
-    [speciesByCode, templateByLabel],
+    [speciesByCode, templateByLabel, recent],
   );
 
   const flushSyncQueue = useCallback(async (options?: { force?: boolean }) => {
@@ -945,11 +947,23 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
     updateDraft({ notes: "", quality: "" });
     resetMarks();
     if (markedEndIndex !== null && images.length) {
-      setCurrentIndex((previousIndex) => Math.min(images.length - 1, markedEndIndex + 1 || previousIndex));
+      setIsPlaying(false);
+      let next = Math.min(images.length - 1, markedEndIndex + 1);
+      if (skipReviewed && !isEdit && markedStartIndex !== null) {
+        next = markedEndIndex;
+        for (let step = 1; step <= images.length; step++) {
+          const index = (markedEndIndex + step) % images.length;
+          if ((index < markedStartIndex || index > markedEndIndex) && !reviewedNames.has(images[index].name)) {
+            next = index;
+            break;
+          }
+        }
+      }
+      setCurrentIndex(next);
     }
   }, [
     annotations,
-    duplicateNames,
+    duplicateNames, skipReviewed, reviewedNames,
     canSubmitAnnotation,
     draft,
     editingAnnotationId,
@@ -1154,6 +1168,12 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
         return;
       }
 
+      if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]:not(.fullscreen-dialog)')) return;
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey) {
+        event.preventDefault();
+        if (!event.repeat && canSubmitAnnotation) saveAnnotation();
+        return;
+      }
       if (isTypingTarget(event.target)) {
         return;
       }
@@ -1188,17 +1208,7 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [active, goToNextImage, goToPreviousImage, isHelpOpen, markEnd, markStart, toggleSingleImage]);
-
-  const autoSyncTileLabel = !isOnline
-    ? "Offline"
-    : isSyncingAnnotations
-      ? "Syncing…"
-      : failedTotal > 0
-        ? `${failedTotal} failed`
-        : pendingTotal > 0
-          ? `${pendingTotal} pending`
-          : "Synced";
+  }, [active, canSubmitAnnotation, saveAnnotation, goToNextImage, goToPreviousImage, isHelpOpen, markEnd, markStart, toggleSingleImage]);
 
   return (
     <>
@@ -1299,35 +1309,6 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
 
         <main className="workspace-grid">
           <section className="image-column" aria-label="Image review workspace">
-            <div className="status-grid" aria-label="Session status">
-              <div className="stat-tile">
-                <Camera size={20} aria-hidden="true" />
-                <span>Images</span>
-                <strong>{images.length}</strong>
-              </div>
-              <div className="stat-tile">
-                <CirclePlay size={20} aria-hidden="true" />
-                <span>Current</span>
-                <strong>{images.length ? `${currentIndex + 1}/${images.length}` : "0/0"}</strong>
-              </div>
-              <div className="stat-tile">
-                <Check size={20} aria-hidden="true" />
-                <span>Saved</span>
-                <strong>{annotations.length}</strong>
-              </div>
-              <div className="stat-tile">
-                {!isOnline ? (
-                  <CloudOff size={20} aria-hidden="true" />
-                ) : failedTotal > 0 ? (
-                  <AlertCircle size={20} aria-hidden="true" />
-                ) : (
-                  <Cloud size={20} aria-hidden="true" />
-                )}
-                <span>Auto-sync</span>
-                <strong>{autoSyncTileLabel}</strong>
-              </div>
-            </div>
-
             {saved && !images.length && <section className="resume-card" aria-label="Previous session">
               <span className="eyebrow">Continue reviewing</span>
               <strong>{saved.draft.cameraUnit || "Camera not selected"} · {saved.draft.retrievalDate}</strong>
@@ -1365,7 +1346,9 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
             />
 
             {images.length > 0 && <div className="review-navigation">
-              <span>Frame {currentIndex + 1} of {nasTotal || images.length}</span>
+              <strong>Frame {currentIndex + 1} of {nasTotal || images.length}</strong>
+              <progress aria-label="Review coverage" value={reviewedNames.size} max={nasTotal || images.length}/>
+              <span>{reviewedNames.size} reviewed</span>
               {isLoadingSynology && <span>Indexed {images.length}</span>}
               {interrupted !== null && <button className="button" onClick={() => void loadSynologyImages(loadedFolder, interrupted)}>Retry indexing</button>}
               <FrameJump images={images} zone={zone} onSelect={index => { setIsPlaying(false); setCurrentIndex(index); }}/>
@@ -1408,6 +1391,9 @@ export function AnnotationWorkspace({ onOpenDashboard, active = true }: { onOpen
           </section>
 
           <AnnotationForm
+            recent={recent.filter(label => templateByLabel.has(label))}
+            skipReviewed={skipReviewed}
+            onSkipChange={value => { setSkipReviewed(value); writeStoredJson("nest-skip", value); }}
             choices={choices}
             categories={categories}
             speciesChoices={speciesChoices}

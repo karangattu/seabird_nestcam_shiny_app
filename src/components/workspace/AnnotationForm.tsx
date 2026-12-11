@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Check, TriangleAlert, Undo2 } from "lucide-react";
 import {
   formatCategoryLabel,
@@ -10,6 +11,9 @@ import {
 import type { AnnotationDraft, SessionAnnotation, SyncStatus } from "./types";
 
 interface AnnotationFormProps {
+  recent: string[];
+  skipReviewed: boolean;
+  onSkipChange: (skip: boolean) => void;
   choices: DynamicChoices;
   categories: string[];
   speciesChoices: SpeciesItem[];
@@ -37,6 +41,7 @@ interface AnnotationFormProps {
 }
 
 export function AnnotationForm({
+  recent, skipReviewed, onSkipChange,
   choices,
   categories,
   speciesChoices,
@@ -60,6 +65,7 @@ export function AnnotationForm({
   onCancelEditAnnotation,
   onResetForm,
 }: AnnotationFormProps) {
+  const [expanded, setExpanded] = useState(() => !draft.cameraUnit || !draft.cameraLocation || !draft.reviewerName || !draft.retrievalDate);
   return (
     <aside className="annotation-panel" aria-label="Annotation details">
       <div className="panel-header">
@@ -78,19 +84,9 @@ export function AnnotationForm({
         </button>
       </div>
 
-      <div className="form-grid">
-        <label>
-          Template
-          <select value={selectedTemplate} onChange={(event) => onTemplateChange(event.currentTarget.value)}>
-            <option value="">No template</option>
-            {choices.templates.map((template) => (
-              <option key={template.label} value={template.label}>
-                {template.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
+      <details className="session-fields" open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
+        <summary>Session · {[draft.cameraUnit, draft.cameraLocation, draft.retrievalDate, draft.reviewerName].filter(Boolean).join(" · ")}</summary>
+        <div className="form-grid">
         <div className="inline-fields">
           <label>
             Camera Location
@@ -130,6 +126,40 @@ export function AnnotationForm({
             {["UTC", ...Intl.supportedValuesOf("timeZone")].map(name => <option key={name}>{name}</option>)}
           </select>
         </label>
+        <label>
+          Reviewer
+          <input
+            list="reviewer-options"
+            value={draft.reviewerName}
+            onChange={(event) => onUpdateDraft({ reviewerName: event.currentTarget.value })}
+            placeholder="Name"
+          />
+          <datalist id="reviewer-options">
+            {choices.teamMembers.map((member) => (
+              <option key={member.name} value={member.name} />
+            ))}
+          </datalist>
+        </label>
+
+        </div>
+      </details>
+      <div className="form-grid">
+        {recent.length > 0 && <div className="recent-templates" role="group" aria-label="Recent templates">
+          {recent.map(label => <button type="button" className="filter-pill" key={label} title={label}
+            onClick={() => onTemplateChange(label)}>{label}</button>)}
+        </div>}
+        <label>
+          Template
+          <select value={selectedTemplate} onChange={(event) => onTemplateChange(event.currentTarget.value)}>
+            <option value="">No template</option>
+            {choices.templates.map((template) => (
+              <option key={template.label} value={template.label}>
+                {template.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <fieldset className="segmented-control">
           <legend>Category</legend>
           {categories.map((category) => (
@@ -205,21 +235,6 @@ export function AnnotationForm({
           </select>
         </label>
 
-        <label>
-          Reviewer
-          <input
-            list="reviewer-options"
-            value={draft.reviewerName}
-            onChange={(event) => onUpdateDraft({ reviewerName: event.currentTarget.value })}
-            placeholder="Name"
-          />
-          <datalist id="reviewer-options">
-            {choices.teamMembers.map((member) => (
-              <option key={member.name} value={member.name} />
-            ))}
-          </datalist>
-        </label>
-
         <div className="inline-fields">
           <label>
             Start time
@@ -249,11 +264,14 @@ export function AnnotationForm({
         </div>
       ) : null}
 
-      <button className="button button-save" type="button" onClick={onSaveAnnotation} disabled={!canSubmitAnnotation}>
+      <div className="save-bar">
+      <label><input type="checkbox" checked={skipReviewed} onChange={event => onSkipChange(event.target.checked)}/> Save and next unreviewed</label>
+      <button title="Ctrl/⌘ + Enter" className="button button-save" type="button" onClick={onSaveAnnotation} disabled={!canSubmitAnnotation}>
         <Check size={20} aria-hidden="true" />
         {editingAnnotation ? "Update annotation" : "Save annotation"}
       </button>
 
+      </div>
       {editingAnnotation ? (
         <button className="button button-secondary button-cancel-edit" type="button" onClick={onCancelEditAnnotation}>
           <Undo2 size={20} aria-hidden="true" />
