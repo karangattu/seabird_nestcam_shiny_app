@@ -36,4 +36,4 @@ jobs:
         run: npm run build
 
       - name: Audit
-        run: npm audit --audit-level=moderate || true
+        run: npm audit --audit-level=moderate
