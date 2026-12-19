@@ -98,7 +98,9 @@ You can load images from your computer or from the Synology NAS.
 2. Select a folder with the folder picker, or type a valid folder path.
 3. Leave **Page size** at 300 unless you need smaller or larger requests. The app loads the remaining pages in the background.
 4. Select **Load NAS images**.
-5. Wait for the image count at the top of the window to change.
+5. Watch the progress bar while the app indexes the images. You can cancel an import and retry indexing if needed.
+
+If **Browse folders** times out, check the NAS address, port and VPN. If you know the folder path, paste it into **Folder path** and select **Load NAS images**. For a mounted or synced folder, use **Add nest camera images** or drag the files into the app.
 
 The source panel collapses after images load.
 Select **Change source** to load a different folder or different files.
@@ -115,6 +117,10 @@ Select **Set inventory** only when the entire retrieval is loaded. Confirmation 
 
 Return from **Manage App** to keep your place. After reopening the app, select **Resume review**. For local files, select the same files again. The app checks filenames, sizes, and modification times before restoring your marks. Playback resumes paused. The browser stores the last session on this device.
 
+After loading a folder, choose **Resume latest** to refresh saved annotations for the camera and retrieval. The viewer jumps to the frame after the latest annotated capture time, leaving earlier gaps alone. It waits for the next NAS page if needed. Choose **Unreviewed** to skip reviewed images during navigation, playback and saving. Return to **All** to revisit a tagged frame.
+
+Use **Pop out** to move the photo to a second monitor. Choose **Fullscreen** in the new window for a full-frame view. Press Escape to exit fullscreen. Select **Dock** or close the window to return the image to the workspace.
+
 ### Step A4. Mark a sequence and save an annotation
 
 1. Use the `←` and `→` arrow keys to step through the images.
@@ -127,11 +133,17 @@ Return from **Manage App** to keep your place. After reopening the app, select *
 8. Complete the annotation form on the right side of the window.
 9. Select **Save annotation** or press **Ctrl + Enter** (Windows) or **Cmd + Enter** (Mac). Enable **Save and next unreviewed** to skip reviewed frames.
 
-The last five templates you chose appear above the template list. Collapse **Session** to leave more room for observation fields.
+Choose a **Target species** to restrict templates and recent choices to that species. Choose **All** to see the other species again. **Banded** defaults to **no**. Under **Session**, use **Save current defaults** to remember age, banded status and quality on this device.
+
+**Good Placement** and **Bad Placement** set data quality. Choose **Bad Placement** for optional details such as **No Flash** or **Constant Trigger**. The app saves one quality value per sequence and keeps it selected for the next save. Select the same issue again to return to **Bad Placement**. Switch to **Good Placement** to clear the issue.
 
 The viewer reads the original EXIF time if available. Times with a recorded offset and file modification times display in the selected camera timezone (Hawaii by default). Without an offset, the app keeps the camera clock reading. **File modified** indicates a fallback. Check times if the end precedes the start or the sequence exceeds one hour. You can edit both times before saving.
 
 For an empty frame, clear the marks and select **No activity**. To cover several frames, mark both ends and confirm the count. Use **Undo no activity** to remove the latest such decision for your reviewer and retrieval. No activity contributes to coverage without creating a species observation.
+
+Once wildlife sequences are saved, select **Bulk tag empty** while online. Review the preview and set the gap in minutes. A gap greater than the threshold (two minutes by default), a clock reset, a missing time or a reviewed frame starts a new sequence. Local files use camera EXIF times when available and fall back to file times. NAS folders use file times by default. Enable EXIF for a NAS folder if copying changed the timestamps. This downloads each image.
+
+Confirm the frame and sequence counts to save Empty annotations. **Undo bulk empty** removes the last batch in the current session. Empty sequences contribute to coverage and do not count as wildlife observations.
 
 Use the flag on a synced row in **Saved annotations** to request a second opinion. Open **Manage App → Progress** to review or resolve requests.
 
@@ -142,8 +154,8 @@ The form has these fields:
 | Camera Location and Camera Unit | Both fields are required. |
 | Retrieval Date | This field is required. |
 | Reviewer Name | This field is required. Enter your team name. |
-| Species and Behavior | Both fields are required unless you select a Quality flag. |
-| Quality | Select a quality flag alone to record a camera problem. |
+| Species and Behavior | Both fields are required for observations with Good Placement or no quality selected. |
+| Quality | Choose Bad Placement to record a camera problem. A specific issue is optional. |
 | Template | Optional. A template fills common species, age, behavior, and banded values. |
 | Category, Age, Banded, and Notes | Optional in most workflows. Complete these fields for your project protocol. |
 

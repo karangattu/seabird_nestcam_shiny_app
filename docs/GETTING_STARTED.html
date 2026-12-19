@@ -192,8 +192,9 @@ A private NAS address does not work from a different network.</p>
 <li>Select a folder with the folder picker, or type a valid folder path.</li>
 <li>Leave <strong>Page size</strong> at 300 unless you need smaller or larger requests. The app loads the remaining pages in the background.</li>
 <li>Select <strong>Load NAS images</strong>.</li>
-<li>Wait for the image count at the top of the window to change.</li>
+<li>Watch the progress bar while the app indexes the images. You can cancel an import and retry indexing if needed.</li>
 </ol>
+<p>If <strong>Browse folders</strong> times out, check the NAS address, port and VPN. If you know the folder path, paste it into <strong>Folder path</strong> and select <strong>Load NAS images</strong>. For a mounted or synced folder, use <strong>Add nest camera images</strong> or drag the files into the app.</p>
 <p>The source panel collapses after images load.
 Select <strong>Change source</strong> to load a different folder or different files.</p>
 <p><strong>Before you review</strong></p>
@@ -202,6 +203,8 @@ Select <strong>Change source</strong> to load a different folder or different fi
 <p>Select <strong>Set inventory</strong> only when the entire retrieval is loaded. Confirmation replaces the ordered filename list for this camera and date. Photos and folder paths stay out of the shared inventory.</p>
 <p><strong>Continue later</strong></p>
 <p>Return from <strong>Manage App</strong> to keep your place. After reopening the app, select <strong>Resume review</strong>. For local files, select the same files again. The app checks filenames, sizes, and modification times before restoring your marks. Playback resumes paused. The browser stores the last session on this device.</p>
+<p>After loading a folder, choose <strong>Resume latest</strong> to refresh saved annotations for the camera and retrieval. The viewer jumps to the frame after the latest annotated capture time, leaving earlier gaps alone. It waits for the next NAS page if needed. Choose <strong>Unreviewed</strong> to skip reviewed images during navigation, playback and saving. Return to <strong>All</strong> to revisit a tagged frame.</p>
+<p>Use <strong>Pop out</strong> to move the photo to a second monitor. Choose <strong>Fullscreen</strong> in the new window for a full-frame view. Press Escape to exit fullscreen. Select <strong>Dock</strong> or close the window to return the image to the workspace.</p>
 <h3 id="step-a4-mark-a-sequence-and-save-an-annotation">Step A4. Mark a sequence and save an annotation</h3>
 <ol>
 <li>Use the <code>←</code> and <code>→</code> arrow keys to step through the images.</li>
@@ -214,9 +217,12 @@ Select <strong>Change source</strong> to load a different folder or different fi
 <li>Complete the annotation form on the right side of the window.</li>
 <li>Select <strong>Save annotation</strong> or press <strong>Ctrl + Enter</strong> (Windows) or <strong>Cmd + Enter</strong> (Mac). Enable <strong>Save and next unreviewed</strong> to skip reviewed frames.</li>
 </ol>
-<p>The last five templates you chose appear above the template list. Collapse <strong>Session</strong> to leave more room for observation fields.</p>
+<p>Choose a <strong>Target species</strong> to restrict templates and recent choices to that species. Choose <strong>All</strong> to see the other species again. <strong>Banded</strong> defaults to <strong>no</strong>. Under <strong>Session</strong>, use <strong>Save current defaults</strong> to remember age, banded status and quality on this device.</p>
+<p><strong>Good Placement</strong> and <strong>Bad Placement</strong> set data quality. Choose <strong>Bad Placement</strong> for optional details such as <strong>No Flash</strong> or <strong>Constant Trigger</strong>. The app saves one quality value per sequence and keeps it selected for the next save. Select the same issue again to return to <strong>Bad Placement</strong>. Switch to <strong>Good Placement</strong> to clear the issue.</p>
 <p>The viewer reads the original EXIF time if available. Times with a recorded offset and file modification times display in the selected camera timezone (Hawaii by default). Without an offset, the app keeps the camera clock reading. <strong>File modified</strong> indicates a fallback. Check times if the end precedes the start or the sequence exceeds one hour. You can edit both times before saving.</p>
 <p>For an empty frame, clear the marks and select <strong>No activity</strong>. To cover several frames, mark both ends and confirm the count. Use <strong>Undo no activity</strong> to remove the latest such decision for your reviewer and retrieval. No activity contributes to coverage without creating a species observation.</p>
+<p>Once wildlife sequences are saved, select <strong>Bulk tag empty</strong> while online. Review the preview and set the gap in minutes. A gap greater than the threshold (two minutes by default), a clock reset, a missing time or a reviewed frame starts a new sequence. Local files use camera EXIF times when available and fall back to file times. NAS folders use file times by default. Enable EXIF for a NAS folder if copying changed the timestamps. This downloads each image.</p>
+<p>Confirm the frame and sequence counts to save Empty annotations. <strong>Undo bulk empty</strong> removes the last batch in the current session. Empty sequences contribute to coverage and do not count as wildlife observations.</p>
 <p>Use the flag on a synced row in <strong>Saved annotations</strong> to request a second opinion. Open <strong>Manage App → Progress</strong> to review or resolve requests.</p>
 <p>The form has these fields:</p>
 <div class="table-wrap"><table>
@@ -240,11 +246,11 @@ Select <strong>Change source</strong> to load a different folder or different fi
 </tr>
 <tr>
 <td>Species and Behavior</td>
-<td>Both fields are required unless you select a Quality flag.</td>
+<td>Both fields are required for observations with Good Placement or no quality selected.</td>
 </tr>
 <tr>
 <td>Quality</td>
-<td>Select a quality flag alone to record a camera problem.</td>
+<td>Choose Bad Placement to record a camera problem. A specific issue is optional.</td>
 </tr>
 <tr>
 <td>Template</td>
