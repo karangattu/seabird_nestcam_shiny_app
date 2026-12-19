@@ -3,6 +3,7 @@ import {
   buildSynologyBaseUrl,
   getSynologyStatus,
   getSynologyUserMessage,
+  getSynologyWorkarounds,
   isAllowedSynologyPath,
   listSynologyFolders,
   listSynologyImages,
@@ -53,6 +54,27 @@ describe("Synology configuration", () => {
     expect(getSynologyUserMessage(error)).toContain("could not connect to the Synology NAS");
     expect(getSynologyUserMessage(error)).toContain("same network");
   });
+
+  test("handles TimeoutError, ENOTFOUND, host formatting without credentials, and workarounds", () => {
+    const timeoutErr = Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    const msg = getSynologyUserMessage(timeoutErr, {
+      targetUrl: "http://user:secret@192.168.12.166:5000/webapi",
+      context: "folders",
+    });
+    expect(msg).toContain("http://192.168.12.166:5000");
+    expect(msg).not.toContain("secret");
+    expect(msg).not.toContain("R script");
+    expect(msg).toContain("browsing folders");
+
+    const dnsErr = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" }),
+    });
+    expect(getSynologyUserMessage(dnsErr, { targetUrl: "http://bad-nas:5000" })).toContain("Could not resolve");
+
+    const tips = getSynologyWorkarounds(timeoutErr, "folders");
+    expect(tips.some((t) => t.includes("Folder path"))).toBe(true);
+    expect(tips.some((t) => t.includes("Add nest camera images"))).toBe(true);
+  });
 });
 
 describe("Synology folder browsing", () => {
@@ -97,6 +119,28 @@ describe("Synology folder browsing", () => {
     expect(await listSynologyFolders("/volume1")).toEqual({folder: "/volume1", parentFolder: null, folders: [
       {name: "cameras", path: "/volume1/cameras"},
     ]});
+  });
+
+  test("skips real_path metadata outside /volume paths and passes a timeout signal", async () => {
+    vi.stubEnv("SYNOLOGY_BASE_URL", "http://nas.test:5000");
+    vi.stubEnv("SYNOLOGY_USERNAME", "reader");
+    vi.stubEnv("SYNOLOGY_PASSWORD", "test-password");
+    vi.stubEnv("SYNOLOGY_DEFAULT_FOLDER", "/cameras/2024");
+    vi.stubEnv("SYNOLOGY_ALLOWED_FOLDER_PREFIX", "/cameras");
+    const calls: Array<{ url: URL; hasSignal: boolean }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input));
+      calls.push({ url, hasSignal: Boolean(init?.signal) });
+      if (url.searchParams.get("method") === "login") {
+        return Response.json({ success: true, data: { sid: "session" } });
+      }
+      return Response.json({ success: true, data: { files: [{ name: "sub", path: "/cameras/2024/sub", isdir: true }] } });
+    }));
+    const result = await listSynologyFolders("/cameras/2024");
+    expect(result.folders).toEqual([{ name: "sub", path: "/cameras/2024/sub" }]);
+    const listCall = calls.find((c) => c.url.searchParams.get("method") === "list");
+    expect(listCall?.hasSignal).toBe(true);
+    expect(listCall?.url.searchParams.has("additional")).toBe(false);
   });
 
   test("blocks outside paths and parent traversal before contacting the NAS", async () => {
@@ -162,4 +206,21 @@ describe("NAS request reuse", () => {
     const response = await api.downloadSynologyImage("/volume1/cameras/frame.jpg", true);
     expect(await response.text()).toBe("thumbnail"); expect(logins).toBe(2);
   });
+});
+
+test("distinguishes a slow File Station listing after login from a connection timeout", async () => {
+  vi.stubEnv("SYNOLOGY_BASE_URL", "https://slow.test");
+  vi.stubEnv("SYNOLOGY_USERNAME", "reader");
+  vi.stubEnv("SYNOLOGY_PASSWORD", "test");
+  vi.stubEnv("SYNOLOGY_ALLOWED_FOLDER_PREFIX", "/cameras");
+  vi.stubGlobal("fetch", vi.fn(async input => {
+    if (String(input).includes("method=login")) return Response.json({ success:true, data:{ sid:"session" } });
+    throw new DOMException("Timed out", "TimeoutError");
+  }));
+  try {
+    const result = await listSynologyFolders("/cameras").catch(error => getSynologyUserMessage(error,{context:"folders"}));
+    expect(result).toMatch(/Signed in.*timed out while listing folders/);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

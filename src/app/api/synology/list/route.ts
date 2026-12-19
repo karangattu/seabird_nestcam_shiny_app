@@ -1,6 +1,8 @@
 import {
+  buildSynologyBaseUrl,
   getSynologyStatus,
   getSynologyUserMessage,
+  getSynologyWorkarounds,
   isSynologyConfigError,
   listSynologyImages,
 } from "@/lib/synology";
@@ -35,8 +37,17 @@ export async function GET(request: Request) {
     }
 
     console.error(error);
+    const targetUrl = buildSynologyBaseUrl({
+      baseUrl: process.env.SYNOLOGY_BASE_URL,
+      port: process.env.SYNOLOGY_PORT,
+    });
     return NextResponse.json(
-      { ...status, images: [], message: getSynologyUserMessage(error) },
+      {
+        ...status,
+        images: [],
+        message: getSynologyUserMessage(error, { targetUrl, context: "images" }),
+        workarounds: getSynologyWorkarounds(error, "images"),
+      },
       { status: 502 },
     );
   }

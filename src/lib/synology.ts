@@ -1,6 +1,13 @@
 import { posix } from "node:path";
 
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+const SYNOLOGY_REQUEST_TIMEOUT_MS = 15_000;
+const SYNOLOGY_LIST_TIMEOUT_MS = 20_000;
+
+export type SynologyErrorOptions = {
+  targetUrl?: string;
+  context?: "folders" | "images";
+};
 
 export type SynologyStatus = {
   configured: boolean;
@@ -72,7 +79,12 @@ export function buildSynologyBaseUrl({ baseUrl = "", port }: SynologyBaseInput) 
   }
 
   const normalizedBaseUrl = /^https?:\/\//i.test(baseUrl) ? baseUrl : `https://${baseUrl}`;
-  const url = new URL(normalizedBaseUrl);
+  let url: URL;
+  try {
+    url = new URL(normalizedBaseUrl);
+  } catch {
+    throw new SynologyConfigError("Invalid NAS address. Check the DSM URL and port in Server → Settings.");
+  }
   if (port && !url.port) {
     url.port = port;
   }
@@ -115,15 +127,48 @@ export function isSynologyConfigError(error: unknown): error is SynologyConfigEr
   return error instanceof SynologyConfigError;
 }
 
-export function getSynologyUserMessage(error: unknown) {
-  const details = getErrorDetails(error);
+function sanitizeTargetUrl(targetUrl?: string) {
+  if (!targetUrl) return "";
+  try {
+    const parsed = new URL(targetUrl);
+    return parsed.origin;
+  } catch {
+    return "";
+  }
+}
 
-  if (details.code === "UND_ERR_CONNECT_TIMEOUT" || details.code === "ETIMEDOUT") {
-    return "The app could not connect to the Synology NAS before timing out. If this is a local LAN setup, make sure this computer is on the same network as the NAS and that SYNOLOGY_BASE_URL/SYNOLOGY_PORT match the working R script URL.";
+export function getSynologyUserMessage(error: unknown, options: SynologyErrorOptions = {}) {
+  const details = getErrorDetails(error);
+  const host = sanitizeTargetUrl(options.targetUrl);
+  const targetSuffix = host ? ` (${host})` : "";
+  const isFolderBrowse = options.context === "folders";
+
+  if (error instanceof SynologyListingTimeout) {
+    return `Signed in to Synology${targetSuffix}, but File Station timed out while listing ${isFolderBrowse ? "folders" : "images"}. Try a smaller folder or retry when the NAS is less busy.`;
+  }
+  if (
+    details.code === "UND_ERR_CONNECT_TIMEOUT" ||
+    details.code === "ETIMEDOUT" ||
+    details.name === "TimeoutError" ||
+    details.name === "AbortError" ||
+    details.message.includes("timed out") ||
+    details.message.includes("timeout")
+  ) {
+    return isFolderBrowse
+      ? `The app could not connect to the Synology NAS${targetSuffix} before timing out while browsing folders. Make sure this computer is on the same network or VPN as the NAS, and verify the NAS URL/port in Server → Settings.`
+      : `The app could not connect to the Synology NAS${targetSuffix} before timing out. Make sure this computer is on the same network or VPN as the NAS, and verify the NAS URL/port in Server → Settings.`;
   }
 
   if (details.code === "ECONNREFUSED") {
-    return "The Synology NAS refused the connection. Check that the DSM/File Station HTTP or HTTPS port is correct and open from this computer.";
+    return `The Synology NAS${targetSuffix} refused the connection. Check that the DSM/File Station HTTP or HTTPS port is correct and open from this computer.`;
+  }
+
+  if (details.code === "ENOTFOUND" || details.code === "EAI_AGAIN") {
+    return `Could not resolve the Synology NAS address${targetSuffix}. Check DNS, VPN connectivity, or use the NAS IP address in Server → Settings.`;
+  }
+
+  if (details.code === "EHOSTUNREACH" || details.code === "ENETUNREACH") {
+    return `The Synology NAS${targetSuffix} is unreachable from this network. Confirm this computer is on the same network or VPN as the NAS.`;
   }
 
   if (
@@ -131,19 +176,53 @@ export function getSynologyUserMessage(error: unknown) {
     details.code === "SELF_SIGNED_CERT_IN_CHAIN" ||
     details.message.includes("certificate")
   ) {
-    return "The app reached the Synology NAS, but TLS certificate verification failed. Use the NAS HTTP URL for local LAN testing or set SYNOLOGY_VERIFY_SSL=false only for a trusted local network.";
+    return `The app reached the Synology NAS${targetSuffix}, but TLS certificate verification failed. Check the NAS hostname and certificate with your administrator.`;
   }
 
-  return "Could not load images from Synology.";
+  if (error instanceof SynologyApiError) {
+    if (error.code === 105) {
+      return "This NAS account does not have permission to access the requested folder.";
+    }
+    if ([400, 401, 403, 407].includes(error.code)) {
+      return "Synology rejected the NAS login credentials. Check the username and password in Server → Settings.";
+    }
+    if (error.code === 408) {
+      return "The requested Synology folder was not found or is inaccessible. Double-check the folder path.";
+    }
+    return `Synology File Station returned an error (code ${error.code}).`;
+  }
+
+  return isFolderBrowse
+    ? `Could not browse folders on the Synology NAS${targetSuffix}.`
+    : `Could not load images from Synology${targetSuffix}.`;
+}
+
+export function getSynologyWorkarounds(error: unknown, context: "folders" | "images" = "folders"): string[] {
+  const details = getErrorDetails(error);
+  const workarounds = [
+    "Check that this computer is on the office LAN or VPN and verify the NAS URL/port under Server → Settings.",
+  ];
+
+  if (context === "folders") {
+    workarounds.push("Paste the NAS folder path directly into Folder path and click Load NAS images.");
+  } else if (details.code === "UND_ERR_CONNECT_TIMEOUT" || details.code === "ETIMEDOUT" || details.name === "TimeoutError") {
+    workarounds.push("Try a smaller Page size (for example, 300) or confirm the exact folder path.");
+  } else if (error instanceof SynologyApiError && error.code === 408) {
+    workarounds.push("Check that the folder path starts with the shared folder or volume path allowed for this account.");
+  }
+
+  workarounds.push("If the NAS folder is mounted or synced locally, use Add nest camera images or drag-and-drop.");
+  return workarounds;
 }
 
 function normalizeSynologyPath(path: string) {
   return posix.normalize(`/${path}`).replace(/\/$/, "") || "/";
 }
 
-function getErrorDetails(error: unknown): { code?: string; message: string } {
+function getErrorDetails(error: unknown): { code?: string; name?: string; message: string } {
   const messages: string[] = [];
   let code: string | undefined;
+  let name: string | undefined;
   let current: unknown = error;
 
   while (current && typeof current === "object") {
@@ -153,10 +232,13 @@ function getErrorDetails(error: unknown): { code?: string; message: string } {
     if (!code && "code" in current && typeof current.code === "string") {
       code = current.code;
     }
+    if (!name && "name" in current && typeof current.name === "string") {
+      name = current.name;
+    }
     current = "cause" in current ? current.cause : undefined;
   }
 
-  return { code, message: messages.join(" ").toLowerCase() };
+  return { code, name, message: messages.join(" ").toLowerCase() };
 }
 
 function getSynologyConfig(): SynologyConfig {
@@ -187,6 +269,8 @@ function maybeAllowInsecureTls(config: SynologyConfig) {
   }
 }
 
+class SynologyListingTimeout extends Error {}
+
 class SynologyApiError extends Error {
   constructor(public code: number) { super(`Synology request failed (code ${code}).`); }
 }
@@ -209,12 +293,25 @@ async function withSynologySession<T>(config: SynologyConfig, operation: (sid: s
   }
 }
 
-async function synologyJsonRequest<T>(config: SynologyConfig, path: string, params: URLSearchParams) {
+async function synologyJsonRequest<T>(
+  config: SynologyConfig,
+  path: string,
+  params: URLSearchParams,
+  timeoutMs = SYNOLOGY_REQUEST_TIMEOUT_MS,
+) {
   maybeAllowInsecureTls(config);
-  const response = await fetch(`${config.baseUrl}${path}?${params.toString()}`, {
-    cache: "no-store",
-  });
-  const result = (await response.json()) as T & { success?: boolean; error?: unknown };
+  const signal = AbortSignal.timeout(timeoutMs);
+  let response: Response;
+  let result: T & { success?: boolean; error?: unknown };
+  try {
+    response = await fetch(`${config.baseUrl}${path}?${params.toString()}`, { cache: "no-store", signal });
+    result = await response.json();
+  } catch (error) {
+    if (params.get("api") === "SYNO.FileStation.List" && (signal.aborted || getErrorDetails(error).name === "TimeoutError")) {
+      throw new SynologyListingTimeout("File Station listing timed out.");
+    }
+    throw error;
+  }
 
   if (!response.ok || !result.success) {
     throw new SynologyApiError(Number((result.error as {code?: number})?.code ?? response.status));
@@ -325,22 +422,27 @@ export async function listSynologyFolders(folderPath: string): Promise<SynologyF
     } else {
       const resolved = await resolveFileStationPath(folder, config, sid);
       toLocalPath = resolved.toLocalPath;
-      const result = await synologyJsonRequest<SynologyListResponse>(config, "/webapi/entry.cgi", new URLSearchParams({
+      const listParams = new URLSearchParams({
         api: "SYNO.FileStation.List",
         version: "2",
         method: "list",
         folder_path: resolved.apiPath,
         filetype: "dir",
-        additional: "real_path",
         sort_by: "name",
         sort_direction: "asc",
         _sid: sid,
-      }));
+      });
+      const result = await synologyJsonRequest<SynologyListResponse>(
+        config,
+        "/webapi/entry.cgi",
+        listParams,
+        SYNOLOGY_LIST_TIMEOUT_MS,
+      );
       entries = result.data?.files ?? [];
     }
     const folders = entries
       .filter((entry) => entry.isdir && entry.name && entry.path)
-      .map((entry) => ({name: entry.name!, path: toLocalPath(folder.startsWith("/volume") ? entry.additional?.real_path || entry.path! : entry.path!)}))
+      .map((entry) => ({name: entry.name!, path: toLocalPath(/^\/volume\d+$/.test(folder) ? entry.additional?.real_path || entry.path! : entry.path!)}))
       .filter((entry) => posix.dirname(entry.path) === folder && isAllowedSynologyPath(entry.path, config.allowedFolderPrefix))
       .sort((a, b) => a.name.localeCompare(b.name));
     return {folder, parentFolder, folders};
@@ -370,7 +472,12 @@ export async function listSynologyImages(folderPath: string, limit = 300, offset
       sort_direction: "asc",
       _sid: sid,
   });
-  const result = await synologyJsonRequest<SynologyListResponse>(config, "/webapi/entry.cgi", params);
+  const result = await synologyJsonRequest<SynologyListResponse>(
+    config,
+    "/webapi/entry.cgi",
+    params,
+    SYNOLOGY_LIST_TIMEOUT_MS,
+  );
   const files = result.data?.files ?? [];
 
   const images: SynologyImage[] = files
@@ -408,6 +515,7 @@ export async function downloadSynologyImage(path: string, thumbnail = false) {
   maybeAllowInsecureTls(config);
   const response = await fetch(`${config.baseUrl}/webapi/entry.cgi?${params.toString()}`, {
     cache: "no-store",
+    signal: AbortSignal.timeout(SYNOLOGY_REQUEST_TIMEOUT_MS),
   });
 
   if (response.headers.get("Content-Type")?.includes("application/json")) {
