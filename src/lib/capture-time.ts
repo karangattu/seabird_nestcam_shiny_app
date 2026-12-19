@@ -66,13 +66,44 @@ async function readTags(image: LocalImage): Promise<Tags | undefined> {
   }
 }
 
+function cachedTags(image: LocalImage) {
+  if (!cache.has(image)) cache.set(image, readTags(image));
+  return cache.get(image)!;
+}
+
+// Bound simultaneous file reads on network shares. Stop queuing work on cancel.
+export async function readSequenceTimes(
+  images: readonly LocalImage[],
+  zone: string,
+  signal: AbortSignal,
+  onProgress: (count: number) => void,
+) {
+  let cursor = 0;
+  let done = 0;
+  let fallbackCount = 0;
+  const frames = new Array<{name: string; lastModified: number; captureTime: string}>(images.length);
+  async function worker() {
+    while (!signal.aborted && cursor < images.length) {
+      const index = cursor++;
+      const image = images[index];
+      const tags = await cachedTags(image);
+      if (signal.aborted) return;
+      const { time, source } = captureTime(tags, image.lastModified, zone);
+      if (!source.startsWith("EXIF")) fallbackCount++;
+      frames[index] = { name: image.name, lastModified: image.lastModified, captureTime: time };
+      if (++done % 50 === 0 || done === images.length) onProgress(done);
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return { frames, fallbackCount };
+}
+
 export function useCapture(image: LocalImage | undefined, zone: string) {
   const [result, setResult] = useState<{ image: LocalImage; tags?: Tags }>();
   useEffect(() => {
     if (!image) return;
     let active = true;
-    if (!cache.has(image)) cache.set(image, readTags(image));
-    void cache.get(image)!.then((tags) => {
+    void cachedTags(image).then((tags) => {
       if (active) setResult({ image, tags });
     });
     return () => {

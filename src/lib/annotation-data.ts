@@ -186,7 +186,35 @@ export const DEFAULT_BANDED: BandedItem[] = [
   { banded: "no", notes: "" },
 ];
 
+export const PRIMARY_PLACEMENT_QUALITIES = ["good_placement", "bad_placement"] as const;
+
+export function formatQualityLabel(quality: string): string {
+  if (!quality) return "";
+  return quality
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+export function buildQualityOptions(qualities: readonly QualityItem[]): QualityItem[] {
+  const seen = new Set<string>();
+  const result: QualityItem[] = [];
+  for (const primary of PRIMARY_PLACEMENT_QUALITIES) {
+    seen.add(primary);
+    result.push({ quality: primary });
+  }
+  for (const item of qualities) {
+    if (!item.quality || seen.has(item.quality)) continue;
+    seen.add(item.quality);
+    result.push(item);
+  }
+  return result;
+}
+
 export const DEFAULT_QUALITIES: QualityItem[] = [
+  { quality: "good_placement" },
+  { quality: "bad_placement" },
   { quality: "start_good" },
   { quality: "end_good" },
   { quality: "start_bad" },

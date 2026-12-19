@@ -123,6 +123,14 @@ function useStore() {
     }
   }, [persist]);
 
+  // A bulk preview may have been open long enough to miss a remote decision.
+  // Reapply this device's outbox to the refreshed rows before checking coverage.
+  const refreshDecisions = useCallback(async () => {
+    const decisions = await readPages<Decision>("review_decisions");
+    setData(previous => ({ ...previous, decisions }));
+    return overlay({ ...empty, decisions }, queue.current).decisions;
+  }, []);
+
   const retry = useCallback(() => {
     void refresh();
     void flush();
@@ -151,7 +159,7 @@ function useStore() {
     [persist, flush],
   );
   const merged = useMemo(() => overlay(data, pending), [data, pending]);
-  return { ...merged, pending: pending.length, error: writeError || error, loading, change, retry, setShowInventory };
+  return { ...merged, pending: pending.length, error: writeError || error, loading, change, retry, refreshDecisions, setShowInventory };
 }
 
 const Context = createContext<ReturnType<typeof useStore> | null>(null);

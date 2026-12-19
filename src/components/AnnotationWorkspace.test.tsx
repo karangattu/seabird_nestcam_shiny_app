@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AnnotationWorkspace } from "./AnnotationWorkspace";
+import { ReviewProgressProvider } from "./ReviewProgress";
 import type { AnnotationRecord } from "@/lib/annotation-data";
 
 import { realtime } from "@/test/realtime";
@@ -122,7 +123,7 @@ describe("AnnotationWorkspace", () => {
 
     await user.click(screen.getByRole("button", { name: "Native Bird" }));
     expect(screen.getByLabelText("Species")).toHaveValue("");
-    expect(screen.getByRole("option", { name: /KOLE/ })).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Species")).getByRole("option", { name: /KOLE/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Behavior")).toHaveValue("ground_call");
   });
 
@@ -153,7 +154,7 @@ describe("AnnotationWorkspace", () => {
 
     await screen.findByRole("option", { name: "WAIA_TC_RED1884" });
     await screen.findByRole("option", { name: "KDOFAW015" });
-    await screen.findByRole("option", { name: "malfunction" });
+    expect(screen.queryByRole("button", { name: "Malfunction" })).toBeNull();
 
     const file = new File(["image"], "malfunction-001.jpg", { type: "image/jpeg" });
     await user.upload(screen.getByLabelText(/add nest camera images/i), file);
@@ -162,7 +163,8 @@ describe("AnnotationWorkspace", () => {
     await user.click(screen.getByRole("button", { name: /single/i }));
     await user.selectOptions(screen.getByLabelText("Camera Location"), "WAIA_TC_RED1884");
     await user.selectOptions(screen.getByLabelText("Camera Unit"), "KDOFAW015");
-    await user.selectOptions(screen.getByLabelText("Quality"), "malfunction");
+    await user.click(screen.getByRole("button", { name: "Bad Placement" }));
+    await user.click(screen.getByRole("button", { name: "Malfunction" }));
     await user.type(screen.getByLabelText("Reviewer"), "maddy_hartshorn");
 
     const saveBtn = screen.getByRole("button", { name: /save annotation/i });
@@ -170,6 +172,8 @@ describe("AnnotationWorkspace", () => {
     await user.click(saveBtn);
 
     expect(within(screen.getByRole("table")).getByText("Quality (malfunction)")).toBeInTheDocument();
+    expect(screen.getByRole("button", {name:"Bad Placement"})).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", {name:"Malfunction"})).toHaveAttribute("aria-pressed", "true");
 
     await waitFor(() => {
       expect(postedBodies).toHaveLength(1);
@@ -282,6 +286,11 @@ test("refreshes every workspace choice list without replacing the annotation dra
     act(() => realtime.emit(table));
     if (table === "team_members") {
       await waitFor(() => expect(document.querySelector(`#reviewer-options option[value="${label}"]`)).toBeInTheDocument());
+    } else if (table === "quality") {
+      await user.click(screen.getByRole("button", { name: "Bad Placement" }));
+      await screen.findByRole("button", { name: "No Flash" });
+    } else if (table === "species") {
+      await within(screen.getByLabelText("Species")).findByRole("option", { name: label });
     } else {
       await screen.findByRole("option", { name: label });
     }
@@ -599,7 +608,7 @@ test("edits and deletes an auto-synced annotation in Supabase using the same UUI
   render(<AnnotationWorkspace />);
 
   await screen.findByRole("option", { name: "KDOFAW015" });
-  await screen.findByRole("option", { name: /BFAL/ });
+  await within(screen.getByLabelText("Species")).findByRole("option", { name: /BFAL/ });
 
   const file = new File(["1"], "nest-01.jpg", { type: "image/jpeg" });
   await user.upload(screen.getByLabelText(/add nest camera images/i), file);
@@ -685,7 +694,8 @@ test("queues failed sync without looping, warns on unload, and recovers on Retry
   await user.click(screen.getByRole("button", { name: /single/i }));
   await user.selectOptions(screen.getByLabelText("Camera Location"), "WAIA_TC_RED1884");
   await user.selectOptions(screen.getByLabelText("Camera Unit"), "KDOFAW015");
-  await user.selectOptions(screen.getByLabelText("Quality"), "malfunction");
+  await user.click(screen.getByRole("button", { name: "Bad Placement" }));
+  await user.click(screen.getByRole("button", { name: "Malfunction" }));
   await user.type(screen.getByLabelText("Reviewer"), "maddy_hartshorn");
   await user.click(screen.getByRole("button", { name: /save annotation/i }));
 
@@ -793,4 +803,406 @@ test("keyboard save skips the next reviewed frame without skipping the same file
   fireEvent.keyDown(screen.getByLabelText("Notes"),{key:"Enter",ctrlKey:true});
   expect(await screen.findByAltText("3.jpg")).toBeInTheDocument();
   await waitFor(()=>expect(within(screen.getByRole("table")).getByText("Synced")).toBeInTheDocument());
+});
+
+test("displays actionable workarounds when the Synology folder browser fails", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+    if (String(input).startsWith("/api/synology/folders")) {
+      return Response.json(
+        {
+          message: "The app could not connect to the Synology NAS before timing out.",
+          workarounds: [
+            "Paste the NAS folder path directly into Folder path and click Load NAS images.",
+            "Use Add nest camera images or drag-and-drop.",
+          ],
+        },
+        { status: 502 },
+      );
+    }
+    return Response.json([]);
+  }));
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+  await user.click(screen.getByRole("button", { name: "Browse folders" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("timing out");
+  expect(screen.getByText(/Paste the NAS folder path directly/)).toBeInTheDocument();
+  expect(screen.getByText(/Add nest camera images or drag-and-drop/)).toBeInTheDocument();
+});
+
+test("shows a loading progress indicator while importing a large local folder", async () => {
+  render(<AnnotationWorkspace />);
+  const files = Array.from({ length: 600 }, (_, i) =>
+    new File(["i"], `101_RCNX${String(i + 1).padStart(4, "0")}.JPG`, { type: "image/jpeg" }),
+  );
+  fireEvent.change(screen.getByLabelText(/add nest camera images/i), { target: { files } });
+  expect(screen.getByRole("progressbar", { name: "Import progress" })).toBeInTheDocument();
+  expect(await screen.findByAltText("101_RCNX0001.JPG")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("progressbar", { name: "Import progress" })).not.toBeInTheDocument());
+  expect(screen.getByText("Frame 1 of 600")).toBeInTheDocument();
+});
+
+test("refreshes annotations and resumes immediately after the highest-timestamped reviewed photo", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("seabird-nestcam-draft-v1", JSON.stringify({
+    cameraLocation: "Point", cameraUnit: "CAM-1", retrievalDate: "2026-11-11", reviewerName: "Reviewer",
+  }));
+  const original = fetch;
+  vi.stubGlobal("fetch", vi.fn(async (input, init) => {
+    if (String(input).includes("/annotations?") && init?.method !== "POST") {
+      return Response.json([
+        {
+          id: "early",
+          camera_location: "Point",
+          camera_unit: "CAM-1",
+          retrieval_date: "2026-11-11",
+          start_filename: "101_RCNX0001.JPG",
+          end_filename: "101_RCNX0001.JPG",
+          sequence_end_time: "2026-11-11 08:00:00",
+        },
+        {
+          id: "latest",
+          camera_location: "Point",
+          camera_unit: "CAM-1",
+          retrieval_date: "2026-11-11",
+          start_filename: "101_RCNX0003.JPG",
+          end_filename: "101_RCNX0004.JPG",
+          sequence_end_time: "2026-11-11 10:00:00",
+        },
+      ]);
+    }
+    return original(input, init);
+  }));
+  render(<AnnotationWorkspace />);
+  const files = [1, 2, 3, 4, 5].map((n) => new File(["i"], `101_RCNX000${n}.JPG`, { type: "image/jpeg" }));
+  await user.upload(screen.getByLabelText(/add nest camera images/i), files);
+  await screen.findByAltText("101_RCNX0001.JPG");
+  await user.click(screen.getByRole("button", { name: "Resume from latest reviewed photo" }));
+  expect(await screen.findByAltText("101_RCNX0005.JPG")).toBeInTheDocument();
+  expect(screen.getByText(/Resumed at frame 5/)).toBeInTheDocument();
+});
+
+test("keeps Unreviewed filter navigation anchored strictly within unreviewed frames", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("seabird-nestcam-draft-v1", JSON.stringify({
+    cameraLocation: "Point", cameraUnit: "CAM-1", retrievalDate: "2026-11-11", reviewerName: "Reviewer", quality: "no_flash",
+  }));
+  const original = fetch;
+  vi.stubGlobal("fetch", vi.fn(async (input, init) => {
+    if (String(input).includes("/annotations?") && init?.method !== "POST") {
+      return Response.json([
+        {
+          id: "reviewed-2",
+          camera_location: "Point",
+          camera_unit: "CAM-1",
+          retrieval_date: "2026-11-11",
+          start_filename: "f2.jpg",
+          end_filename: "f2.jpg",
+        },
+      ]);
+    }
+    return original(input, init);
+  }));
+  render(<AnnotationWorkspace />);
+  await user.upload(
+    screen.getByLabelText(/add nest camera images/i),
+    ["f1.jpg", "f2.jpg", "f3.jpg", "f4.jpg"].map((name) => new File(["i"], name, { type: "image/jpeg" })),
+  );
+  await screen.findByAltText("f1.jpg");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Unreviewed (3)" })).toBeInTheDocument());
+  await user.click(screen.getByRole("button", { name: "Unreviewed (3)" }));
+  await user.click(screen.getByRole("button", { name: "Next image" }));
+  expect(await screen.findByAltText("f3.jpg")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Single" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save annotation" })).toBeEnabled());
+  await user.click(screen.getByRole("button", { name: "Save annotation" }));
+  expect(await screen.findByAltText("f4.jpg")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Unreviewed (2)" })).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByRole("button", { name: "Previous image" }));
+  expect(await screen.findByAltText("f1.jpg")).toBeInTheDocument();
+});
+
+test("pops out the viewer into a separate window, handles blocked popups, and docks back", async () => {
+  const user = userEvent.setup();
+  const originalOpen = window.open;
+  const openSpy = vi.fn().mockReturnValue(null);
+  window.open = openSpy;
+  try {
+    render(<AnnotationWorkspace />);
+    await user.upload(screen.getByLabelText(/add nest camera images/i), [new File(["i"], "pop.jpg", { type: "image/jpeg" })]);
+    await screen.findByAltText("pop.jpg");
+
+    await user.click(screen.getByRole("button", { name: "Pop out image viewer" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/blocked/i);
+
+    const popupDoc = document.implementation.createHTMLDocument("popup");
+    let isClosed = false;
+    const closeMock = vi.fn(() => { isClosed = true; });
+    const popupMock = {
+      document: popupDoc,
+      get closed() { return isClosed; },
+      focus: vi.fn(),
+      close: closeMock,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as unknown as Window;
+    openSpy.mockReturnValue(popupMock);
+
+    await user.click(screen.getByRole("button", { name: "Pop out image viewer" }));
+    expect(await screen.findByText("Viewer is popped out")).toBeInTheDocument();
+    expect(popupDoc.querySelector('img[alt="pop.jpg"]')).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Dock back" }));
+    expect(await screen.findByAltText("pop.jpg")).toBeInTheDocument();
+    expect(closeMock).toHaveBeenCalled();
+  } finally {
+    window.open = originalOpen;
+  }
+});
+
+test("filters templates by target species, keeps Good/Bad Placement toggles across saves, and defaults Banded to no", async () => {
+  const db: Record<string, any[]> = {
+    cameras: [{ id: "c1", name: "CAM-1" }],
+    site_locations: [{ id: "l1", name: "Site-A" }],
+    species: [
+      { id: "s1", species_code: "HAPE", common_name: "hawaiian_petrel", scientific_name: "", category: "seabird" },
+      { id: "s2", species_code: "NESH", common_name: "newells_shearwater", scientific_name: "", category: "seabird" },
+    ],
+    behaviors: [{ id: "b1", name: "sight" }],
+    age: [{ id: "a1", code: "AHY", age: "after_hatch_year" }],
+    banded: [{ id: "bd1", banded: "no", notes: "" }, { id: "bd2", banded: "yes", notes: "" }],
+    templates: [
+      { id: "t1", label: "HAPE - AHY - sight (banded: no)", species: "HAPE", age: "AHY", behavior: "sight", banded: "no" },
+      { id: "t2", label: "NESH - AHY - sight (banded: no)", species: "NESH", age: "AHY", behavior: "sight", banded: "no" },
+    ],
+  };
+  const originalFetch = globalThis.fetch;
+  vi.stubGlobal("fetch", vi.fn(async (input, init) => {
+    const url = String(input);
+    if (init?.method === "POST" && url.includes("/rest/v1/annotations")) return Response.json([], { status: 201 });
+    const table = url.match(/\/rest\/v1\/([^?]+)/)?.[1];
+    return table && db[table] ? Response.json(db[table]) : originalFetch(input, init);
+  }));
+
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+  await screen.findByRole("option", { name: "HAPE - AHY - sight (banded: no)" });
+
+  expect(screen.getByLabelText("Banded")).toHaveValue("no");
+  await user.selectOptions(screen.getByLabelText("Target species"), "HAPE");
+  expect(screen.queryByRole("option", { name: "NESH - AHY - sight (banded: no)" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Species")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Target species")).toHaveValue("HAPE");
+
+  await user.upload(screen.getByLabelText(/add nest camera images/i), [new File(["i"], "p1.jpg", { type: "image/jpeg" })]);
+  await user.selectOptions(screen.getByLabelText("Camera Location"), "Site-A");
+  await user.selectOptions(screen.getByLabelText("Camera Unit"), "CAM-1");
+  await user.type(screen.getByLabelText("Reviewer"), "Reviewer");
+  const goodBtn = screen.getByRole("button", { name: "Good Placement" });
+  await user.click(goodBtn);
+  expect(goodBtn).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByRole("button", { name: "Single" }));
+  expect(screen.getByRole("button", { name: "Save annotation" })).toBeDisabled();
+  await user.selectOptions(screen.getByLabelText("Behavior"), "sight");
+  await user.click(screen.getByRole("button", { name: "Save annotation" }));
+  expect(screen.getByRole("button", { name: "Good Placement" })).toHaveAttribute("aria-pressed", "true");
+  expect(await within(screen.getByRole("table")).findByText("HAPE")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Bad Placement" }));
+  expect(goodBtn).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: "Bad Placement" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByLabelText("Quality")).toBeNull();
+});
+
+test("bulk-tags remaining unreviewed photos as Empty sequences with time-gap grouping and supports undo", async () => {
+  const user = userEvent.setup();
+  const base = Date.UTC(2026, 8, 1, 10, 0, 0);
+  localStorage.setItem("seabird-nestcam-draft-v1", JSON.stringify({
+    cameraLocation: "Point", cameraUnit: "CAM-1", retrievalDate: "2026-11-11", reviewerName: "Reviewer",
+  }));
+  const originalFetch = globalThis.fetch;
+  vi.stubGlobal("fetch", vi.fn(async (input, init) => {
+    const url = String(input);
+    if (String(input).includes("/annotations?") && init?.method !== "POST") {
+      return Response.json([
+        {
+          id: "bird-1",
+          camera_location: "Point",
+          camera_unit: "CAM-1",
+          retrieval_date: "2026-11-11",
+          start_filename: "e3.jpg",
+          end_filename: "e3.jpg",
+        },
+      ]);
+    }
+    if (init?.method === "POST" && url.includes("/rest/v1/annotations")) return Response.json([], { status: 201 });
+    return originalFetch(input, init);
+  }));
+  render(<AnnotationWorkspace />);
+  const files = [
+    new File(["1"], "e1.jpg", { type: "image/jpeg", lastModified: base }),
+    new File(["2"], "e2.jpg", { type: "image/jpeg", lastModified: base + 60_000 }),
+    new File(["3"], "e3.jpg", { type: "image/jpeg", lastModified: base + 120_000 }),
+    new File(["4"], "e4.jpg", { type: "image/jpeg", lastModified: base + 180_000 }),
+    new File(["5"], "e5.jpg", { type: "image/jpeg", lastModified: base + 8 * 60_000 }),
+  ];
+  await user.upload(screen.getByLabelText(/add nest camera images/i), files);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Bulk tag empty (4)" })).toBeEnabled());
+  await user.click(screen.getByRole("button", { name: "Bulk tag empty (4)" }));
+  expect(await screen.findByText(/3 Empty sequences/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Tag 3 sequences (4 frames)" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Bulk tag empty (0)" })).toBeDisabled());
+  expect(within(screen.getByRole("table")).getAllByText("Empty")).toHaveLength(3);
+  expect(screen.getByRole("button", { name: "Undo bulk empty" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Undo bulk empty" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Bulk tag empty (4)" })).toBeEnabled());
+});
+
+test("keeps direct jumps and live coverage changes inside Unreviewed and clears the viewer when done", async () => {
+  localStorage.setItem("seabird-nestcam-draft-v1", JSON.stringify({
+    cameraLocation: "Point", cameraUnit: "CAM-1", retrievalDate: "2026-11-11", reviewerName: "Reviewer",
+  }));
+  const marker = {
+    id: "bird", camera_location: "Point", camera_unit: "CAM-1", retrieval_date: "2026-11-11",
+    start_filename: "2.jpg", end_filename: "2.jpg",
+  };
+  vi.stubGlobal("fetch", vi.fn(async input => Response.json(String(input).includes("/annotations?") ? [marker] : [])));
+  render(<AnnotationWorkspace />);
+  fireEvent.change(screen.getByLabelText(/add nest camera images/i), {
+    target: { files: ["1.jpg", "2.jpg", "3.jpg"].map(name => new File(["i"], name, { type: "image/jpeg" })) },
+  });
+  fireEvent.click(await screen.findByText("Unreviewed (2)"));
+  fireEvent.change(screen.getByLabelText("Jump to frame"), { target: { value: "2" } });
+  fireEvent.click(screen.getByText("Go"));
+  expect(await screen.findByAltText("3.jpg")).toBeInTheDocument();
+  marker.end_filename = "3.jpg";
+  act(() => realtime.emit("annotations"));
+  expect(await screen.findByAltText("1.jpg")).toBeInTheDocument();
+  marker.start_filename = "1.jpg";
+  act(() => realtime.emit("annotations"));
+  await screen.findByText("Unreviewed (0)");
+  expect(screen.queryByAltText("1.jpg")).not.toBeInTheDocument();
+  expect(screen.getByText("Single")).toBeDisabled();
+  fireEvent.click(screen.getByText("All (3)"));
+  expect(await screen.findByAltText("1.jpg")).toBeInTheDocument();
+});
+
+test("undo removes the entire bulk operation even after sync prunes old session rows", async () => {
+  localStorage.setItem("seabird-nestcam-draft-v1", JSON.stringify({
+    cameraLocation: "Point", cameraUnit: "CAM-1", retrievalDate: "2026-11-11", reviewerName: "Reviewer", banded: "yes",
+  }));
+  const deleted = new Set<string>();
+  const posted: {id:string; banded:string}[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input, init) => {
+    if (String(input).includes("/annotations?")) {
+      if (init?.method === "POST") posted.push(...JSON.parse(String(init.body)));
+      if (init?.method === "DELETE") {
+        const ids = new URL(String(input)).searchParams.get("id")!.replace(/^in\.\(|^eq\.|\)$/g, "");
+        ids.split(",").forEach(id => deleted.add(id));
+      }
+    }
+    return Response.json([]);
+  }));
+  render(<AnnotationWorkspace />);
+  const files = Array.from({length: 55}, (_, i) => new File(["i"], String(i).padStart(3,"0")+".jpg", {
+    type: "image/jpeg", lastModified: Date.UTC(2026,1,1) + i * 180000,
+  }));
+  fireEvent.change(screen.getByLabelText(/add nest camera images/i), { target: { files } });
+  await waitFor(() => expect(screen.getByText("Bulk tag empty (55)")).toBeEnabled());
+  fireEvent.click(screen.getByText("Bulk tag empty (55)"));
+  fireEvent.click(await screen.findByText("Tag 55 sequences (55 frames)"));
+  await screen.findByText("Synced to Supabase.");
+  fireEvent.click(screen.getByText("Undo bulk empty"));
+  await screen.findByText("Deleted from Supabase.");
+  expect(deleted.size).toBe(55);
+  expect(posted.every(item => deleted.has(item.id))).toBe(true);
+  expect(posted.every(item => !item.banded)).toBe(true);
+  expect(screen.getByText("Bulk tag empty (55)")).toBeInTheDocument();
+});
+
+test("waits for the next NAS page when resuming and does not allow partial bulk tagging", async () => {
+  localStorage.setItem("seabird-nestcam-draft-v1", JSON.stringify({
+    cameraLocation: "Point", cameraUnit: "CAM-1", retrievalDate: "2026-11-11", reviewerName: "Reviewer",
+  }));
+  let finishPage!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { finishPage = resolve; });
+  const page = (nums: number[], nextOffset: number | null) => Response.json({
+    configured: true, total: 5, nextOffset,
+    images: nums.map(n => ({ name: n+".jpg", path: "/cam/"+n+".jpg", url: "/image/"+n, size: 10 })),
+  });
+  vi.stubGlobal("fetch", vi.fn(async input => {
+    const url = String(input);
+    if (url.includes("/annotations?")) return Response.json([{
+      id: "bird", camera_location: "Point", camera_unit: "CAM-1", retrieval_date: "2026-11-11",
+      start_filename: "2.jpg", end_filename: "4.jpg", sequence_end_time: "2026-10-02 11:00:00",
+    }]);
+    if (url.startsWith("/api/synology/list")) return url.includes("offset=3") ? pending : page([1,2,3], 3);
+    return Response.json([]);
+  }));
+  render(<AnnotationWorkspace />);
+  fireEvent.click(screen.getByText("Load NAS images"));
+  await screen.findByAltText("1.jpg");
+  expect(await screen.findByText("Bulk tag empty (2)")).toBeDisabled();
+  fireEvent.click(screen.getByLabelText("Resume from latest reviewed photo"));
+  await screen.findByText("Waiting for frames…");
+  finishPage(page([4,5], null));
+  await screen.findByAltText("5.jpg");
+  expect(screen.getByText("Bulk tag empty (2)")).toBeEnabled();
+});
+
+test.each(["annotations", "review_decisions"])("rechecks %s before confirming Empty sequences", async table => {
+  localStorage.setItem("seabird-nestcam-draft-v1", JSON.stringify({
+    cameraLocation: "Point", cameraUnit: "CAM-1", retrievalDate: "2026-11-11", reviewerName: "Reviewer",
+  }));
+  let changed = false;
+  const posted = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input, init) => {
+    if (init?.method === "POST") posted();
+    if (changed && String(input).includes(`/${table}?`)) return Response.json([{
+      id: "bird", camera_location: "Point", camera_unit: "CAM-1", retrieval_date: "2026-11-11",
+      start_filename: "2.jpg", end_filename: "2.jpg",
+    }]);
+    return Response.json([]);
+  }));
+  render(<ReviewProgressProvider><AnnotationWorkspace /></ReviewProgressProvider>);
+  fireEvent.change(screen.getByLabelText(/add nest camera images/i), {
+    target: { files: ["1.jpg","2.jpg","3.jpg"].map(name => new File(["i"], name, {type:"image/jpeg"})) },
+  });
+  await waitFor(() => expect(screen.getByText("Bulk tag empty (3)")).toBeEnabled());
+  fireEvent.click(screen.getByText("Bulk tag empty (3)"));
+  changed = true;
+  fireEvent.click(await screen.findByText("Tag 1 sequence (3 frames)"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Reviews changed");
+  expect(screen.getByText("Tag 2 sequences (2 frames)")).toBeEnabled();
+  expect(posted).not.toHaveBeenCalled();
+});
+
+test("only reveals issue choices for Bad Placement and restores just one quality value", async () => {
+  vi.stubGlobal("fetch", vi.fn(async input => Response.json(String(input).includes("/quality?")
+    ? ["constant_trigger","no_flash","malfunction"].map(quality => ({quality})) : [])));
+  const user = userEvent.setup();
+  const view = render(<AnnotationWorkspace />);
+  expect(screen.queryByLabelText("Quality")).toBeNull();
+  expect(screen.queryByText("No Flash")).toBeNull();
+  const good = screen.getByText("Good Placement");
+  const bad = screen.getByText("Bad Placement");
+  await user.click(good);
+  expect(screen.queryByText("Constant Trigger")).toBeNull();
+  await user.click(bad);
+  await user.click(await screen.findByText("Constant Trigger"));
+  expect(bad).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText("Constant Trigger")).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByText("No Flash"));
+  expect(screen.getByText("Constant Trigger")).toHaveAttribute("aria-pressed", "false");
+  const quality = () => JSON.parse(localStorage.getItem("seabird-nestcam-draft-v1")!).quality;
+  expect(quality()).toBe("no_flash");
+  view.unmount();
+  render(<AnnotationWorkspace />);
+  expect(await screen.findByText("No Flash")).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByText("No Flash"));
+  expect(quality()).toBe("bad_placement");
+  await user.click(screen.getByText("Malfunction"));
+  await user.click(screen.getByText("Good Placement"));
+  expect(screen.queryByText("Malfunction")).toBeNull();
+  expect(quality()).toBe("good_placement");
+  await user.click(screen.getByText("Good Placement"));
+  expect(quality()).toBe("");
 });

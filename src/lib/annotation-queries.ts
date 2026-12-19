@@ -71,7 +71,7 @@ export async function fetchReviewedMarkers(batch: import("./review").Batch) {
   const rows: import("./review").Marker[] = [];
   let lastId: string | undefined;
   for (;;) {
-    let query = supabase.from("annotations").select("id,start_filename,end_filename,camera_location,camera_unit,retrieval_date")
+    let query = supabase.from("annotations").select("id,start_filename,end_filename,camera_location,camera_unit,retrieval_date,sequence_start_time,sequence_end_time,created_at")
       .eq("camera_location", batch.camera_location).eq("camera_unit", batch.camera_unit)
       .eq("retrieval_date", batch.retrieval_date).order("id").limit(500);
     if (lastId) query = query.gt("id", lastId);

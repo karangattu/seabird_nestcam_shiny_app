@@ -332,6 +332,18 @@ function isAllowedAppNavigation(rawUrl, serverUrl) {
   }
 }
 
+function isAllowedPopoutWindow({ url, frameName } = {}, serverUrl) {
+  if (frameName !== "seabird-popout-viewer") {
+    return false;
+  }
+
+  if (!url || url === "about:blank") {
+    return true;
+  }
+
+  return !url.startsWith("data:") && isAllowedAppNavigation(url, serverUrl);
+}
+
 module.exports = {
   buildServerEnvironment,
   findAvailablePort,
@@ -341,6 +353,7 @@ module.exports = {
   getDesktopSettingsPath,
   hasRequiredDesktopSettings,
   isAllowedAppNavigation,
+  isAllowedPopoutWindow,
   isSafeExternalUrl,
   loadDesktopSettings,
   parseEnvContent,

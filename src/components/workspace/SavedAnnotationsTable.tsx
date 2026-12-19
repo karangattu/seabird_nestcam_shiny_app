@@ -124,7 +124,7 @@ export function SavedAnnotationsTable({
                   <td>
                     {annotation.Quality
                       ? `${formatCategoryLabel(annotation.Category)} (${annotation.Quality})`
-                      : annotation["Is Single Image"] === "true"
+                      : annotation.Category !== "empty" && annotation["Is Single Image"] === "true"
                         ? "Single"
                         : formatCategoryLabel(annotation.Category)}
                   </td>

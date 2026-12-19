@@ -5,8 +5,10 @@ import {
   ChevronRight,
   CirclePlay,
   CircleStop,
+  ExternalLink,
   ImageIcon,
   Maximize,
+  Minimize2,
   Minus,
   Pause,
   Play,
@@ -17,7 +19,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readPreference } from "./session";
 import { AppLogo } from "@/components/AppLogo";
-import { compactFileName, isTypingTarget, type ImageAdjustments, type LocalImage } from "./types";
+import { PopoutViewerWindow } from "./PopoutViewerWindow";
+import { compactFileName, isTypingTarget, type ImageAdjustments, type ImportProgress, type LocalImage } from "./types";
 
 interface ImageViewerProps {
   images: LocalImage[];
@@ -31,6 +34,11 @@ interface ImageViewerProps {
   selectedRangeLabel: string;
   isPlaying: boolean;
   shortcutsDisabled?: boolean;
+  canGoPrevious?: boolean;
+  canGoNext?: boolean;
+  importProgress?: ImportProgress | null;
+  canSubmitAnnotation?: boolean;
+  onSaveAnnotation?: () => void;
   onPlayingChange: (playing: boolean) => void;
   onPreviousImage: () => void;
   onNextImage: () => void;
@@ -57,6 +65,11 @@ export function ImageViewer({
   selectedRangeLabel,
   isPlaying,
   shortcutsDisabled = false,
+  canGoPrevious,
+  canGoNext,
+  importProgress = null,
+  canSubmitAnnotation = false,
+  onSaveAnnotation,
   onPlayingChange,
   onPreviousImage,
   onNextImage,
@@ -71,9 +84,15 @@ export function ImageViewer({
   const [playbackFps, setPlaybackFps] = useState(() => readPreference("nest-fps", 2));
   const [showAdjustments, setShowAdjustments] = useState(false);
   const [adjustments, setAdjustments] = useState<ImageAdjustments>(() => readPreference("nest-adjustments", DEFAULT_ADJUSTMENTS));
+  const [isPoppedOut, setIsPoppedOut] = useState(false);
+  const [popoutBlocked, setPopoutBlocked] = useState(false);
+  const [popoutFocusRequest, setPopoutFocusRequest] = useState(0);
   useEffect(() => {
-    localStorage.setItem("nest-fps", JSON.stringify(playbackFps));
-    localStorage.setItem("nest-adjustments", JSON.stringify(adjustments));
+    try {
+      localStorage.setItem("nest-fps", JSON.stringify(playbackFps));
+      localStorage.setItem("nest-adjustments", JSON.stringify(adjustments));
+    } catch {
+    }
   }, [playbackFps, adjustments]);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -84,6 +103,9 @@ export function ImageViewer({
   const didDragRef = useRef(false);
   const preloadedUrlsRef = useRef<Set<string>>(new Set());
 
+  const resolvedCanGoPrevious = canGoPrevious ?? currentIndex > 0;
+  const resolvedCanGoNext = canGoNext ?? (images.length > 0 && currentIndex < images.length - 1);
+
   const resetZoomAndPan = useCallback(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
@@ -92,17 +114,15 @@ export function ImageViewer({
     didDragRef.current = false;
   }, []);
 
-  // Reset zoom and pan when navigating to a different image.
   useEffect(() => {
     resetZoomAndPan();
+    if (!currentImage) setIsFullscreen(false);
   }, [currentImage?.id, resetZoomAndPan]);
 
-  // Clear preload cache when image list changes.
   useEffect(() => {
     preloadedUrlsRef.current.clear();
   }, [images]);
 
-  // Background-preload adjacent images (+1, +2, -1) for snappy scrubbing.
   useEffect(() => {
     const candidates = [images[currentIndex + 1], images[currentIndex + 2], images[currentIndex - 1]];
     for (const candidate of candidates) {
@@ -113,10 +133,9 @@ export function ImageViewer({
     }
   }, [images, currentIndex]);
 
-  // Auto-advance playback timer.
   useEffect(() => {
     if (!isPlaying) return;
-    if (images.length <= 1 || currentIndex >= images.length - 1) {
+    if (images.length <= 1 || !resolvedCanGoNext) {
       onPlayingChange(false);
       return;
     }
@@ -126,7 +145,7 @@ export function ImageViewer({
       onNextImage();
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [isPlaying, playbackFps, images.length, currentIndex, onNextImage, onPlayingChange]);
+  }, [isPlaying, playbackFps, images.length, resolvedCanGoNext, onNextImage, onPlayingChange]);
 
   const applyZoomDelta = useCallback((delta: number) => {
     setZoom((prev) => {
@@ -138,13 +157,12 @@ export function ImageViewer({
     });
   }, []);
 
-  // Non-passive wheel listener on the inline stage: zoom on Ctrl/Cmd+Scroll (including trackpad pinch) or while zoomed in, without hijacking normal page scroll at 1x.
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
 
     const handleWheel = (event: WheelEvent) => {
-      if (!currentImage) return;
+      if (!currentImage || isPoppedOut) return;
       if (event.ctrlKey || event.metaKey || zoom > MIN_ZOOM) {
         event.preventDefault();
         const step = event.deltaY < 0 ? 0.25 : -0.25;
@@ -154,9 +172,8 @@ export function ImageViewer({
 
     stage.addEventListener("wheel", handleWheel, { passive: false });
     return () => stage.removeEventListener("wheel", handleWheel);
-  }, [applyZoomDelta, currentImage, zoom]);
+  }, [applyZoomDelta, currentImage, isPoppedOut, zoom]);
 
-  // Non-passive wheel listener on the fullscreen stage.
   useEffect(() => {
     const stage = fullscreenStageRef.current;
     if (!isFullscreen || !stage) return;
@@ -171,7 +188,6 @@ export function ImageViewer({
     return () => stage.removeEventListener("wheel", handleWheel);
   }, [isFullscreen, applyZoomDelta]);
 
-  // Sync native <dialog> top-layer modal with isFullscreen state.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -201,7 +217,6 @@ export function ImageViewer({
     }
   }, [isFullscreen]);
 
-  // Additive keyboard shortcuts (Esc, 0, Space) that never interfere with ←/→/S/E/I.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (shortcutsDisabled) {
@@ -247,7 +262,7 @@ export function ImageViewer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [images.length, isFullscreen, isPlaying, onPlayingChange, resetZoomAndPan, shortcutsDisabled, zoom]);
 
-  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+  const handlePointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!currentImage || zoom <= MIN_ZOOM) return;
     if (event.button !== 0) return;
     if ((event.target as HTMLElement)?.closest("button")) return;
@@ -260,9 +275,9 @@ export function ImageViewer({
       panX: pan.x,
       panY: pan.y,
     };
-  }
+  }, [currentImage, pan.x, pan.y, zoom]);
 
-  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+  const handlePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!dragOriginRef.current) return;
     const dx = event.clientX - dragOriginRef.current.startX;
     const dy = event.clientY - dragOriginRef.current.startY;
@@ -273,14 +288,14 @@ export function ImageViewer({
       x: dragOriginRef.current.panX + dx,
       y: dragOriginRef.current.panY + dy,
     });
-  }
+  }, []);
 
-  function handlePointerEnd(event: React.PointerEvent<HTMLDivElement>) {
+  const handlePointerEnd = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (!dragOriginRef.current) return;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
     setIsDragging(false);
     dragOriginRef.current = null;
-  }
+  }, []);
 
   const hasAdjustments = adjustments.brightness !== 100 || adjustments.contrast !== 100;
   const imageFilter = useMemo(
@@ -304,6 +319,15 @@ export function ImageViewer({
         }
       : undefined;
 
+  const handlePopoutBlocked = useCallback(() => {
+    setIsPoppedOut(false);
+    setPopoutBlocked(true);
+  }, []);
+
+  const handlePopoutClose = useCallback(() => {
+    setIsPoppedOut(false);
+  }, []);
+
   return (
     <>
       <div className="viewer-panel">
@@ -315,7 +339,7 @@ export function ImageViewer({
               onPlayingChange(false);
               onPreviousImage();
             }}
-            disabled={currentIndex === 0}
+            disabled={!resolvedCanGoPrevious}
             title="Previous image"
             aria-label="Previous image"
           >
@@ -323,7 +347,7 @@ export function ImageViewer({
           </button>
           <div className="file-readout">
             <strong>{currentImage ? compactFileName(currentImage.name, 54) : "No image selected"}</strong>
-            <span>{currentImage ? timeLabel : "Load images to begin"}</span>
+            <span>{currentImage ? timeLabel : importProgress ? importProgress.label : "Load images to begin"}</span>
           </div>
           <button
             className="icon-button"
@@ -332,7 +356,7 @@ export function ImageViewer({
               onPlayingChange(false);
               onNextImage();
             }}
-            disabled={!images.length || currentIndex >= images.length - 1}
+            disabled={!resolvedCanGoNext}
             title="Next image"
             aria-label="Next image"
           >
@@ -342,13 +366,36 @@ export function ImageViewer({
 
         <div
           ref={stageRef}
-          className={`image-stage${zoom > MIN_ZOOM ? " image-stage--zoomed" : ""}${isDragging ? " image-stage--dragging" : ""}`}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerEnd}
-          onPointerCancel={handlePointerEnd}
+          className={`image-stage${zoom > MIN_ZOOM && !isPoppedOut ? " image-stage--zoomed" : ""}${isDragging && !isPoppedOut ? " image-stage--dragging" : ""}`}
+          onPointerDown={!isPoppedOut ? handlePointerDown : undefined}
+          onPointerMove={!isPoppedOut ? handlePointerMove : undefined}
+          onPointerUp={!isPoppedOut ? handlePointerEnd : undefined}
+          onPointerCancel={!isPoppedOut ? handlePointerEnd : undefined}
         >
-          {currentImage ? (
+          {isPoppedOut ? (
+            <div className="popout-placeholder" role="status">
+              <ExternalLink size={32} aria-hidden="true" />
+              <strong>Viewer is popped out</strong>
+              <span>Images are displayed in the separate viewer window for your second monitor.</span>
+              <div className="popout-placeholder-actions">
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => setPopoutFocusRequest((value) => value + 1)}
+                >
+                  Focus viewer
+                </button>
+                <button
+                  className="button"
+                  type="button"
+                  onClick={() => setIsPoppedOut(false)}
+                >
+                  <Minimize2 size={15} aria-hidden="true" />
+                  Dock back
+                </button>
+              </div>
+            </div>
+          ) : currentImage ? (
             <img
               className="viewer-image viewer-image--contain"
               src={currentImage.url}
@@ -357,6 +404,21 @@ export function ImageViewer({
               style={imageStyle}
               onDoubleClick={() => setIsFullscreen(true)}
             />
+          ) : images.length ? (
+            <div className="empty-state" role="status">
+              <strong>No unreviewed images remaining.</strong>
+              <span>Choose All to revisit a reviewed frame.</span>
+            </div>
+          ) : importProgress ? (
+            <div className="empty-state" role="status">
+              <progress aria-label={importProgress.label} className="loading-spinner" />
+              <strong>{importProgress.label}</strong>
+              <span>
+                {importProgress.total > 0
+                  ? `${importProgress.loaded.toLocaleString()} of ${importProgress.total.toLocaleString()} images`
+                  : "Contacting Synology NAS…"}
+              </span>
+            </div>
           ) : (
             <div className="empty-state">
               <AppLogo size={160} />
@@ -364,51 +426,13 @@ export function ImageViewer({
               <span>Local files stay in the browser until synced.</span>
             </div>
           )}
-
-          {currentImage ? (
-            <div className="viewer-zoom-hud" role="group" aria-label="Image zoom controls">
-              <button
-                type="button"
-                onClick={() => applyZoomDelta(-ZOOM_BUTTON_STEP)}
-                disabled={zoom <= MIN_ZOOM}
-                aria-label="Zoom out"
-                title="Zoom out (Ctrl/Cmd+Scroll or Pinch)"
-              >
-                <Minus size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={resetZoomAndPan}
-                disabled={zoom === MIN_ZOOM}
-                aria-label="Reset zoom"
-                title="Reset zoom (0 or Esc)"
-              >
-                {Math.round(zoom * 100)}%
-              </button>
-              <button
-                type="button"
-                onClick={() => applyZoomDelta(ZOOM_BUTTON_STEP)}
-                disabled={zoom >= MAX_ZOOM}
-                aria-label="Zoom in"
-                title="Zoom in (Ctrl/Cmd+Scroll or Pinch)"
-              >
-                <Plus size={14} aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-
-          {currentImage ? (
-            <button
-              className="stage-expand"
-              type="button"
-              onClick={() => setIsFullscreen(true)}
-              title="Expand image"
-              aria-label="Expand image"
-            >
-              <Maximize size={20} aria-hidden="true" />
-            </button>
-          ) : null}
         </div>
+
+        {popoutBlocked && (
+          <div className="form-alert popout-blocked-alert" role="alert">
+            <span>Pop-out window was blocked. Allow pop-ups for this app and try again.</span>
+          </div>
+        )}
 
         {images.length > 0 && (
           <div className="viewer-controls-bar" aria-label="Playback and display controls">
@@ -417,7 +441,7 @@ export function ImageViewer({
                 className={`button viewer-control-btn${isPlaying ? " active" : ""}`}
                 type="button"
                 onClick={() => onPlayingChange(!isPlaying)}
-                disabled={images.length <= 1 || (!isPlaying && currentIndex >= images.length - 1)}
+                disabled={images.length <= 1 || (!isPlaying && !resolvedCanGoNext)}
                 aria-label={isPlaying ? "Pause playback" : "Play sequence"}
                 title={isPlaying ? "Pause playback (Space)" : "Play sequence (Space)"}
               >
@@ -436,6 +460,39 @@ export function ImageViewer({
               </select>
             </div>
 
+            <div className="viewer-zoom-group" role="group" aria-label="Image zoom controls">
+              <button
+                className="button viewer-control-btn"
+                type="button"
+                onClick={() => applyZoomDelta(-ZOOM_BUTTON_STEP)}
+                disabled={!currentImage || zoom <= MIN_ZOOM}
+                aria-label="Zoom out"
+                title="Zoom out (Ctrl/Cmd+Scroll or Pinch)"
+              >
+                <Minus size={14} aria-hidden="true" />
+              </button>
+              <button
+                className="button viewer-control-btn"
+                type="button"
+                onClick={resetZoomAndPan}
+                disabled={!currentImage || zoom === MIN_ZOOM}
+                aria-label="Reset zoom"
+                title="Reset zoom (0 or Esc)"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                className="button viewer-control-btn"
+                type="button"
+                onClick={() => applyZoomDelta(ZOOM_BUTTON_STEP)}
+                disabled={!currentImage || zoom >= MAX_ZOOM}
+                aria-label="Zoom in"
+                title="Zoom in (Ctrl/Cmd+Scroll or Pinch)"
+              >
+                <Plus size={14} aria-hidden="true" />
+              </button>
+            </div>
+
             <div className="viewer-adjust-group">
               <button
                 className={`button viewer-control-btn${showAdjustments ? " active" : ""}`}
@@ -447,6 +504,36 @@ export function ImageViewer({
                 <SlidersHorizontal size={15} aria-hidden="true" />
                 Adjust
                 {hasAdjustments ? <span className="adjustments-dot" aria-hidden="true" /> : null}
+              </button>
+              <button
+                className={`button viewer-control-btn${isPoppedOut ? " active" : ""}`}
+                type="button"
+                onClick={() => {
+                  setPopoutBlocked(false);
+                  if (isPoppedOut) {
+                    setIsPoppedOut(false);
+                  } else {
+                    setIsFullscreen(false);
+                    setIsPoppedOut(true);
+                  }
+                }}
+                aria-label="Pop out image viewer"
+                aria-pressed={isPoppedOut}
+                title="Detach image viewer into a separate window for dual monitors"
+              >
+                {isPoppedOut ? <Minimize2 size={15} aria-hidden="true" /> : <ExternalLink size={15} aria-hidden="true" />}
+                {isPoppedOut ? "Dock" : "Pop out"}
+              </button>
+              <button
+                className="button viewer-control-btn"
+                type="button"
+                onClick={() => setIsFullscreen(true)}
+                disabled={!currentImage || isPoppedOut}
+                title="Expand image"
+                aria-label="Expand image"
+              >
+                <Maximize size={15} aria-hidden="true" />
+                Expand
               </button>
             </div>
           </div>
@@ -537,6 +624,42 @@ export function ImageViewer({
         </div>
       </div>
 
+      <PopoutViewerWindow
+        open={isPoppedOut}
+        focusRequest={popoutFocusRequest}
+        currentImage={currentImage}
+        currentIndex={currentIndex}
+        totalImages={images.length}
+        timeLabel={timeLabel}
+        zoom={zoom}
+        minZoom={MIN_ZOOM}
+        maxZoom={MAX_ZOOM}
+        imageStyle={imageStyle}
+        isDragging={isDragging}
+        canGoPrevious={resolvedCanGoPrevious}
+        canGoNext={resolvedCanGoNext}
+        isPlaying={isPlaying}
+        markedStartIndex={markedStartIndex}
+        markedEndIndex={markedEndIndex}
+        isSingleImage={isSingleImage}
+        canSubmitAnnotation={canSubmitAnnotation}
+        shortcutsDisabled={shortcutsDisabled}
+        onZoomDelta={applyZoomDelta}
+        onResetZoom={resetZoomAndPan}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerEnd={handlePointerEnd}
+        onPlayingChange={onPlayingChange}
+        onPreviousImage={onPreviousImage}
+        onNextImage={onNextImage}
+        onMarkStart={onMarkStart}
+        onMarkEnd={onMarkEnd}
+        onToggleSingleImage={onToggleSingleImage}
+        onSaveAnnotation={onSaveAnnotation}
+        onBlocked={handlePopoutBlocked}
+        onClose={handlePopoutClose}
+      />
+
       <dialog
         ref={dialogRef}
         className="fullscreen-dialog"
@@ -566,7 +689,7 @@ export function ImageViewer({
                     onPlayingChange(false);
                     onPreviousImage();
                   }}
-                  disabled={currentIndex === 0}
+                  disabled={!resolvedCanGoPrevious}
                   aria-label="Previous image in fullscreen"
                 >
                   <ChevronLeft size={16} aria-hidden="true" />
@@ -578,7 +701,7 @@ export function ImageViewer({
                     onPlayingChange(false);
                     onNextImage();
                   }}
-                  disabled={currentIndex >= images.length - 1}
+                  disabled={!resolvedCanGoNext}
                   aria-label="Next image in fullscreen"
                 >
                   <ChevronRight size={16} aria-hidden="true" />

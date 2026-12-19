@@ -1,6 +1,7 @@
 import type { AnnotationDraft, LocalImage, ThumbnailFilter } from "./types";
 
 export const SESSION_KEY = "nest-review-session-v1";
+export const TARGET_SPECIES_KEY = "nest-target-species-v1";
 export interface ReviewSession {
   folder: string;
   source: LocalImage["source"];
@@ -18,6 +19,7 @@ export interface ReviewSession {
   filter: ThumbnailFilter;
   draft: AnnotationDraft;
   template: string;
+  targetSpecies?: string;
   editing: string | null;
   beforeEdit: AnnotationDraft | null;
 }

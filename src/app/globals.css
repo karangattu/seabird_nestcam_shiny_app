@@ -511,6 +511,10 @@ img {
 .nas-folder-list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
 .nas-folder-list button { width: 100%; justify-content: space-between; text-align: left; overflow-wrap: anywhere; }
 .nas-folder-picker [role="alert"] { color: var(--coral); }
+.nas-folder-loading { display: flex; align-items: center; gap: 8px; }
+.nas-folder-error { display: grid; gap: 8px; }
+.nas-folder-workarounds { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+.file-drop--loading { border-style: solid; border-color: var(--sea); }
 
 .viewer-panel,
 .annotation-panel,
@@ -561,10 +565,10 @@ img {
 .image-stage {
   position: relative;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   width: 100%;
-  aspect-ratio: 16 / 9;
-  min-height: 360px;
-  max-height: 54vh;
+  height: clamp(320px, 54vh, 520px);
+  min-height: 0;
   place-items: center;
   overflow: hidden;
   background:
@@ -592,11 +596,12 @@ img {
 }
 
 .viewer-image--contain {
-  width: auto;
-  height: auto;
+  width: 100%;
+  height: 100%;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  object-position: center;
 }
 
 .empty-state {
@@ -1009,8 +1014,8 @@ td {
   }
 
   .image-stage {
-    min-height: 300px;
-    aspect-ratio: 4 / 3;
+    height: clamp(240px, 42vh, 360px);
+    min-height: 0;
   }
 
   .marking-bar,
@@ -1517,6 +1522,8 @@ dialog.fullscreen-dialog::backdrop {
 .fullscreen-stage {
   position: relative;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
   place-items: center;
   overflow: hidden;
   width: 100%;
@@ -1525,9 +1532,12 @@ dialog.fullscreen-dialog::backdrop {
 }
 
 .fullscreen-stage img {
+  width: 100%;
+  height: 100%;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  object-position: center;
   user-select: none;
   -webkit-user-drag: none;
   transform-origin: center center;
@@ -1997,7 +2007,7 @@ kbd.help-kbd {
 
 /* The image must fit the stage even when its intrinsic size exceeds the grid. */
 .image-stage { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.image-stage .viewer-image--contain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.image-stage .viewer-image--contain { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .nav-tab { padding-inline: 12px; }
 .nav-tab-bar { gap: 4px; }
 @media (min-width: 1181px) {
@@ -2008,7 +2018,400 @@ kbd.help-kbd {
   .source-collapsed-bar { margin-bottom: 6px; padding: 4px 10px; }
   .image-column .review-navigation { margin: 6px 0; }
   .viewer-toolbar { padding: 6px 10px; }
-  .image-column .image-stage { min-height: 245px; height: clamp(245px, calc(100dvh - 422px), 56vh); max-height: none; }
+  .image-column .image-stage { min-height: 0; height: clamp(300px, calc(100dvh - 380px), 62vh); max-height: none; }
   .annotation-panel .segmented-control { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .annotation-panel .segmented-control button { padding-inline: 4px; font-size: .82rem; }
 }
+
+.viewer-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@property --arc-start {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --arc-end {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --progress-dash-animation {
+  syntax: "*";
+  inherits: false;
+  initial-value: , progress-dash 3s ease-in-out infinite;
+}
+
+progress.loading-spinner:indeterminate::-webkit-progress-bar,
+progress.loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.loading-spinner:indeterminate {
+  --_from: calc(90deg + var(--arc-start, 0deg));
+  --_to: calc(90deg + var(--arc-end, 158deg));
+  --size: 36px;
+  --thickness: 3px;
+  --spinner-color: var(--sea);
+  --track-color: var(--line);
+  --spinner-duration: 1.4s;
+  --_used-spinner-duration: var(--spinner-duration);
+
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  border: 0;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+
+  @supports (background-clip: border-area) {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+
+  @supports not (background-clip: border-area) {
+    --clip-boundary: calc(100% - var(--thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+  }
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+
+  animation:
+    progress-spin var(--_used-spinner-duration) linear infinite
+    var(--progress-dash-animation, );
+}
+
+progress.loading-spinner--sm:indeterminate {
+  --size: 18px;
+  --thickness: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.loading-spinner:indeterminate {
+    --_used-spinner-duration: 6s;
+    --progress-dash-animation: ;
+    --arc-end: 158deg;
+  }
+}
+
+@keyframes progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes progress-dash {
+  from {
+    --arc-start: 0deg;
+    --arc-end: 3deg;
+  }
+  50% {
+    --arc-start: 100deg;
+    --arc-end: 358deg;
+  }
+  to {
+    --arc-start: 360deg;
+    --arc-end: 363deg;
+  }
+}
+
+.import-progress-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--banner-border);
+  border-radius: 8px;
+  background: var(--banner-bg);
+}
+
+.import-progress-details {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+
+.import-progress-details span {
+  color: var(--muted);
+}
+
+.import-progress-details progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--sea);
+}
+
+.popout-placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 360px;
+  padding: 20px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.popout-placeholder strong {
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.popout-placeholder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.popout-blocked-alert {
+  margin: 0;
+  border-radius: 0;
+}
+
+.popout-viewer-body {
+  margin: 0;
+  background: var(--stage-bg);
+  color: var(--ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.popout-viewer-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--stage-bg);
+}
+
+.popout-viewer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.popout-viewer-meta {
+  display: grid;
+  min-width: 0;
+}
+
+.popout-viewer-meta strong,
+.popout-viewer-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popout-viewer-meta span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.popout-viewer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.popout-viewer-stage {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  place-items: center;
+  background: var(--stage-bg);
+}
+
+.popout-viewer-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center center;
+}
+
+.popout-viewer-empty {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.target-species-row {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.target-species-row label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.quality-control {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-soft);
+}
+
+.quality-control legend {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.placement-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.placement-btn {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.placement-btn--good.selected {
+  border-color: var(--moss);
+  background: rgba(71, 122, 88, 0.16);
+  color: var(--moss);
+}
+
+.placement-btn--bad.selected {
+  border-color: var(--coral);
+  background: rgba(200, 95, 74, 0.16);
+  color: var(--coral);
+}
+
+.quality-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.defaults-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.template-empty-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+dialog.bulk-empty-dialog {
+  width: calc(100vw - 32px);
+  max-width: 760px;
+  max-height: 85vh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+dialog.bulk-empty-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+dialog.bulk-empty-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.bulk-empty-dialog::backdrop {
+  background: rgba(7, 13, 15, 0.68);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.bulk-empty-dialog h2 { font-size: 1.2rem; margin: 4px 0 0; }
+.bulk-empty-dialog .help-dialog-body { gap: 12px; grid-auto-rows: max-content; }
+.bulk-empty-dialog .help-dialog-body > p[role=status] { margin: 0; font-size: .85rem; color: var(--muted); }
+.bulk-empty-dialog fieldset.form-grid { border: none; min-width: 0; padding: 0; margin: 0; }
+.bulk-empty-dialog .inline-fields { align-items: start; }
+.bulk-empty-dialog .bulk-empty-footer { flex-wrap: wrap; }
+
+.bulk-empty-summary {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.bulk-empty-preview {
+  max-height: 280px;
+}
+
+.bulk-empty-preview table {
+  min-width: 0;
+}
+
+.bulk-empty-more {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.bulk-empty-footer {
+  gap: 10px;
+}
+
+.quality-control summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
+.quality-control details[open] summary { margin-bottom: 6px; }
+.quality-pills .filter-pill { font-size: .78rem; padding: 5px 8px; }
+.quality-control .placement-btn { padding-inline: 4px; }
+.quality-control { min-width: 0; }
+.popout-viewer-stage:fullscreen { width: 100vw; height: 100dvh; background: #080c0d; }
+.popout-viewer-shell { grid-template-columns: minmax(0, 1fr); }

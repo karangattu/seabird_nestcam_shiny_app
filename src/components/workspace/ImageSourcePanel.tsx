@@ -2,6 +2,7 @@
 
 import { Camera, ChevronDown, ChevronUp, Server } from "lucide-react";
 import { NasFolderPicker } from "@/components/NasFolderPicker";
+import type { ImportProgress } from "./types";
 
 interface ImageSourcePanelProps {
   imageCount: number;
@@ -15,6 +16,7 @@ interface ImageSourcePanelProps {
   onSynologyLimitChange: (limit: number) => void;
   isLoadingSynology: boolean;
   onLoadSynologyImages: () => void;
+  importProgress?: ImportProgress | null;
 }
 
 export function ImageSourcePanel({
@@ -29,8 +31,11 @@ export function ImageSourcePanel({
   onSynologyLimitChange,
   isLoadingSynology,
   onLoadSynologyImages,
+  importProgress = null,
 }: ImageSourcePanelProps) {
   const showFull = imageCount === 0 || isExpanded;
+  const isLocalImporting = importProgress?.source === "local";
+  const isBusy = isLoadingSynology || Boolean(importProgress);
 
   if (!showFull) {
     return (
@@ -83,7 +88,7 @@ export function ImageSourcePanel({
       )}
 
       <label
-        className="file-drop"
+        className={`file-drop${isLocalImporting ? " file-drop--loading" : ""}`}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
@@ -102,10 +107,20 @@ export function ImageSourcePanel({
             }
           }}
         />
-        <Camera size={26} aria-hidden="true" />
-        <span className="file-drop-title">Add nest camera images</span>
+        {isLocalImporting ? (
+          <progress aria-label="Loading local images" className="loading-spinner loading-spinner--sm" />
+        ) : (
+          <Camera size={26} aria-hidden="true" />
+        )}
+        <span className="file-drop-title">
+          {isLocalImporting ? "Loading nest camera images…" : "Add nest camera images"}
+        </span>
         <span className="file-drop-meta">
-          {imageCount ? `${imageCount} files loaded` : "JPG, PNG, or WebP"}
+          {isLocalImporting
+            ? `${importProgress.loaded.toLocaleString()} / ${importProgress.total.toLocaleString()} files`
+            : imageCount
+              ? `${imageCount} files loaded`
+              : "JPG, PNG, or WebP"}
         </span>
       </label>
 
@@ -123,7 +138,7 @@ export function ImageSourcePanel({
               placeholder="Use the saved starting folder"
             />
           </label>
-          <NasFolderPicker value={synologyFolder} onChange={onSynologyFolderChange} disabled={isLoadingSynology} />
+          <NasFolderPicker value={synologyFolder} onChange={onSynologyFolderChange} disabled={isBusy} />
         </div>
         <label>
           Page size
@@ -141,8 +156,12 @@ export function ImageSourcePanel({
           onClick={onLoadSynologyImages}
           disabled={isLoadingSynology}
         >
-          <Server size={20} aria-hidden="true" />
-          {isLoadingSynology ? "Loading" : "Load NAS images"}
+          {isLoadingSynology ? (
+            <progress aria-label="Loading NAS images" className="loading-spinner loading-spinner--sm" />
+          ) : (
+            <Server size={20} aria-hidden="true" />
+          )}
+          {isLoadingSynology ? "Loading…" : "Load NAS images"}
         </button>
       </div>
     </div>

@@ -10,6 +10,7 @@ const {
   getServerDirectory,
   hasRequiredDesktopSettings,
   isAllowedAppNavigation,
+  isAllowedPopoutWindow,
   isSafeExternalUrl,
   loadDesktopSettings,
   parseEnvContent,
@@ -244,5 +245,17 @@ SYNOLOGY_PASSWORD='local-password'
     expect(isAllowedAppNavigation("file:///path/to/file", serverUrl)).toBe(false);
     expect(isAllowedAppNavigation("", serverUrl)).toBe(false);
     expect(isAllowedAppNavigation("http://127.0.0.1:3210/", "")).toBe(false);
+  });
+
+  test("allows only the named pop-out image viewer window", () => {
+    const serverUrl = "http://127.0.0.1:3210";
+
+    expect(isAllowedPopoutWindow({ url: "about:blank", frameName: "seabird-popout-viewer" }, serverUrl)).toBe(true);
+    expect(isAllowedPopoutWindow({ url: "", frameName: "seabird-popout-viewer" }, serverUrl)).toBe(true);
+    expect(isAllowedPopoutWindow({ url: "http://127.0.0.1:3210/", frameName: "seabird-popout-viewer" }, serverUrl)).toBe(true);
+
+    expect(isAllowedPopoutWindow({ url: "about:blank", frameName: "other-window" }, serverUrl)).toBe(false);
+    expect(isAllowedPopoutWindow({ url: "https://example.com", frameName: "seabird-popout-viewer" }, serverUrl)).toBe(false);
+    expect(isAllowedPopoutWindow({ url: "data:text/html,hi", frameName: "seabird-popout-viewer" }, serverUrl)).toBe(false);
   });
 });

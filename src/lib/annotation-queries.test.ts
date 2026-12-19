@@ -41,6 +41,6 @@ test("loads narrow reviewed markers beyond the first database response", async (
   const rows = await fetchReviewedMarkers({camera_location:"Site",camera_unit:"Cam",retrieval_date:"2026-04-01"});
   expect(requests[0].searchParams.get("camera_unit")).toBe("eq.Cam");
   expect(rows).toHaveLength(501);
-  expect(requests[0].searchParams.get("select")).toBe("id,start_filename,end_filename,camera_location,camera_unit,retrieval_date");
+  expect(requests[0].searchParams.get("select")).toBe("id,start_filename,end_filename,camera_location,camera_unit,retrieval_date,sequence_start_time,sequence_end_time,created_at");
   expect(requests[1].searchParams.get("id")).toBe("gt.id-499");
 });

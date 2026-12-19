@@ -2,7 +2,15 @@
 
 import { memo, useState } from "react";
 import { Check, TriangleAlert, Undo2 } from "lucide-react";
-import { formatCategoryLabel, formatSpeciesLabel, type DynamicChoices, type SpeciesItem } from "@/lib/annotation-data";
+import {
+  formatCategoryLabel,
+  formatSpeciesLabel,
+  type AnnotationTemplate,
+  type DynamicChoices,
+  type QualityItem,
+  type SpeciesItem,
+} from "@/lib/annotation-data";
+import { QualityControl } from "./QualityControl";
 import type { AnnotationDraft, SessionAnnotation, SyncStatus } from "./types";
 
 const ZoneSelect = memo(function ZoneSelect({
@@ -34,6 +42,10 @@ interface AnnotationFormProps {
   skipReviewed: boolean;
   onSkipChange: (skip: boolean) => void;
   choices: DynamicChoices;
+  qualityOptions: readonly QualityItem[];
+  filteredTemplates: readonly AnnotationTemplate[];
+  targetSpecies: string;
+  onTargetSpeciesChange: (speciesCode: string) => void;
   categories: string[];
   speciesChoices: SpeciesItem[];
   selectedTemplate: string;
@@ -54,6 +66,8 @@ interface AnnotationFormProps {
   onCategoryChange: (category: string) => void;
   onSequenceStartTimeChange: (value: string) => void;
   onSequenceEndTimeChange: (value: string) => void;
+  onSaveFieldDefaults: () => void;
+  onResetFieldDefaults: () => void;
   onSaveAnnotation: () => void;
   onCancelEditAnnotation: () => void;
   onResetForm: () => void;
@@ -64,6 +78,10 @@ export function AnnotationForm({
   skipReviewed,
   onSkipChange,
   choices,
+  qualityOptions,
+  filteredTemplates,
+  targetSpecies,
+  onTargetSpeciesChange,
   categories,
   speciesChoices,
   selectedTemplate,
@@ -84,6 +102,8 @@ export function AnnotationForm({
   onCategoryChange,
   onSequenceStartTimeChange,
   onSequenceEndTimeChange,
+  onSaveFieldDefaults,
+  onResetFieldDefaults,
   onSaveAnnotation,
   onCancelEditAnnotation,
   onResetForm,
@@ -91,6 +111,7 @@ export function AnnotationForm({
   const [expanded, setExpanded] = useState(
     () => !draft.cameraUnit || !draft.cameraLocation || !draft.reviewerName || !draft.retrievalDate,
   );
+
   return (
     <aside className="annotation-panel" aria-label="Annotation details">
       <div className="panel-header">
@@ -172,9 +193,58 @@ export function AnnotationForm({
               ))}
             </datalist>
           </label>
+          <div className="defaults-actions" role="group" aria-label="Field defaults">
+            <button
+              type="button"
+              className="button viewer-control-btn"
+              onClick={onSaveFieldDefaults}
+              title="Save current Age, Banded, and Quality as defaults for this browser"
+            >
+              Save current defaults
+            </button>
+            <button
+              type="button"
+              className="button viewer-control-btn"
+              onClick={onResetFieldDefaults}
+            >
+              Reset defaults
+            </button>
+          </div>
         </div>
       </details>
+
       <div className="form-grid">
+        <div className="target-species-row">
+          <label>
+            Target species
+            <select
+              aria-label="Target species"
+              disabled={!!editingAnnotation}
+              value={targetSpecies}
+              onChange={(event) => onTargetSpeciesChange(event.currentTarget.value)}
+            >
+              <option value="">All species</option>
+              {choices.species.map((species) => (
+                <option key={species.species_code} value={species.species_code}>
+                  {formatSpeciesLabel(species)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {targetSpecies && (
+            <button
+              type="button"
+              className="button viewer-control-btn"
+              onClick={() => onTargetSpeciesChange("")}
+              title="Show all species and templates"
+            >
+              All
+            </button>
+          )}
+        </div>
+
+        <QualityControl options={qualityOptions} value={draft.quality} onChange={quality => onUpdateDraft({ quality })} />
+
         {recent.length > 0 && (
           <div className="recent-templates" role="group" aria-label="Recent templates">
             {recent.map((label) => (
@@ -194,15 +264,20 @@ export function AnnotationForm({
           Template
           <select value={selectedTemplate} onChange={(event) => onTemplateChange(event.currentTarget.value)}>
             <option value="">No template</option>
-            {choices.templates.map((template) => (
+            {filteredTemplates.map((template) => (
               <option key={template.label} value={template.label}>
                 {template.label}
               </option>
             ))}
           </select>
         </label>
+        {targetSpecies && filteredTemplates.length === 0 && (
+          <small className="template-empty-hint" role="status">
+            No templates for {targetSpecies}.
+          </small>
+        )}
 
-        <fieldset className="segmented-control">
+        {!targetSpecies && <fieldset className="segmented-control">
           <legend>Category</legend>
           {categories.map((category) => (
             <button
@@ -214,19 +289,20 @@ export function AnnotationForm({
               {formatCategoryLabel(category)}
             </button>
           ))}
-        </fieldset>
+        </fieldset>}
 
-        <label>
+        {!targetSpecies && <label>
           Species
-          <select value={draft.species} onChange={(event) => onUpdateDraft({ species: event.currentTarget.value })}>
+          <select disabled={draft.category === "empty"} value={draft.species} onChange={(event) => onUpdateDraft({ species: event.currentTarget.value })}>
             <option value="">Select</option>
+            {draft.category === "empty" && !speciesChoices.length && <option value={draft.species}>Empty</option>}
             {speciesChoices.map((species) => (
               <option key={species.species_code} value={species.species_code}>
                 {formatSpeciesLabel(species)}
               </option>
             ))}
           </select>
-        </label>
+        </label>}
 
         <div className="inline-fields">
           <label>
@@ -260,18 +336,6 @@ export function AnnotationForm({
             {choices.behaviors.map((behavior) => (
               <option key={behavior.name} value={behavior.name}>
                 {behavior.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Quality
-          <select value={draft.quality} onChange={(event) => onUpdateDraft({ quality: event.currentTarget.value })}>
-            <option value="">None</option>
-            {choices.qualities.map((item) => (
-              <option key={item.quality} value={item.quality}>
-                {item.quality}
               </option>
             ))}
           </select>

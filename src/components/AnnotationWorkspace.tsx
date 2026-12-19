@@ -8,18 +8,32 @@ import { fetchReviewedMarkers } from "@/lib/annotation-queries";
 import { CHOICE_TABLES, subscribeToDatabaseChanges } from "@/lib/realtime";
 import { logAuditEvent } from "@/lib/audit-logger";
 import {
+  buildQualityOptions,
   buildSpeciesCodeMap,
-  type AnnotationRecord,
   type DynamicChoices,
   fallbackChoices,
 } from "@/lib/annotation-data";
+import {
+  clearFieldDefaults,
+  DEFAULT_FIELD_RULES,
+  readFieldDefaults,
+  resolveFieldDefaults,
+  writeFieldDefaults,
+} from "@/lib/annotation-defaults";
 import { AppLogo } from "@/components/AppLogo";
 import { HelpDialog } from "@/components/HelpDialog";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AnnotationForm } from "@/components/workspace/AnnotationForm";
+import { BulkEmptyDialog } from "@/components/workspace/BulkEmptyDialog";
 import { ImageSourcePanel } from "@/components/workspace/ImageSourcePanel";
-import { readPreference, selectionSignature, SESSION_KEY, type ReviewSession } from "./workspace/session";
+import {
+  readPreference,
+  selectionSignature,
+  SESSION_KEY,
+  TARGET_SPECIES_KEY,
+  type ReviewSession,
+} from "./workspace/session";
 import { ProgressNotice, useReviewProgress } from "./ReviewProgress";
 import { FrameJump } from "@/components/workspace/FrameJump";
 import { ImageViewer } from "@/components/workspace/ImageViewer";
@@ -35,6 +49,8 @@ import {
   getMissingFields,
   isImageFile,
   isTypingTarget,
+  LOCAL_IMPORT_CHUNK_SIZE,
+  LOCAL_IMPORT_CHUNK_THRESHOLD,
   makeCsv,
   MAX_SYNCED_SESSION_ROWS,
   PENDING_DELETES_STORAGE_KEY,
@@ -48,6 +64,7 @@ import {
   writeStoredJson,
   type AnnotationDraft,
   type BeforeInstallPromptEvent,
+  type ImportProgress,
   type LocalImage,
   type PendingDelete,
   type SessionAnnotation,
@@ -56,7 +73,23 @@ import {
 } from "@/components/workspace/types";
 
 import { cameraZone, useCapture, timeWarning } from "@/lib/capture-time";
-import { hasBatch, coveredNames, indexFrames, sameBatch, type Marker } from "@/lib/review";
+import {
+  coveredNames,
+  findLatestReviewedResume,
+  findNearestUnreviewedIndex,
+  findNextUnreviewedAfterRange,
+  findNextUnreviewedIndex,
+  findPrevUnreviewedIndex,
+  hasBatch,
+  indexFrames,
+  resolveEmptySpecies,
+  sameBatch,
+  type Batch as MarkerBatch,
+  type EmptySequence,
+  type Marker,
+} from "@/lib/review";
+
+const UPSERT_BATCH_SIZE = 200;
 
 export function AnnotationWorkspace({
   onOpenDashboard,
@@ -86,14 +119,24 @@ export function AnnotationWorkspace({
   const [isPlaying, setIsPlaying] = useState(false);
   const [recent, setRecent] = useState(() => readPreference<string[]>("nest-recent", []));
   const [skipReviewed, setSkipReviewed] = useState(() => readPreference("nest-skip", false));
+  const [targetSpecies, setTargetSpecies] = useState(() => readPreference<string>(TARGET_SPECIES_KEY, ""));
+  const [fieldDefaults, setFieldDefaults] = useState(() => readFieldDefaults());
   const [selectedTemplate, setSelectedTemplate] = useState("");
-  const [draft, setDraft] = useState<AnnotationDraft>(() => readStoredDraft());
+  const [draft, setDraft] = useState<AnnotationDraft>(() => readStoredDraft(fieldDefaults));
   const [annotations, setAnnotations] = useState<SessionAnnotation[]>(() => readStoredAnnotations());
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>(() => readPendingDeletes());
   const [dbAnnotations, setDbAnnotations] = useState<Marker[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
   const [isFlushing, setIsFlushing] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isBulkEmptyOpen, setIsBulkEmptyOpen] = useState(false);
+  const [lastBulkEmpty, setLastBulkEmpty] = useState<SessionAnnotation[]>([]);
+  const [checkingBulk, setCheckingBulk] = useState(false);
+  const [bulkError, setBulkError] = useState("");
+  const [reviewLoadError, setReviewLoadError] = useState(false);
+  const [loadedBatch, setLoadedBatch] = useState<MarkerBatch | null>(null);
+  const markerRequest = useRef(0);
+  const [isRefreshingLatest, setIsRefreshingLatest] = useState(false);
 
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [syncMessage, setSyncMessage] = useState("");
@@ -102,12 +145,18 @@ export function AnnotationWorkspace({
   const [editingAnnotationId, setEditingAnnotationId] = useState<string | null>(null);
   const [synologyFolder, setSynologyFolder] = useState("");
   const [synologyLimit, setSynologyLimit] = useState(300);
+  const [nasError, setNasError] = useState("");
   const [isLoadingSynology, setIsLoadingSynology] = useState(false);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  const localImportTokenRef = useRef(0);
   const listing = useRef<AbortController | null>(null);
   const [nasTotal, setNasTotal] = useState(0);
   const [loadedFolder, setLoadedFolder] = useState("");
   const [interrupted, setInterrupted] = useState<number | null>(null);
-  useEffect(() => () => listing.current?.abort(), []);
+  useEffect(() => () => {
+    localImportTokenRef.current++;
+    listing.current?.abort();
+  }, []);
   const [choices, setChoices] = useState<DynamicChoices>(fallbackChoices);
   const objectUrlsRef = useRef<string[]>([]);
 
@@ -146,6 +195,7 @@ export function AnnotationWorkspace({
   );
   const progress = useReviewProgress();
   const decisions = progress?.decisions;
+  const refreshDecisions = progress?.refreshDecisions;
   const lastEmpty = useMemo(
     () =>
       decisions
@@ -153,14 +203,25 @@ export function AnnotationWorkspace({
         .sort((a, b) => b.created_at.localeCompare(a.created_at))[0],
     [batch, decisions, draft.reviewerName],
   );
-  const reviewedNames = useMemo(() => {
+  const allReviewRows = useMemo(() => {
     const rows = new Map(dbAnnotations.map((row) => [row.id, row]));
     for (const item of annotations) {
       if (item.syncState !== "synced" || !isOnline) rows.set(item.id, annotationToDbRow(item));
     }
     for (const item of pendingDeletes) rows.delete(item.id);
-    return coveredNames(frameNames, batch, [...rows.values(), ...(decisions ?? [])]);
-  }, [frameNames, batch, annotations, dbAnnotations, pendingDeletes, isOnline, decisions]);
+    return [...rows.values(), ...(decisions ?? [])];
+  }, [annotations, dbAnnotations, pendingDeletes, isOnline, decisions]);
+  const reviewedNames = useMemo(
+    () => coveredNames(frameNames, batch, allReviewRows),
+    [frameNames, batch, allReviewRows],
+  );
+  const unreviewedIndices = useMemo(() => {
+    const result: number[] = [];
+    for (let i = 0; i < images.length; i++) {
+      if (!reviewedNames.has(images[i].name)) result.push(i);
+    }
+    return result;
+  }, [images, reviewedNames]);
 
   useEffect(() => {
     let isMounted = true;
@@ -191,14 +252,21 @@ export function AnnotationWorkspace({
 
   useEffect(() => {
     let isMounted = true;
-    let latestRequest = 0;
+    ++markerRequest.current;
+    setLoadedBatch(null);
+    setReviewLoadError(false);
     if (!hasBatch(batch)) return;
     async function loadDbAnnotations() {
-      const request = ++latestRequest;
+      const request = ++markerRequest.current;
       try {
         const data = await fetchReviewedMarkers(batch);
-        if (isMounted && request === latestRequest) setDbAnnotations(data);
+        if (isMounted && request === markerRequest.current) {
+          setDbAnnotations(data);
+          setLoadedBatch(batch);
+          setReviewLoadError(false);
+        }
       } catch (err) {
+        if (isMounted && request === markerRequest.current) setReviewLoadError(true);
         console.error("Failed to load annotations from database:", err);
       }
     }
@@ -215,9 +283,30 @@ export function AnnotationWorkspace({
     };
   }, [batch, isOnline]);
 
-  const currentImage = images[currentIndex] ?? null;
+  const isUnreviewedAnchored = filter === "unreviewed" && !editingAnnotationId;
+  const noUnreviewed = isUnreviewedAnchored && unreviewedIndices.length === 0;
+  const currentImage = noUnreviewed ? null : images[currentIndex] ?? null;
+  const incompleteFolder = !!importProgress || interrupted !== null || (nasTotal > 0 && nasTotal !== images.length);
+  const coverageReady = loadedBatch === batch && !reviewLoadError && !progress?.loading && !progress?.error;
+  const partialRange = useMemo(() => {
+    const names = new Set(frameNames);
+    return allReviewRows.some(row => sameBatch(batch, row) && names.has(row.start_filename) !== names.has(row.end_filename));
+  }, [allReviewRows, batch, frameNames]);
+
+  // Apply the same boundary to direct jumps, restored sessions and realtime updates.
+  useEffect(() => {
+    if (!isUnreviewedAnchored || !images.length) return;
+    const next = findNearestUnreviewedIndex(unreviewedIndices, currentIndex);
+    if (next === null) setIsPlaying(false);
+    else if (next !== currentIndex) setCurrentIndex(next);
+  }, [isUnreviewedAnchored, images.length, currentIndex, unreviewedIndices]);
 
   const speciesByCode = useMemo(() => buildSpeciesCodeMap(choices.species), [choices.species]);
+  const qualityOptions = useMemo(() => buildQualityOptions(choices.qualities), [choices.qualities]);
+  const resolvedDefaults = useMemo(
+    () => resolveFieldDefaults(choices, fieldDefaults),
+    [choices, fieldDefaults],
+  );
 
   const templateByLabel = useMemo(() => {
     const map = new Map<string, (typeof choices.templates)[number]>();
@@ -226,6 +315,23 @@ export function AnnotationWorkspace({
     }
     return map;
   }, [choices.templates]);
+
+  const activeTargetSpecies = !editingAnnotationId && targetSpecies && speciesByCode.has(targetSpecies) ? targetSpecies : "";
+  const filteredTemplates = useMemo(
+    () =>
+      activeTargetSpecies
+        ? choices.templates.filter((template) => template.species === activeTargetSpecies)
+        : choices.templates,
+    [activeTargetSpecies, choices.templates],
+  );
+  const filteredTemplateLabels = useMemo(
+    () => new Set(filteredTemplates.map((template) => template.label)),
+    [filteredTemplates],
+  );
+  const recentVisible = useMemo(
+    () => recent.filter((label) => filteredTemplateLabels.has(label)),
+    [filteredTemplateLabels, recent],
+  );
 
   const categories = useMemo(() => {
     const present = new Set<string>();
@@ -241,22 +347,44 @@ export function AnnotationWorkspace({
   }, [choices.species]);
 
   useEffect(() => {
-    if (categories.length > 0 && !categories.includes(draft.category)) {
+    if (!editingAnnotationId && categories.length > 0 && !categories.includes(draft.category)) {
       setDraft((prev) => ({ ...prev, category: categories[0] }));
     }
-  }, [categories, draft.category]);
+  }, [categories, draft.category, editingAnnotationId]);
+
+  useEffect(() => {
+    if (!activeTargetSpecies || editingAnnotationId !== null) return;
+    const matched = speciesByCode.get(activeTargetSpecies);
+    if (!matched) return;
+    setDraft((prev) => {
+      if (prev.species === matched.species_code && prev.category === matched.category) return prev;
+      return { ...prev, species: matched.species_code, category: matched.category };
+    });
+  }, [activeTargetSpecies, draft.species, editingAnnotationId, speciesByCode]);
 
   const speciesChoices = useMemo(() => {
+    if (activeTargetSpecies) {
+      const matched = speciesByCode.get(activeTargetSpecies);
+      return matched ? [matched] : [];
+    }
     return choices.species.filter((s) => !draft.category || s.category === draft.category);
-  }, [choices.species, draft.category]);
+  }, [activeTargetSpecies, choices.species, draft.category, speciesByCode]);
 
   const missingFields = useMemo(() => getMissingFields(draft), [draft]);
   const hasMarkedRange = markedStartIndex !== null && markedEndIndex !== null;
-  const canSave = images.length > 0 && hasMarkedRange && missingFields.length === 0;
+  const crossesReviewed = isUnreviewedAnchored && hasMarkedRange &&
+    images.slice(markedStartIndex, markedEndIndex + 1).some(image => reviewedNames.has(image.name));
+  const canSave = !!currentImage && hasMarkedRange && !crossesReviewed && missingFields.length === 0;
   const editingAnnotation = useMemo(
     () => (editingAnnotationId === null ? null : (annotations.find((item) => item.id === editingAnnotationId) ?? null)),
     [annotations, editingAnnotationId],
   );
+  const canGoPrevious = isUnreviewedAnchored
+    ? findPrevUnreviewedIndex(unreviewedIndices, currentIndex) !== null
+    : currentIndex > 0;
+  const canGoNext = isUnreviewedAnchored
+    ? findNextUnreviewedIndex(unreviewedIndices, currentIndex) !== null
+    : images.length > 0 && currentIndex < images.length - 1;
   const canSubmitAnnotation = !readingTime && (editingAnnotation ? missingFields.length === 0 : canSave);
 
   const selectedRangeLabel = useMemo(() => {
@@ -337,12 +465,13 @@ export function AnnotationWorkspace({
 
   const signature = useMemo(() => selectionSignature(images), [images]);
   useEffect(() => {
-    if (!currentImage) return;
+    const sessionImage = images[currentIndex];
+    if (!sessionImage) return;
     const session: ReviewSession = {
       folder: loadedFolder,
-      source: currentImage.source,
+      source: sessionImage.source,
       current: currentIndex,
-      name: currentImage.name,
+      name: sessionImage.name,
       total: nasTotal || images.length,
       indexed: images.length,
       signature,
@@ -356,11 +485,12 @@ export function AnnotationWorkspace({
       draft,
       beforeEdit,
       template: selectedTemplate,
+      targetSpecies,
       editing: editingAnnotationId,
     };
     writeStoredJson(SESSION_KEY, session);
   }, [
-    currentImage,
+    images,
     loadedFolder,
     currentIndex,
     nasTotal,
@@ -376,6 +506,7 @@ export function AnnotationWorkspace({
     draft,
     beforeEdit,
     selectedTemplate,
+    targetSpecies,
     editingAnnotationId,
   ]);
 
@@ -389,6 +520,10 @@ export function AnnotationWorkspace({
     setIsSingleImage(session.single);
     setFilter(session.filter);
     setSelectedTemplate(session.template);
+    if (typeof session.targetSpecies === "string") {
+      setTargetSpecies(session.targetSpecies);
+      writeStoredJson(TARGET_SPECIES_KEY, session.targetSpecies);
+    }
     setEditingAnnotationId(session.editing);
     setBeforeEdit(session.beforeEdit ?? null);
     setSaved(null);
@@ -396,57 +531,133 @@ export function AnnotationWorkspace({
     setSyncMessage("Review resumed.");
   }, []);
 
+  const cancelImport = useCallback(() => {
+    localImportTokenRef.current++;
+    listing.current?.abort();
+    listing.current = null;
+    setIsLoadingSynology(false);
+    setImportProgress(null);
+    setSyncStatus("idle");
+    if (isLoadingSynology && images.length && nasTotal > images.length) setInterrupted(images.length);
+    setSyncMessage("Image import cancelled.");
+  }, [images.length, isLoadingSynology, nasTotal]);
+
   const replaceImages = useCallback(
     (files: File[], resume?: ReviewSession) => {
-      const sorted = files.filter(isImageFile).sort((a, b) => a.name.localeCompare(b.name));
-      if (resume && (sorted.length !== resume.total || selectionSignature(sorted) !== resume.signature)) {
-        setSyncStatus("error");
-        setSyncMessage("The files differ from your saved session. Select the original files to resume.");
-        return;
-      }
+      const token = ++localImportTokenRef.current;
       listing.current?.abort();
       setIsLoadingSynology(false);
-      setNasTotal(0);
-      setLoadedFolder("");
-      setInterrupted(null);
-      clearObjectUrls();
-      const nextImages = sorted.map((file, fileIndex) => {
-        const objectUrl = URL.createObjectURL(file);
-        objectUrlsRef.current.push(objectUrl);
-        return {
-          id: `${file.name}-${file.size}-${file.lastModified}-${fileIndex}`,
-          name: file.name,
-          url: objectUrl,
-          size: file.size,
-          file,
-          lastModified: file.lastModified,
-          source: "local" as const,
-        };
-      });
-
-      setImages(nextImages);
-      setCurrentIndex(0);
       setIsPlaying(false);
-      setIsSourceExpanded(nextImages.length === 0);
-      resetMarks();
-      setFilter("all");
-      setLoadedFolder("");
-      if (beforeEdit) setDraft(beforeEdit);
-      setBeforeEdit(null);
-      setEditingAnnotationId(null);
-      if (resume) restore(resume);
-      else if (nextImages.length) setSaved(null);
+
+      const finishReplace = (nextImages: LocalImage[], nextUrls: string[]) => {
+        clearObjectUrls();
+        setNasTotal(0);
+        setNasError("");
+        setInterrupted(null);
+        setLastBulkEmpty([]);
+        objectUrlsRef.current = nextUrls;
+        setImages(nextImages);
+        setCurrentIndex(0);
+        setIsPlaying(false);
+        setIsSourceExpanded(nextImages.length === 0);
+        resetMarks();
+        setFilter("all");
+        setLoadedFolder("");
+        if (beforeEdit) setDraft(beforeEdit);
+        setBeforeEdit(null);
+        setEditingAnnotationId(null);
+        if (resume) restore(resume);
+        else if (nextImages.length) setSaved(null);
+      };
+
+      const large = files.length > LOCAL_IMPORT_CHUNK_THRESHOLD;
+      const yieldForPaint = () => new Promise<void>(resolve => window.setTimeout(resolve, 0));
+      const cancelled = () => token !== localImportTokenRef.current || !isMountedRef.current;
+      setImportProgress(large ? {
+        source: "local", loaded: 0, total: files.length, label: "Reading local files…",
+      } : null);
+
+      void (async () => {
+        const nextUrls: string[] = [];
+        const nextImages: LocalImage[] = [];
+        try {
+          if (large) await yieldForPaint();
+          if (cancelled()) return;
+          const sorted = files.filter(isImageFile).sort((a, b) => a.name.localeCompare(b.name));
+          if (resume && (sorted.length !== resume.total || selectionSignature(sorted) !== resume.signature)) {
+            setSyncStatus("error");
+            setSyncMessage("The files differ from your saved session. Select the original files to resume.");
+            return;
+          }
+          for (let i = 0; i < sorted.length; i++) {
+            const file = sorted[i];
+            const url = URL.createObjectURL(file);
+            nextUrls.push(url);
+            nextImages.push({
+              id: `${file.name}-${file.size}-${file.lastModified}-${i}`,
+              name: file.name, url, size: file.size, file, lastModified: file.lastModified, source: "local",
+            });
+            if (large && nextImages.length % LOCAL_IMPORT_CHUNK_SIZE === 0) {
+              setImportProgress({
+                source: "local", loaded: nextImages.length, total: sorted.length, label: "Loading local images…",
+              });
+              await yieldForPaint();
+              if (cancelled()) {
+                nextUrls.forEach(url => URL.revokeObjectURL(url));
+                return;
+              }
+            }
+          }
+          finishReplace(nextImages, nextUrls);
+          if (large && !resume) {
+            setSyncStatus("success");
+            setSyncMessage(`Loaded ${nextImages.length.toLocaleString()} local images.`);
+          }
+        } catch {
+          nextUrls.forEach(url => URL.revokeObjectURL(url));
+          setSyncStatus("error");
+          setSyncMessage("Could not open the local files. Check the folder connection and retry.");
+        } finally {
+          if (token === localImportTokenRef.current && isMountedRef.current) {
+            setImportProgress(null);
+          }
+        }
+      })();
     },
     [beforeEdit, clearObjectUrls, resetMarks, restore],
   );
 
+  const handleFilterChange = useCallback(
+    (nextFilter: ReviewSession["filter"]) => {
+      setFilter(nextFilter);
+      if (nextFilter === "unreviewed" && images[currentIndex] && reviewedNames.has(images[currentIndex].name)) {
+        const nearest = findNearestUnreviewedIndex(unreviewedIndices, currentIndex);
+        if (nearest !== null) {
+          setIsPlaying(false);
+          setCurrentIndex(nearest);
+        }
+      }
+    },
+    [currentIndex, images, reviewedNames, unreviewedIndices],
+  );
+
   const goToPreviousImage = useCallback(() => {
-    setCurrentIndex((previousIndex) => Math.max(0, previousIndex - 1));
-  }, []);
+    setCurrentIndex((previousIndex) => {
+      if (filter === "unreviewed" && !editingAnnotationIdRef.current) {
+        return findPrevUnreviewedIndex(unreviewedIndices, previousIndex) ?? previousIndex;
+      }
+      return Math.max(0, previousIndex - 1);
+    });
+  }, [filter, unreviewedIndices]);
 
   const goToNextImage = useCallback(() => {
-    setCurrentIndex((previousIndex) => Math.max(0, Math.min(images.length - 1, previousIndex + 1)));
-  }, [images.length]);
+    setCurrentIndex((previousIndex) => {
+      if (filter === "unreviewed" && !editingAnnotationIdRef.current) {
+        return findNextUnreviewedIndex(unreviewedIndices, previousIndex) ?? previousIndex;
+      }
+      return Math.max(0, Math.min(images.length - 1, previousIndex + 1));
+    });
+  }, [filter, images.length, unreviewedIndices]);
 
   const markStart = useCallback(() => {
     if (!currentImage || isSingleImage) {
@@ -489,11 +700,20 @@ export function AnnotationWorkspace({
   const loadSynologyImages = useCallback(
     async (folder = synologyFolder, offset = 0, resume?: ReviewSession) => {
       const restoring: LocalImage[] = [];
+      localImportTokenRef.current++;
       listing.current?.abort();
       const controller = new AbortController();
       listing.current = controller;
+      setNasError("");
       setIsLoadingSynology(true);
       setInterrupted(null);
+      setIsPlaying(false);
+      setImportProgress({
+        source: "synology",
+        loaded: offset ? images.length : 0,
+        total: offset ? nasTotal : 0,
+        label: "Loading NAS images…",
+      });
       const seen = new Set(offset ? images.map((image) => image.path) : []);
       let expected = offset ? nasTotal : 0;
       try {
@@ -505,7 +725,7 @@ export function AnnotationWorkspace({
           const result = (await response.json()) as SynologyListResponse;
           if (controller.signal.aborted) return;
           if (!response.ok || !result.configured)
-            throw new Error(result.message || "Synology is unavailable. Check the server settings.");
+            throw new Error([result.message || "Synology is unavailable. Check the server settings.", ...(result.workarounds ?? [])].join(" "));
           const total = result.total ?? result.images.length;
           if (offset && total !== expected) throw new Error("Folder contents changed. Reload the folder.");
           expected = total;
@@ -521,6 +741,12 @@ export function AnnotationWorkspace({
           });
           if (result.nextOffset != null && result.nextOffset <= offset)
             throw new Error("NAS returned an incomplete page.");
+          setImportProgress({
+            source: "synology",
+            loaded: seen.size,
+            total,
+            label: "Loading NAS images…",
+          });
           if (resume) {
             restoring.push(...page);
             if (result.nextOffset == null) {
@@ -531,6 +757,7 @@ export function AnnotationWorkspace({
                 throw new Error("Folder contents changed. Load the folder as a new session.");
               }
               clearObjectUrls();
+              setLastBulkEmpty([]);
               setImages(restoring);
               setSynologyFolder(folder);
               setLoadedFolder(folder);
@@ -540,6 +767,7 @@ export function AnnotationWorkspace({
               restore(resume);
             }
           } else if (offset === 0) {
+            setLastBulkEmpty([]);
             setFilter("all");
             if (beforeEdit) setDraft(beforeEdit);
             setBeforeEdit(null);
@@ -567,17 +795,136 @@ export function AnnotationWorkspace({
         if (controller.signal.aborted) return;
         if (offset && !resume) setInterrupted(offset);
         setSyncStatus("error");
-        setSyncMessage(error instanceof Error ? error.message : "Could not load Synology images.");
+        const message = error instanceof Error && error.name !== "TimeoutError" && !(error instanceof SyntaxError)
+          ? error.message
+          : "Synology took too long to respond. Try a smaller page size, check the VPN or drag files from a mounted folder.";
+        setNasError(message);
+        setSyncMessage(message);
       } finally {
-        if (!controller.signal.aborted) setIsLoadingSynology(false);
+        if (!controller.signal.aborted) {
+          setIsLoadingSynology(false);
+          setImportProgress(null);
+        }
       }
     },
     [clearObjectUrls, resetMarks, synologyFolder, synologyLimit, images, nasTotal, restore, beforeEdit],
   );
 
+  const [resumeRequest, setResumeRequest] = useState<{ batch: MarkerBatch; first: LocalImage } | null>(null);
+  const [resumeMessage, setResumeMessage] = useState("");
+  const resumeFromLatestReviewed = useCallback(async () => {
+    if (!images.length || !hasBatch(batch) || isRefreshingLatest) return;
+    setIsPlaying(false);
+    setIsRefreshingLatest(true);
+    setResumeMessage("");
+    try {
+      if (isOnline) {
+        const request = ++markerRequest.current;
+        const fresh = await fetchReviewedMarkers(batch);
+        if (request !== markerRequest.current) {
+          setResumeMessage("Reviews changed during refresh. Try Resume latest again.");
+          return;
+        }
+        setDbAnnotations(fresh);
+        setLoadedBatch(batch);
+        setReviewLoadError(false);
+      }
+      setResumeRequest({ batch, first: images[0] });
+    } catch {
+      setReviewLoadError(true);
+      setResumeMessage("Could not refresh shared annotations. Check your connection and retry.");
+    } finally {
+      if (isMountedRef.current) setIsRefreshingLatest(false);
+    }
+  }, [batch, images, isOnline, isRefreshingLatest]);
+
+  useEffect(() => {
+    if (!resumeRequest) return;
+    if (resumeRequest.batch !== batch || images[0] !== resumeRequest.first || editingAnnotationId) {
+      setResumeRequest(null);
+      return;
+    }
+    const result = findLatestReviewedResume(images, batch, allReviewRows, zone);
+    if (isLoadingSynology && (result.status === "not_in_chunk" || result.status === "at_end")) return;
+    setResumeRequest(null);
+    const prefix = isOnline ? "" : "Offline, using local reviews. ";
+    if (result.status === "none") {
+      setResumeMessage(prefix + "No saved annotations found for this camera and retrieval yet.");
+      return;
+    }
+    if (result.status === "not_in_chunk") {
+      setResumeMessage(prefix + `Latest reviewed photo (${result.latestFilename}) is outside this selection. Load the folder containing it.`);
+      return;
+    }
+    if (result.status === "at_end") {
+      if (filter !== "unreviewed" && result.targetIndex !== null) setCurrentIndex(result.targetIndex);
+      setResumeMessage(prefix + `No frames after ${result.latestFilename} in this selection.`);
+      return;
+    }
+    let target = result.targetIndex!;
+    if (filter === "unreviewed") {
+      while (target < images.length && reviewedNames.has(images[target].name)) target++;
+      if (target >= images.length) {
+        setResumeMessage(prefix + "No later unreviewed frames in this selection.");
+        return;
+      }
+    }
+    resetMarks();
+    setCurrentIndex(target);
+    setResumeMessage(prefix + `Resumed at frame ${target + 1} (after ${result.latestFilename}).`);
+  }, [allReviewRows, batch, editingAnnotationId, filter, images, isLoadingSynology, isOnline, resetMarks, resumeRequest, reviewedNames, zone]);
+
+  useEffect(() => setResumeMessage(""), [batch, images[0]]);
+
   const updateDraft = useCallback((patch: Partial<AnnotationDraft>) => {
     setDraft((previousDraft) => ({ ...previousDraft, ...patch }));
   }, []);
+
+  const handleTargetSpeciesChange = useCallback(
+    (speciesCode: string) => {
+      if (editingAnnotationId) return;
+      setTargetSpecies(speciesCode);
+      writeStoredJson(TARGET_SPECIES_KEY, speciesCode);
+      if (!speciesCode) return;
+      const matched = speciesByCode.get(speciesCode);
+      setSelectedTemplate((prev) => {
+        const template = templateByLabel.get(prev);
+        return template && template.species === speciesCode ? prev : "";
+      });
+      if (matched) {
+        setDraft((prev) => ({
+          ...prev,
+          ...(prev.species !== speciesCode ? { behavior: "", age: resolvedDefaults.age, banded: resolvedDefaults.banded } : {}),
+          category: matched.category,
+          species: matched.species_code,
+        }));
+      }
+    },
+    [editingAnnotationId, resolvedDefaults, speciesByCode, templateByLabel],
+  );
+
+  const handleSaveFieldDefaults = useCallback(() => {
+    const next = {
+      banded: draft.banded || DEFAULT_FIELD_RULES.banded,
+      age: draft.age,
+      quality: draft.quality,
+    };
+    setFieldDefaults(next);
+    writeFieldDefaults(next);
+    setSyncStatus("success");
+    setSyncMessage("Saved field defaults for this browser.");
+  }, [draft.age, draft.banded, draft.quality]);
+
+  const handleResetFieldDefaults = useCallback(() => {
+    clearFieldDefaults();
+    setFieldDefaults({ ...DEFAULT_FIELD_RULES });
+    if (!editingAnnotationId) {
+      setSelectedTemplate("");
+      updateDraft(resolveFieldDefaults(choices));
+    }
+    setSyncStatus("idle");
+    setSyncMessage("Reset field defaults (Banded: no).");
+  }, [choices, editingAnnotationId, updateDraft]);
 
   const handleCategoryChange = useCallback(
     (category: string) => {
@@ -672,79 +1019,109 @@ export function AnnotationWorkspace({
         setAnnotations(nextSyncing);
 
         try {
-          const { error } = await supabase.from("annotations").upsert(
-            snapshots.map((snap) => snap.payload),
-            { onConflict: "id" },
-          );
-          if (error) {
-            throw new Error(error.message || "Supabase sync failed.");
-          }
-
-          for (const snap of snapshots) {
-            inFlightUpsertIdsRef.current.delete(snap.id);
-          }
-
-          const updatedAnnotations = pruneSyncedAnnotations(
-            annotationsRef.current.map((item) => {
-              const snap = snapshotById.get(item.id);
-              if (!snap) return item;
-              if (item.revision !== snap.revision) {
-                needsAnotherPassRef.current = true;
-                return { ...item, hasSynced: true, syncError: undefined };
+          let chunkFailed = false;
+          for (let start = 0; start < snapshots.length; start += UPSERT_BATCH_SIZE) {
+            const chunk = snapshots.slice(start, start + UPSERT_BATCH_SIZE);
+            try {
+              const { error } = await supabase.from("annotations").upsert(
+                chunk.map((snap) => snap.payload),
+                { onConflict: "id" },
+              );
+              if (error) {
+                throw new Error(error.message || "Supabase sync failed.");
               }
-              return { ...item, syncState: "synced" as const, hasSynced: true, syncError: undefined };
-            }),
-            editingAnnotationIdRef.current,
-          );
-          annotationsRef.current = updatedAnnotations;
-          if (isMountedRef.current) {
-            setAnnotations(updatedAnnotations);
-            setDbAnnotations((prev) => {
-              const deletedIds = new Set(pendingDeletesRef.current.map((item) => item.id));
-              const nextById = new Map(prev.map((row) => [row.id, row]));
-              for (const snap of snapshots) {
-                if (!deletedIds.has(snap.id)) {
-                  nextById.set(snap.id, annotationToDbRow(snap.record));
-                }
+              for (const snap of chunk) {
+                inFlightUpsertIdsRef.current.delete(snap.id);
               }
-              return Array.from(nextById.values());
-            });
-          }
+              const chunkMap = new Map(chunk.map((snap) => [snap.id, snap]));
+              const updatedAnnotations = pruneSyncedAnnotations(
+                annotationsRef.current.map((item) => {
+                  const snap = chunkMap.get(item.id);
+                  if (!snap) return item;
+                  if (item.revision !== snap.revision) {
+                    needsAnotherPassRef.current = true;
+                    return { ...item, hasSynced: true, syncError: undefined };
+                  }
+                  return { ...item, syncState: "synced" as const, hasSynced: true, syncError: undefined };
+                }),
+                editingAnnotationIdRef.current,
+              );
+              annotationsRef.current = updatedAnnotations;
+              if (isMountedRef.current) {
+                setAnnotations(updatedAnnotations);
+                setDbAnnotations((prev) => {
+                  const deletedIds = new Set(pendingDeletesRef.current.map((item) => item.id));
+                  const nextById = new Map(prev.map((row) => [row.id, row]));
+                  for (const snap of chunk) {
+                    if (!deletedIds.has(snap.id)) {
+                      nextById.set(snap.id, annotationToDbRow(snap.record));
+                    }
+                  }
+                  return Array.from(nextById.values());
+                });
+              }
 
-          const creates = snapshots.filter((snap) => !snap.hasSynced);
-          const updates = snapshots.filter((snap) => snap.hasSynced);
-          if (creates.length === 1) {
-            didCreate = true;
-            const single = creates[0];
-            void logAuditEvent({
-              table_name: "annotations",
-              action: "CREATE",
-              record_id: single.id,
-              user_name: single.record["Reviewer Name"] || "Unknown",
-              new_data: single.payload,
-              summary: `Added annotation ${single.record["Start Filename"]} to ${single.record["End Filename"]} (${single.record["Camera Location"] || "Unknown"})`,
-            });
-          } else if (creates.length > 1) {
-            didCreate = true;
-            void logAuditEvent({
-              table_name: "annotations",
-              action: "CREATE",
-              user_name: creates[0].record["Reviewer Name"] || "Unknown",
-              new_data: { count: creates.length, sample: creates[0].payload },
-              summary: `Synced ${creates.length} annotation(s) for location ${creates[0].record["Camera Location"] || "Unknown"}`,
-            });
-          }
+              const creates = chunk.filter((snap) => !snap.hasSynced);
+              const updates = chunk.filter((snap) => snap.hasSynced);
+              if (creates.length === 1) {
+                didCreate = true;
+                const single = creates[0];
+                void logAuditEvent({
+                  table_name: "annotations",
+                  action: "CREATE",
+                  record_id: single.id,
+                  user_name: single.record["Reviewer Name"] || "Unknown",
+                  new_data: single.payload,
+                  summary: `Added annotation ${single.record["Start Filename"]} to ${single.record["End Filename"]} (${single.record["Camera Location"] || "Unknown"})`,
+                });
+              } else if (creates.length > 1) {
+                didCreate = true;
+                void logAuditEvent({
+                  table_name: "annotations",
+                  action: "CREATE",
+                  user_name: creates[0].record["Reviewer Name"] || "Unknown",
+                  new_data: { count: creates.length, sample: creates[0].payload },
+                  summary: `Synced ${creates.length} annotation(s) for location ${creates[0].record["Camera Location"] || "Unknown"}`,
+                });
+              }
 
-          for (const upd of updates) {
-            didUpdate = true;
-            void logAuditEvent({
-              table_name: "annotations",
-              action: "UPDATE",
-              record_id: upd.id,
-              user_name: upd.record["Reviewer Name"] || "Unknown",
-              new_data: upd.payload,
-              summary: `Updated annotation ${upd.record["Start Filename"]} to ${upd.record["End Filename"]}`,
-            });
+              for (const upd of updates) {
+                didUpdate = true;
+                void logAuditEvent({
+                  table_name: "annotations",
+                  action: "UPDATE",
+                  record_id: upd.id,
+                  user_name: upd.record["Reviewer Name"] || "Unknown",
+                  new_data: upd.payload,
+                  summary: `Updated annotation ${upd.record["Start Filename"]} to ${upd.record["End Filename"]}`,
+                });
+              }
+            } catch (err) {
+              chunkFailed = true;
+              passHadError = true;
+              for (const snap of chunk) {
+                inFlightUpsertIdsRef.current.delete(snap.id);
+              }
+              const chunkMap = new Map(chunk.map((snap) => [snap.id, snap]));
+              const message = err instanceof Error ? err.message : "Supabase sync failed.";
+              const errored = annotationsRef.current.map((item) => {
+                const snap = chunkMap.get(item.id);
+                return snap && item.revision === snap.revision
+                  ? { ...item, syncState: "error" as const, syncError: message }
+                  : item;
+              });
+              annotationsRef.current = errored;
+              if (isMountedRef.current) {
+                setAnnotations(errored);
+                setSyncStatus("error");
+                setSyncMessage(`Saved locally — sync failed: ${message}`);
+              }
+            }
+          }
+          if (chunkFailed) {
+            for (const snap of snapshots) {
+              inFlightUpsertIdsRef.current.delete(snap.id);
+            }
           }
         } catch (err) {
           passHadError = true;
@@ -771,34 +1148,41 @@ export function AnnotationWorkspace({
         (item) => item.syncState === "pending" || (options?.force && item.syncState === "error"),
       );
 
-      for (const del of deletesToRun) {
+      // Bound URL length while undoing many Empty sequences.
+      for (let start = 0; start < deletesToRun.length; start += 100) {
+        const chunk = deletesToRun.slice(start, start + 100);
+        const ids = new Set(chunk.map(item => item.id));
+        const del = chunk[0];
         try {
-          const { error } = await supabase.from("annotations").delete().eq("id", del.id);
+          const query = supabase.from("annotations").delete();
+          const { error } = await (chunk.length === 1 ? query.eq("id", del.id) : query.in("id", [...ids]));
           if (error) {
             throw new Error(error.message || "Could not delete annotation from Supabase.");
           }
 
           didDelete = true;
-          const remaining = pendingDeletesRef.current.filter((item) => item.id !== del.id);
+          const remaining = pendingDeletesRef.current.filter((item) => !ids.has(item.id));
           pendingDeletesRef.current = remaining;
           if (isMountedRef.current) {
             setPendingDeletes(remaining);
-            setDbAnnotations((prev) => prev.filter((row) => row.id !== del.id));
+            setDbAnnotations((prev) => prev.filter((row) => !ids.has(row.id)));
           }
 
           void logAuditEvent({
             table_name: "annotations",
             action: "DELETE",
-            record_id: del.id,
+            record_id: chunk.length === 1 ? del.id : null,
             user_name: del.reviewerName || "Unknown",
-            old_data: del.oldData,
-            summary: `Deleted annotation ${del.startFilename} to ${del.endFilename}`,
+            old_data: chunk.length === 1 ? del.oldData : { rows: chunk.map(item => item.oldData) },
+            summary: chunk.length === 1
+              ? `Deleted annotation ${del.startFilename} to ${del.endFilename}`
+              : `Deleted ${chunk.length} annotations`,
           });
         } catch (err) {
           passHadError = true;
           const message = err instanceof Error ? err.message : "Delete sync failed.";
           const updatedDeletes = pendingDeletesRef.current.map((item) =>
-            item.id === del.id ? { ...item, syncState: "error" as const, syncError: message } : item,
+            ids.has(item.id) ? { ...item, syncState: "error" as const, syncError: message } : item,
           );
           pendingDeletesRef.current = updatedDeletes;
           if (isMountedRef.current) {
@@ -850,7 +1234,7 @@ export function AnnotationWorkspace({
   }, [flushSyncQueue]);
 
   useEffect(() => {
-    if (!isOnline || isFlushingRef.current) return;
+    if (!isOnline) return;
     if (pendingUpsertCount > 0 || pendingDeleteCount > 0) {
       void flushSyncQueue();
     }
@@ -954,6 +1338,7 @@ export function AnnotationWorkspace({
       Notes: draft.notes,
     };
 
+    if (isEdit) setLastBulkEmpty(previous => previous.filter(item => item.id !== record.id));
     const nextAnnotations = isEdit
       ? annotationsRef.current.map((annotation) => (annotation.id === record.id ? record : annotation))
       : [...annotationsRef.current, record];
@@ -970,29 +1355,44 @@ export function AnnotationWorkspace({
 
     setEditingAnnotationId(null);
     setSelectedTemplate("");
-    if (beforeEdit) setDraft(beforeEdit);
-    else updateDraft({ notes: "", quality: "" });
+    if (beforeEdit) {
+      setDraft(beforeEdit);
+    } else {
+      const targetMatched = activeTargetSpecies ? speciesByCode.get(activeTargetSpecies) : undefined;
+      updateDraft({
+        notes: "",
+        banded: resolvedDefaults.banded,
+        age: resolvedDefaults.age,
+        ...(targetMatched ? { species: targetMatched.species_code, category: targetMatched.category } : {}),
+      });
+    }
     setBeforeEdit(null);
     resetMarks();
     if (markedEndIndex !== null && images.length) {
       setIsPlaying(false);
-      let next = Math.min(images.length - 1, markedEndIndex + 1);
-      if (skipReviewed && !isEdit && markedStartIndex !== null) {
-        next = markedEndIndex;
-        for (let step = 1; step <= images.length; step++) {
-          const index = (markedEndIndex + step) % images.length;
-          if ((index < markedStartIndex || index > markedEndIndex) && !reviewedNames.has(images[index].name)) {
-            next = index;
-            break;
-          }
+      if (!isEdit && markedStartIndex !== null && (filter === "unreviewed" || skipReviewed)) {
+        const nextReviewed = new Set(reviewedNames);
+        const minBound = Math.min(markedStartIndex, markedEndIndex);
+        const maxBound = Math.max(markedStartIndex, markedEndIndex);
+        for (let i = minBound; i <= maxBound; i++) nextReviewed.add(images[i].name);
+        const next = findNextUnreviewedAfterRange(images, nextReviewed, markedStartIndex, markedEndIndex, {
+          wrap: filter !== "unreviewed",
+        });
+        if (next !== null) {
+          setCurrentIndex(next);
+        } else {
+          setSyncMessage("All loaded frames have been reviewed.");
         }
+      } else {
+        setCurrentIndex(Math.min(images.length - 1, markedEndIndex + 1));
       }
-      setCurrentIndex(next);
     }
   }, [
+    activeTargetSpecies,
     annotations,
     beforeEdit,
     duplicateNames,
+    filter,
     skipReviewed,
     reviewedNames,
     canSubmitAnnotation,
@@ -1007,6 +1407,8 @@ export function AnnotationWorkspace({
     resetMarks,
     sequenceEndTime,
     sequenceStartTime,
+    resolvedDefaults,
+    speciesByCode,
     updateDraft,
   ]);
 
@@ -1049,6 +1451,7 @@ export function AnnotationWorkspace({
   const deleteAnnotation = useCallback(
     (id: string) => {
       const target = annotationsRef.current.find((item) => item.id === id);
+      setLastBulkEmpty(previous => previous.filter(item => item.id !== id));
       const nextAnnotations = annotationsRef.current.filter((item) => item.id !== id);
       annotationsRef.current = nextAnnotations;
       setAnnotations(nextAnnotations);
@@ -1122,10 +1525,142 @@ export function AnnotationWorkspace({
       return;
     setIsPlaying(false);
     resetMarks();
-    setCurrentIndex(Math.min(end + 1, images.length - 1));
+    if (filter === "unreviewed" || skipReviewed) {
+      const nextReviewed = new Set(reviewedNames);
+      for (let i = start; i <= end; i++) nextReviewed.add(images[i].name);
+      const next = findNextUnreviewedAfterRange(images, nextReviewed, start, end, {
+        wrap: filter !== "unreviewed",
+      });
+      if (next !== null) setCurrentIndex(next);
+    } else {
+      setCurrentIndex(Math.min(end + 1, images.length - 1));
+    }
     setSyncStatus("success");
     setSyncMessage("Recorded no activity for " + (end - start + 1) + " frame(s).");
   }
+
+  const handleBulkEmptyConfirm = useCallback(
+    async (sequences: EmptySequence[], options: { quality: string; notes: string; gapMinutes: number }) => {
+      if (!isOnline || !sequences.length || !hasBatch(batch) || !draft.reviewerName.trim() || checkingBulk || incompleteFolder) return;
+      setCheckingBulk(true);
+      setBulkError("");
+      try {
+        // The preview can stay open while other reviewers work. Recheck the
+        // batch before creating records, including pending changes on this device.
+        const request = ++markerRequest.current;
+        const [fresh, freshDecisions] = await Promise.all([fetchReviewedMarkers(batch), refreshDecisions?.()]);
+        if (!isMountedRef.current) return;
+        if (request !== markerRequest.current) {
+          setBulkError("Reviews changed. Check the updated preview and try again.");
+          return;
+        }
+        setDbAnnotations(fresh);
+        setLoadedBatch(batch);
+        setReviewLoadError(false);
+        const rows = new Map(fresh.map(row => [row.id, row]));
+        for (const item of annotationsRef.current) {
+          if (item.syncState !== "synced") rows.set(item.id, annotationToDbRow(item));
+        }
+        for (const item of pendingDeletesRef.current) rows.delete(item.id);
+        const combined = [...rows.values(), ...(freshDecisions ?? [])];
+        const names = new Set(frameNames);
+        if (combined.some(row => sameBatch(batch, row) && names.has(row.start_filename) !== names.has(row.end_filename))) {
+          setBulkError("A saved range extends beyond this selection. Load the complete folder first.");
+          return;
+        }
+        const refreshed = coveredNames(frameNames, batch, combined);
+        if (refreshed.size !== reviewedNames.size || [...refreshed].some(name => !reviewedNames.has(name))) {
+          setBulkError("Reviews changed. Check the updated preview and try again.");
+          return;
+        }
+      } catch {
+        setBulkError("Could not verify shared reviews. Check your connection and try again.");
+        return;
+      } finally {
+        setCheckingBulk(false);
+      }
+      const { category, speciesCode } = resolveEmptySpecies(choices.species);
+      const noteText = options.notes.trim();
+      const created: SessionAnnotation[] = sequences.map((seq) => ({
+        id: createUuid(),
+        syncState: "pending",
+        hasSynced: false,
+        revision: 1,
+        "Start Filename": seq.startFilename,
+        "End Filename": seq.endFilename,
+        "Camera Location": draft.cameraLocation,
+        "Camera Unit": draft.cameraUnit,
+        "Retrieval Date": draft.retrievalDate,
+        Category: category,
+        Species: speciesCode,
+        Age: "",
+        Banded: "",
+        Behavior: "",
+        Quality: options.quality,
+        "Sequence Start Time": seq.startTime,
+        "Sequence End Time": seq.endTime,
+        "Is Single Image": String(seq.isSingleImage),
+        "Reviewer Name": draft.reviewerName,
+        Notes: noteText,
+      }));
+      const nextAnnotations = [...annotationsRef.current, ...created];
+      if (!writeStoredJson(ANNOTATIONS_STORAGE_KEY, nextAnnotations)) {
+        setBulkError("Not enough local storage. Free space or select fewer images and retry. No changes were made.");
+        return;
+      }
+      annotationsRef.current = nextAnnotations;
+      setAnnotations(nextAnnotations);
+      setLastBulkEmpty(created);
+      setIsBulkEmptyOpen(false);
+      setIsPlaying(false);
+      resetMarks();
+      const totalFrames = sequences.reduce((sum, seq) => sum + seq.count, 0);
+      setSyncStatus("syncing");
+      setSyncMessage(`Tagged ${totalFrames} frame(s) in ${created.length} Empty sequence(s) — syncing…`);
+    },
+    [batch, checkingBulk, choices.species, refreshDecisions, draft, frameNames, incompleteFolder, isOnline, resetMarks, reviewedNames],
+  );
+
+  const undoBulkEmpty = useCallback(() => {
+    if (!lastBulkEmpty.length) return;
+    // Synced rows leave the session table after 50 entries. Retain the original
+    // bulk records so undo also deletes those pruned rows from the database.
+    const ids = new Set(lastBulkEmpty.map(item => item.id));
+    const local = new Map(annotationsRef.current.map(item => [item.id, item]));
+    const removed = lastBulkEmpty.map(item => local.get(item.id) ?? { ...item, hasSynced: true });
+    const remaining = annotationsRef.current.filter((item) => !ids.has(item.id));
+    annotationsRef.current = remaining;
+    setAnnotations(remaining);
+    setLastBulkEmpty([]);
+
+    if (editingAnnotationIdRef.current && ids.has(editingAnnotationIdRef.current)) {
+      cancelEditAnnotation();
+    }
+
+    const syncedToDelete = removed.filter((item) => item.hasSynced || inFlightUpsertIdsRef.current.has(item.id));
+    if (syncedToDelete.length) {
+      const existingIds = new Set(pendingDeletesRef.current.map((item) => item.id));
+      const addedDeletes: PendingDelete[] = syncedToDelete
+        .filter((item) => !existingIds.has(item.id))
+        .map((item) => ({
+          id: item.id,
+          startFilename: item["Start Filename"],
+          endFilename: item["End Filename"],
+          reviewerName: item["Reviewer Name"],
+          oldData: annotationToDbRow(item),
+          syncState: "pending",
+        }));
+      const nextDeletes = [...pendingDeletesRef.current, ...addedDeletes];
+      pendingDeletesRef.current = nextDeletes;
+      setPendingDeletes(nextDeletes);
+      const removedIds = new Set(syncedToDelete.map((item) => item.id));
+      setDbAnnotations((prev) => prev.filter((row) => !removedIds.has(row.id)));
+      if (isFlushingRef.current) needsAnotherPassRef.current = true;
+    }
+
+    setSyncStatus("success");
+    setSyncMessage(`Removed ${removed.length} bulk-tagged Empty sequence(s).`);
+  }, [cancelEditAnnotation, lastBulkEmpty]);
 
   const undoLastAnnotation = useCallback(() => {
     const list = annotationsRef.current;
@@ -1140,18 +1675,19 @@ export function AnnotationWorkspace({
     setBeforeEdit(null);
     resetMarks();
     setSelectedTemplate("");
+    const targetMatched = activeTargetSpecies ? speciesByCode.get(activeTargetSpecies) : undefined;
     updateDraft({
-      species: "",
-      age: "",
-      banded: "",
+      ...(targetMatched ? { category: targetMatched.category, species: targetMatched.species_code } : { species: "" }),
+      age: resolvedDefaults.age,
+      banded: resolvedDefaults.banded,
       behavior: "",
-      quality: "",
+      quality: resolvedDefaults.quality,
       notes: "",
     });
     setEditingAnnotationId(null);
     setSyncStatus("idle");
     setSyncMessage("Form fields cleared.");
-  }, [beforeEdit, resetMarks, updateDraft]);
+  }, [activeTargetSpecies, beforeEdit, resetMarks, resolvedDefaults, speciesByCode, updateDraft]);
 
   const exportLocalCsv = useCallback(() => {
     if (!annotations.length) {
@@ -1178,13 +1714,17 @@ export function AnnotationWorkspace({
       return;
     }
 
+    localImportTokenRef.current++;
     listing.current?.abort();
     setIsLoadingSynology(false);
+    setNasError("");
+    setImportProgress(null);
     setNasTotal(0);
     setInterrupted(null);
     clearObjectUrls();
     setImages([]);
     setSaved(null);
+    setLastBulkEmpty([]);
     localStorage.removeItem(SESSION_KEY);
     setCurrentIndex(0);
     setIsPlaying(false);
@@ -1194,11 +1734,11 @@ export function AnnotationWorkspace({
     setEditingAnnotationId(null);
     setSelectedTemplate("");
     setBeforeEdit(null);
-    setDraft(createDefaultDraft());
+    setDraft(createDefaultDraft(resolvedDefaults));
     resetMarks();
     setSyncStatus("idle");
     setSyncMessage("");
-  }, [clearObjectUrls, resetMarks]);
+  }, [clearObjectUrls, resetMarks, resolvedDefaults]);
 
   const installApp = useCallback(async () => {
     if (!installPrompt) {
@@ -1237,7 +1777,7 @@ export function AnnotationWorkspace({
   // Preserve exact power-user keyboard shortcuts (←, →, S, E, I).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!active || isHelpOpen) {
+      if (!active || isHelpOpen || isBulkEmptyOpen) {
         return;
       }
 
@@ -1288,6 +1828,7 @@ export function AnnotationWorkspace({
     saveAnnotation,
     goToNextImage,
     goToPreviousImage,
+    isBulkEmptyOpen,
     isHelpOpen,
     markEnd,
     markStart,
@@ -1459,12 +2000,40 @@ export function AnnotationWorkspace({
               onSynologyLimitChange={setSynologyLimit}
               isLoadingSynology={isLoadingSynology}
               onLoadSynologyImages={() => void loadSynologyImages()}
+              importProgress={importProgress}
             />
+
+            {nasError && <div className="form-alert" role="alert">{nasError}</div>}
+            {importProgress && (
+              <div className="import-progress-banner" role="status" aria-live="polite">
+                <progress aria-label={importProgress.label} className="loading-spinner loading-spinner--sm" />
+                <div className="import-progress-details">
+                  <strong>{importProgress.label}</strong>
+                  <span>
+                    {importProgress.total > 0
+                      ? `${importProgress.loaded.toLocaleString()} of ${importProgress.total.toLocaleString()} images`
+                      : `Indexed ${importProgress.loaded.toLocaleString()} images…`}
+                  </span>
+                  {importProgress.total > 0 ? (
+                    <progress
+                      aria-label="Import progress"
+                      value={importProgress.loaded}
+                      max={importProgress.total}
+                    />
+                  ) : (
+                    <progress aria-label="Import progress" />
+                  )}
+                </div>
+                <button className="button viewer-control-btn" type="button" onClick={cancelImport}>
+                  Cancel
+                </button>
+              </div>
+            )}
 
             {images.length > 0 && (
               <div className="review-navigation">
                 <strong>
-                  Frame {currentIndex + 1} of {nasTotal || images.length}
+                  {noUnreviewed ? "Review complete" : `Frame ${currentIndex + 1} of ${nasTotal || images.length}`}
                 </strong>
                 <progress aria-label="Review coverage" value={reviewedNames.size} max={nasTotal || images.length} />
                 <span>{reviewedNames.size} reviewed</span>
@@ -1475,6 +2044,18 @@ export function AnnotationWorkspace({
                     Retry indexing
                   </button>
                 )}
+                <button
+                  className="button viewer-control-btn"
+                  type="button"
+                  onClick={() => void resumeFromLatestReviewed()}
+                  disabled={!hasBatch(batch) || isRefreshingLatest || !!resumeRequest || !!editingAnnotation || duplicateNames.size > 0}
+                  aria-label="Resume from latest reviewed photo"
+                  title="Refresh saved annotations and jump to the frame after the latest reviewed photo"
+                >
+                  <RefreshCw size={14} className={isRefreshingLatest ? "sync-spin" : undefined} aria-hidden="true" />
+                  {resumeRequest ? "Waiting for frames…" : "Resume latest"}
+                </button>
+                {resumeMessage && <span role="status">{resumeMessage}</span>}
                 <FrameJump
                   images={images}
                   zone={zone}
@@ -1485,19 +2066,21 @@ export function AnnotationWorkspace({
                 />
               </div>
             )}
-            {progress && images.length > 0 && (
+            {images.length > 0 && (
               <div className="review-actions">
-                <button
-                  className="button"
-                  onClick={markEmpty}
-                  disabled={
-                    !!editingAnnotation || duplicateNames.size > 0 || !hasBatch(batch) || !draft.reviewerName.trim()
-                  }
-                  title="Complete session details to record an empty frame or marked range"
-                >
-                  No activity
-                </button>
-                {lastEmpty && (
+                {progress && (
+                  <button
+                    className="button"
+                    onClick={markEmpty}
+                    disabled={
+                      !currentImage || !!editingAnnotation || duplicateNames.size > 0 || !hasBatch(batch) || !draft.reviewerName.trim()
+                    }
+                    title="Complete session details to record an empty frame or marked range"
+                  >
+                    No activity
+                  </button>
+                )}
+                {progress && lastEmpty && (
                   <button
                     className="button"
                     title={lastEmpty.start_filename + " – " + lastEmpty.end_filename}
@@ -1508,51 +2091,83 @@ export function AnnotationWorkspace({
                 )}
                 <button
                   className="button"
+                  type="button"
+                  onClick={() => {
+                    setBulkError("");
+                    setIsPlaying(false);
+                    setIsBulkEmptyOpen(true);
+                  }}
                   disabled={
+                    !coverageReady || incompleteFolder || partialRange || !isOnline ||
+                    unreviewedIndices.length === 0 ||
                     !!editingAnnotation ||
-                    isLoadingSynology ||
-                    interrupted !== null ||
                     duplicateNames.size > 0 ||
                     !hasBatch(batch) ||
-                    !draft.reviewerName.trim() ||
-                    (nasTotal > 0 && images.length !== nasTotal)
+                    !draft.reviewerName.trim()
                   }
-                  title="Confirm the complete set of frames for the progress dashboard"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Use these " +
-                          images.length +
-                          " files as the COMPLETE inventory for " +
-                          draft.cameraLocation +
-                          " / " +
-                          draft.cameraUnit +
-                          " / " +
-                          draft.retrievalDate +
-                          "? This replaces the previous list. Only filenames are shared.",
-                      )
-                    ) {
-                      if (
-                        progress.change({
-                          table: "review_inventories",
-                          row: {
-                            ...batch,
-                            filenames: frameNames,
-                            reviewer_name: draft.reviewerName,
-                            updated_at: new Date().toISOString(),
-                          },
-                        })
-                      ) {
-                        setSyncStatus("success");
-                        setSyncMessage("Inventory recorded for the progress dashboard.");
-                      }
-                    }
-                  }}
+                  title={!isOnline || !coverageReady
+                    ? "Connect and load shared reviews before bulk tagging"
+                    : "Group all remaining unreviewed frames into Empty sequences by time gap"}
                 >
-                  Set inventory
+                  Bulk tag empty ({unreviewedIndices.length})
                 </button>
+                {lastBulkEmpty.length > 0 && (
+                  <button className="button" type="button" onClick={undoBulkEmpty}>
+                    Undo bulk empty
+                  </button>
+                )}
+                {progress && (
+                  <button
+                    className="button"
+                    disabled={
+                      !!editingAnnotation ||
+                      isLoadingSynology ||
+                      interrupted !== null ||
+                      duplicateNames.size > 0 ||
+                      !hasBatch(batch) ||
+                      !draft.reviewerName.trim() ||
+                      (nasTotal > 0 && images.length !== nasTotal)
+                    }
+                    title="Confirm the complete set of frames for the progress dashboard"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Use these " +
+                            images.length +
+                            " files as the COMPLETE inventory for " +
+                            draft.cameraLocation +
+                            " / " +
+                            draft.cameraUnit +
+                            " / " +
+                            draft.retrievalDate +
+                            "? This replaces the previous list. Only filenames are shared.",
+                        )
+                      ) {
+                        if (
+                          progress.change({
+                            table: "review_inventories",
+                            row: {
+                              ...batch,
+                              filenames: frameNames,
+                              reviewer_name: draft.reviewerName,
+                              updated_at: new Date().toISOString(),
+                            },
+                          })
+                        ) {
+                          setSyncStatus("success");
+                          setSyncMessage("Inventory recorded for the progress dashboard.");
+                        }
+                      }
+                    }}
+                  >
+                    Set inventory
+                  </button>
+                )}
               </div>
             )}
+            {crossesReviewed && <div role="alert" className="form-alert">This range includes reviewed frames. Mark separate unreviewed sequences.</div>}
+            {partialRange && !incompleteFolder && <div role="alert" className="form-alert">Load the complete folder to resolve saved ranges before bulk tagging.</div>}
+            {reviewLoadError && hasBatch(batch) && <div role="alert" className="form-alert">Could not verify saved annotations. Use Resume latest to retry before bulk tagging.</div>}
             {duplicateNames.size > 0 && (
               <div role="alert" className="form-alert">
                 Duplicate filenames detected. Load one folder at a time to identify frames reliably.
@@ -1573,7 +2188,12 @@ export function AnnotationWorkspace({
               hasMarkedRange={hasMarkedRange}
               selectedRangeLabel={selectedRangeLabel}
               isPlaying={isPlaying}
-              shortcutsDisabled={isHelpOpen || !active}
+              shortcutsDisabled={isHelpOpen || isBulkEmptyOpen || !active}
+              canGoPrevious={canGoPrevious}
+              canGoNext={canGoNext}
+              importProgress={importProgress}
+              canSubmitAnnotation={canSubmitAnnotation}
+              onSaveAnnotation={saveAnnotation}
               onPlayingChange={setIsPlaying}
               onPreviousImage={goToPreviousImage}
               onNextImage={goToNextImage}
@@ -1585,7 +2205,7 @@ export function AnnotationWorkspace({
 
             <ThumbnailStrip
               filter={filter}
-              setFilter={setFilter}
+              setFilter={handleFilterChange}
               images={images}
               currentIndex={currentIndex}
               markedStartIndex={markedStartIndex}
@@ -1599,13 +2219,17 @@ export function AnnotationWorkspace({
           </section>
 
           <AnnotationForm
-            recent={recent.filter((label) => templateByLabel.has(label))}
+            recent={recentVisible}
             skipReviewed={skipReviewed}
             onSkipChange={(value) => {
               setSkipReviewed(value);
               writeStoredJson("nest-skip", value);
             }}
             choices={choices}
+            qualityOptions={qualityOptions}
+            filteredTemplates={filteredTemplates}
+            targetSpecies={activeTargetSpecies}
+            onTargetSpeciesChange={handleTargetSpeciesChange}
             categories={categories}
             speciesChoices={speciesChoices}
             selectedTemplate={selectedTemplate}
@@ -1613,7 +2237,10 @@ export function AnnotationWorkspace({
             zone={zone}
             onZoneChange={(value) => {
               setZone(value);
-              localStorage.setItem("nest-zone", value);
+              try {
+                localStorage.setItem("nest-zone", value);
+              } catch {
+              }
             }}
             timeHint={
               readingTime
@@ -1639,6 +2266,8 @@ export function AnnotationWorkspace({
             onCategoryChange={handleCategoryChange}
             onSequenceStartTimeChange={setSequenceStartTime}
             onSequenceEndTimeChange={setSequenceEndTime}
+            onSaveFieldDefaults={handleSaveFieldDefaults}
+            onResetFieldDefaults={handleResetFieldDefaults}
             onSaveAnnotation={saveAnnotation}
             onCancelEditAnnotation={cancelEditAnnotation}
             onResetForm={resetForm}
@@ -1664,6 +2293,18 @@ export function AnnotationWorkspace({
         />
       </div>
 
+      {isBulkEmptyOpen && <BulkEmptyDialog
+        open={isBulkEmptyOpen}
+        images={images}
+        reviewedNames={reviewedNames}
+        zone={zone}
+        qualityOptions={qualityOptions}
+        defaultQuality={draft.quality}
+        onConfirm={handleBulkEmptyConfirm}
+        saving={checkingBulk}
+        error={bulkError}
+        onClose={() => { if (!checkingBulk) setIsBulkEmptyOpen(false); }}
+      />}
       <HelpDialog open={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </>
   );

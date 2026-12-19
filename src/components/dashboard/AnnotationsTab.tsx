@@ -192,6 +192,7 @@ export function AnnotationsTab({
             {availableCategories.map((cat) => (
               <option key={cat} value={cat}>{formatCategoryLabel(cat)}</option>
             ))}
+            {!availableCategories.includes("empty") && <option value="empty">Empty</option>}
             <option value="quality">Quality</option>
           </select>
           <label>

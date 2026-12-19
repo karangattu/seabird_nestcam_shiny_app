@@ -6,8 +6,12 @@ import { batchKey, coveredNames, type Batch, type Marker } from "@/lib/review";
 import { subscribeToDatabaseChanges } from "@/lib/realtime";
 import { ProgressNotice, readPages, useReviewProgress, type Decision, type Inventory } from "../ReviewProgress";
 
-type Observation = Marker & { species: string; quality: string | null; reviewer_name: string; behavior: string };
+type Observation = Marker & { category?: string; species: string; quality: string | null; reviewer_name: string; behavior: string };
 type Coverage = Batch & { total: number | null; reviewed: number | null; observations: number; empty: number };
+
+function isEmpty(row: Observation) {
+  return row.category?.toLowerCase() === "empty" || row.species === "EMPT";
+}
 
 export function summarize(inventories: Inventory[], observations: Observation[], decisions: Decision[]): Coverage[] {
   const groups = new Map<string, { batch: Batch; files?: string[]; rows: Marker[]; empty: number }>();
@@ -17,7 +21,11 @@ export function summarize(inventories: Inventory[], observations: Observation[],
     return groups.get(key)!;
   }
   for (const row of inventories) group(row).files = row.filenames;
-  for (const row of observations) group(row).rows.push(row);
+  for (const row of observations) {
+    const item = group(row);
+    item.rows.push(row);
+    if (isEmpty(row)) item.empty++;
+  }
   for (const row of decisions) {
     const item = group(row);
     item.rows.push(row);
@@ -116,7 +124,7 @@ export function ProgressTab() {
       try {
         const next = await readPages<Observation>(
           "annotations",
-          "id,camera_location,camera_unit,retrieval_date,start_filename,end_filename,species,behavior,reviewer_name,quality",
+          "id,camera_location,camera_unit,retrieval_date,start_filename,end_filename,category,species,behavior,reviewer_name,quality",
         );
         if (ticket === latest) {
           setRows(next);
@@ -249,7 +257,7 @@ export function ProgressTab() {
               title="Review actions by reviewer"
               values={[...observations, ...decisions].map((row) => row.reviewer_name)}
             />
-            <Counts title="Observations by species" values={observations.map((row) => row.species)} />
+            <Counts title="Observations by species" values={observations.filter(row => !isEmpty(row)).map((row) => row.species)} />
             <Counts title="Quality flags" values={observations.map((row) => row.quality ?? "")} />
           </div>
           <h3>Second opinions ({flagged.length})</h3>

@@ -941,6 +941,8 @@ INSERT INTO public.banded (banded, notes) VALUES
 ON CONFLICT (banded) DO NOTHING;
 
 INSERT INTO public.quality (quality) VALUES
+('good_placement'),
+('bad_placement'),
 ('start_good'),
 ('end_good'),
 ('start_bad'),

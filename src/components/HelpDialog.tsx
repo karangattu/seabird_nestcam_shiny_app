@@ -119,7 +119,7 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
             <li>
               <span className="help-step-num">3</span>
               <div>
-                <strong>Fill details &amp; Save</strong> — Pick a Template for common observations or select a Quality flag alone for camera issues. Clicking Save stores the row and jumps to the next frame.
+                <strong>Fill details &amp; Save</strong> — Pick a template for common observations. Select Bad Placement to record a camera issue. Clicking Save stores the row and jumps to the next frame.
               </div>
             </li>
             <li>
@@ -176,7 +176,11 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
           </h3>
           <ul className="help-tips-list">
             <li>Check <strong>Session</strong> before reviewing. Camera, location and retrieval date determine which filenames count as reviewed. The viewer shows EXIF time or file modification time in the selected timezone.</li>
-            <li>Use <strong>Go</strong> with a frame number, filename or file date (YYYY-MM-DD). Use <strong>Resume review</strong> to reopen a NAS session or reselect the original local files.</li>
+            <li>Use <strong>Go</strong> with a frame number, filename or file date (YYYY-MM-DD). Use <strong>Resume latest</strong> to refresh saved annotations and jump to the frame after the highest-timestamped reviewed photo. Use <strong>Resume review</strong> to reopen a NAS session or reselect the original local files.</li>
+            <li>Use <strong>Pop out</strong> in the viewer toolbar to detach the full-frame image into a resizable window for a second monitor. Select <strong>Fullscreen</strong> in that window to hide its controls, or <strong>Dock</strong> to bring it back.</li>
+            <li>Pick a <strong>Target species</strong> at the top of the annotation panel to hide templates and species for other birds. <strong>Banded</strong> defaults to <em>no</em>. Customize defaults inside <strong>Session</strong>.</li>
+            <li><strong>Good Placement</strong> and <strong>Bad Placement</strong> set data quality for subsequent saves. Choose <strong>Bad Placement</strong> to see specific issues. Select an issue again to clear it, or switch to <strong>Good Placement</strong> when the camera is back in position.</li>
+            <li>After tagging wildlife sequences, click <strong>Bulk tag empty</strong> to group all remaining unreviewed frames into Empty sequences using a configurable time gap (default 2 minutes). Check the preview before saving. Local files use EXIF when available. For NAS folders, enable EXIF if file times changed when copying photos.</li>
             <li>Choose <strong>Set inventory</strong> only for a complete retrieval. Use <strong>No activity</strong> on an empty frame or marked range. Flag a synced observation for a second opinion. Find coverage and requests under <strong>Manage App → Progress</strong>.</li>
             <li>
               Use <strong>Adjust</strong> (Brightness / Contrast) for dark IR night frames and the topbar <strong>Dark mode</strong> toggle for low-glare review.

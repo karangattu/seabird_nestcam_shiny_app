@@ -99,3 +99,9 @@ test("keeps local progress and retries after a missing migration", async () => {
   await waitFor(() => expect(JSON.parse(localStorage.getItem(queue)!)).toHaveLength(0));
   expect(written).toEqual(["review_decisions", "review_inventories"]);
 });
+
+test("counts auto-sequenced Empty frames toward coverage without reporting bird observations", () => {
+  expect(summarize([inventory], [{ ...observation, category: "empty", species: "EMPT" }], [])).toMatchObject([
+    { reviewed: 2, observations: 0, empty: 1 },
+  ]);
+});

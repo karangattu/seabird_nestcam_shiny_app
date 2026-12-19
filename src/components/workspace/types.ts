@@ -64,6 +64,7 @@ export type SynologyListResponse = {
     thumbnailUrl?: string;
   }>;
   message?: string;
+  workarounds?: string[];
 };
 
 export type BeforeInstallPromptEvent = Event & {
@@ -78,11 +79,20 @@ export type ImageAdjustments = {
   contrast: number;
 };
 
+export type ImportProgress = {
+  source: "local" | "synology";
+  loaded: number;
+  total: number;
+  label: string;
+};
+
 export const DRAFT_STORAGE_KEY = "seabird-nestcam-draft-v1";
 export const ANNOTATIONS_STORAGE_KEY = "seabird-nestcam-annotations-v1";
 export const PENDING_DELETES_STORAGE_KEY = "seabird-nestcam-pending-deletes-v1";
 export const MAX_SYNCED_SESSION_ROWS = 50;
 export const THUMBNAIL_WINDOW_SIZE = 48;
+export const LOCAL_IMPORT_CHUNK_THRESHOLD = 250;
+export const LOCAL_IMPORT_CHUNK_SIZE = 500;
 export const PREFERRED_CATEGORY_ORDER = ["seabird", "native_bird", "predator"];
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -151,17 +161,17 @@ export function todayInputValue() {
   return projectTime(Date.now(), cameraZone()).slice(0, 10);
 }
 
-export function createDefaultDraft(): AnnotationDraft {
+export function createDefaultDraft(defaults?: Partial<AnnotationDraft>): AnnotationDraft {
   return {
     cameraLocation: "",
     cameraUnit: "",
     retrievalDate: todayInputValue(),
     category: "seabird",
     species: "",
-    age: "",
-    banded: "",
+    age: defaults?.age ?? "",
+    banded: defaults?.banded ?? "no",
     behavior: "",
-    quality: "",
+    quality: defaults?.quality ?? "",
     reviewerName: "",
     notes: "",
   };
@@ -178,10 +188,10 @@ export function normalizeDraft(raw: unknown): AnnotationDraft {
     retrievalDate: String(obj.retrievalDate ?? defaults.retrievalDate),
     category: rawCategory ? rawCategory.toLowerCase() : defaults.category,
     species: String(obj.species ?? ""),
-    age: String(obj.age ?? ""),
-    banded: String(obj.banded ?? ""),
+    age: String(obj.age ?? defaults.age),
+    banded: obj.banded === undefined ? defaults.banded : String(obj.banded ?? ""),
     behavior: String(obj.behavior ?? ""),
-    quality: String(obj.quality ?? ""),
+    quality: String(obj.quality ?? defaults.quality),
     reviewerName: String(obj.reviewerName ?? ""),
     notes: String(obj.notes ?? ""),
   };
@@ -216,11 +226,13 @@ export function normalizeAnnotationRecord(raw: unknown): SessionAnnotation | nul
   };
 }
 
-export function readStoredDraft(): AnnotationDraft {
+export function readStoredDraft(defaults?: Partial<AnnotationDraft>): AnnotationDraft {
   if (typeof window === "undefined") return createDefaultDraft();
   try {
     const storedValue = window.localStorage.getItem(DRAFT_STORAGE_KEY);
-    return storedValue ? normalizeDraft(JSON.parse(storedValue)) : createDefaultDraft();
+    if (!storedValue) return createDefaultDraft(defaults);
+    const stored = JSON.parse(storedValue);
+    return normalizeDraft({ ...defaults, ...stored, banded: stored.banded || defaults?.banded || "no" });
   } catch {
     return createDefaultDraft();
   }
@@ -268,7 +280,12 @@ export function writeStoredJson(key: string, value: unknown) {
     return;
   }
 
-  window.localStorage.setItem(key, JSON.stringify(value));
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isImageFile(file: File) {
@@ -318,7 +335,8 @@ export function getMissingFields(draft: AnnotationDraft) {
     ["Reviewer Name", draft.reviewerName],
   ];
 
-  if (!draft.quality.trim()) {
+  const quality = draft.quality.trim();
+  if (draft.category !== "empty" && (!quality || quality === "good_placement")) {
     requiredFields.push(["Species", draft.species], ["Behavior", draft.behavior]);
   }
 

@@ -18,14 +18,16 @@ interface ThumbnailStripProps {
 function windowEntries<T extends { imageIndex: number }>(items: T[], currentIndex: number): T[] {
   if (items.length <= THUMBNAIL_WINDOW_SIZE) return items;
 
-  let closestPos = 0;
-  let minDistance = Math.abs(items[0].imageIndex - currentIndex);
-  for (let i = 1; i < items.length; i++) {
-    const dist = Math.abs(items[i].imageIndex - currentIndex);
-    if (dist < minDistance) {
-      minDistance = dist;
-      closestPos = i;
-    }
+  let lo = 0;
+  let hi = items.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (items[mid].imageIndex < currentIndex) lo = mid + 1;
+    else hi = mid;
+  }
+  let closestPos = lo;
+  if (lo > 0 && Math.abs(items[lo - 1].imageIndex - currentIndex) <= Math.abs(items[lo].imageIndex - currentIndex)) {
+    closestPos = lo - 1;
   }
 
   const halfWindow = Math.floor(THUMBNAIL_WINDOW_SIZE / 2);

@@ -12,6 +12,7 @@ const {
   getServerDirectory,
   hasRequiredDesktopSettings,
   isAllowedAppNavigation,
+  isAllowedPopoutWindow,
   isSafeExternalUrl,
   loadDesktopSettings,
   readEnvFile,
@@ -21,6 +22,7 @@ const {
 } = require("./runtime.cjs");
 
 let mainWindow;
+let popoutWindow;
 let serverProcess;
 let serverUrl;
 let currentDesktopSettings = {};
@@ -115,11 +117,60 @@ function createWindow() {
     mainWindow.show();
   });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isSafeExternalUrl(url)) {
-      shell.openExternal(url);
+  mainWindow.webContents.setWindowOpenHandler((details) => {
+    if (isAllowedPopoutWindow(details, serverUrl)) {
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: {
+          width: 1200,
+          height: 860,
+          minWidth: 480,
+          minHeight: 360,
+          autoHideMenuBar: true,
+          resizable: true,
+          movable: true,
+          maximizable: true,
+          fullscreenable: true,
+          title: "Seabird NestCam — Image Viewer",
+          icon: getWindowIconPath(),
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+          },
+        },
+      };
+    }
+
+    if (isSafeExternalUrl(details.url)) {
+      shell.openExternal(details.url);
     }
     return { action: "deny" };
+  });
+
+  mainWindow.webContents.on("did-create-window", (childWindow) => {
+    if (popoutWindow && !popoutWindow.isDestroyed() && popoutWindow !== childWindow) {
+      popoutWindow.close();
+    }
+    popoutWindow = childWindow;
+    childWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    childWindow.webContents.on("will-navigate", (event, navigationUrl) => {
+      if (!isAllowedAppNavigation(navigationUrl, serverUrl)) {
+        event.preventDefault();
+      }
+    });
+    childWindow.on("closed", () => {
+      if (popoutWindow === childWindow) {
+        popoutWindow = undefined;
+      }
+    });
+  });
+
+  mainWindow.on("closed", () => {
+    if (popoutWindow && !popoutWindow.isDestroyed()) {
+      popoutWindow.close();
+    }
+    popoutWindow = undefined;
   });
 
   mainWindow.webContents.on("will-navigate", (event, navigationUrl) => {
