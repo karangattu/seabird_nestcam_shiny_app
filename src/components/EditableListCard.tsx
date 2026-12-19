@@ -73,7 +73,7 @@ export function EditableListCard({
         )}
       </div>
       <div className="table-wrap" style={{ maxHeight }}>
-        <table className="admin-table">
+        <table className="admin-table" style={{ minWidth: 0 }}>
           <thead>
             <tr>
               <th>{columnHeader}</th>

@@ -1124,6 +1124,8 @@ td {
   background: var(--surface);
   padding: 18px;
   box-shadow: var(--shadow);
+  /* Let the card shrink with its grid column so a wide table scrolls inside it instead of spilling out. */
+  min-width: 0;
 }
 
 .admin-card h3 {
