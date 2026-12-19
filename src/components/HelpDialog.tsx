@@ -183,7 +183,7 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
             <li>Open <strong>Observation</strong> to edit age, banded status and behavior. Click a missing-field message to jump to the first incomplete field.</li>
             <li><strong>Good Placement</strong> and <strong>Bad Placement</strong> set data quality for subsequent saves. Choose <strong>Bad Placement</strong> to see specific issues. Select an issue again to clear it, or switch to <strong>Good Placement</strong> when the camera is back in position.</li>
             <li>After tagging wildlife sequences, click <strong>Bulk tag empty</strong> to group all remaining unreviewed frames into Empty sequences using a configurable time gap (default 2 minutes). Check the preview before saving. Local files use EXIF when available. For NAS folders, enable EXIF if file times changed when copying photos.</li>
-            <li>Choose <strong>Set inventory</strong> only for a complete retrieval. Use <strong>No activity</strong> on an empty frame or marked range. Flag a synced observation for a second opinion. Find coverage and requests under <strong>Manage App → Progress</strong>.</li>
+            <li>Choose <strong>Set inventory</strong> only for a complete retrieval. Use <strong>No activity</strong> to save the current frame or marked range as one Empty annotation. <strong>Undo no activity</strong> removes that entry. Flag a synced observation for a second opinion. Find coverage and requests under <strong>Manage App → Progress</strong>.</li>
             <li>
               Use <strong>Adjust</strong> (Brightness / Contrast) for dark IR night frames and the topbar <strong>Dark mode</strong> toggle for low-glare review.
             </li>

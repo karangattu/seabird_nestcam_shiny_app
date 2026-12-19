@@ -1019,6 +1019,184 @@ test("filters templates by target species, keeps Good/Bad Placement toggles acro
   expect(screen.queryByLabelText("Quality")).toBeNull();
 });
 
+describe("No activity", () => {
+  const batch = { camera_location: "Point", camera_unit: "CAM-1", retrieval_date: "2026-11-11" };
+  const storageKey = "seabird-nestcam-annotations-v1";
+  const saved = () => JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+
+  async function setup(legacy = false) {
+    localStorage.setItem(
+      "seabird-nestcam-draft-v1",
+      JSON.stringify({
+        cameraLocation: "Point",
+        cameraUnit: "CAM-1",
+        retrievalDate: "2026-11-11",
+        reviewerName: "Reviewer",
+        species: "HAPE",
+        behavior: "sight",
+        age: "AHY",
+        banded: "yes",
+        quality: "good_placement",
+        notes: "  West camera  ",
+      }),
+    );
+    localStorage.setItem("nest-zone", "UTC");
+    const posted: Record<string, string>[] = [];
+    const deleted: string[] = [];
+    const decisions: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input, init) => {
+        const url = String(input);
+        if (url.includes("/annotations?")) {
+          if (init?.method === "POST") posted.push(...JSON.parse(String(init.body)));
+          if (init?.method === "DELETE") deleted.push(new URL(url).searchParams.get("id")!);
+          if (init?.method === "GET") return Response.json(posted.filter((row) => !deleted.includes("eq." + row.id)));
+        }
+        if (url.includes("/review_decisions")) {
+          if (init?.method === "POST" || init?.method === "DELETE") decisions.push(init.method);
+          if (legacy)
+            return Response.json([
+              {
+                ...batch,
+                id: "legacy",
+                reviewer_name: "Reviewer",
+                created_at: "2026-11-10",
+                start_filename: "2.jpg",
+                end_filename: "2.jpg",
+              },
+            ]);
+        }
+        return Response.json([]);
+      }),
+    );
+    const user = userEvent.setup();
+    render(
+      <ReviewProgressProvider>
+        <AnnotationWorkspace />
+      </ReviewProgressProvider>,
+    );
+    const files = [0, 5, 6].map(
+      (minute, index) =>
+        new File(["x"], index + 1 + ".jpg", { type: "image/jpeg", lastModified: Date.UTC(2026, 10, 10, 14, minute) }),
+    );
+    await user.upload(screen.getByLabelText(/add nest camera images/i), files);
+    const button = screen.getByRole("button", { name: "No activity" });
+    await waitFor(() => expect(button).toBeEnabled());
+    return { user, posted, deleted, decisions, button };
+  }
+
+  test("saves one marked Empty sequence across a long gap and undoes only that synced annotation", async () => {
+    const { user, button, posted, deleted, decisions } = await setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await user.keyboard("s{ArrowRight}e{ArrowRight}");
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(saved()).toHaveLength(1);
+    await screen.findByText("Synced to Supabase.");
+    expect(posted).toEqual([
+      expect.objectContaining({
+        ...batch,
+        start_filename: "1.jpg",
+        end_filename: "2.jpg",
+        is_single_image: "false",
+        sequence_start_time: "2026-11-10 14:00:00",
+        sequence_end_time: "2026-11-10 14:05:00",
+        category: "empty",
+        species: "EMPT",
+        age: "",
+        banded: "",
+        behavior: "",
+        reviewer_name: "Reviewer",
+        quality: "good_placement",
+        notes: "West camera",
+      }),
+    ]);
+    expect(within(screen.getByRole("table")).getByText(/^Empty/)).toBeVisible();
+    expect(screen.getByText("Bulk tag empty (1)")).toBeEnabled();
+    expect(screen.getByAltText("3.jpg")).toBeVisible();
+    expect(screen.queryByText("Undo bulk empty")).toBeNull();
+    await user.click(screen.getByText("Undo no activity"));
+    await waitFor(() => expect(deleted).toEqual(["eq." + posted[0].id]));
+    expect(screen.getByText("Bulk tag empty (3)")).toBeEnabled();
+    expect(saved()).toHaveLength(0);
+    expect(decisions).toEqual([]);
+  });
+
+  test("saves the unmarked current photo offline, advances and supports undo without network writes", async () => {
+    const { user, button, posted, decisions, deleted } = await setup();
+    fireEvent(window, new Event("offline"));
+    await user.click(screen.getByText("Unreviewed (3)"));
+    await user.click(button);
+    expect(saved()).toEqual([
+      expect.objectContaining({
+        "Start Filename": "1.jpg",
+        "End Filename": "1.jpg",
+        "Is Single Image": "true",
+        "Sequence Start Time": "2026-11-10 14:00:00",
+        "Sequence End Time": "2026-11-10 14:00:00",
+        Species: "EMPT",
+        syncState: "pending",
+      }),
+    ]);
+    expect(screen.getByAltText("2.jpg")).toBeVisible();
+    expect(screen.getByText("Unreviewed (2)")).toBeVisible();
+    await user.click(screen.getByText("Undo no activity"));
+    expect(screen.getByText("Unreviewed (3)")).toBeVisible();
+    expect(saved()).toHaveLength(0);
+    expect([...posted, ...decisions, ...deleted]).toEqual([]);
+  });
+
+  test("keeps the marked range intact if confirmation is cancelled or storage is full", async () => {
+    const { user, button, posted } = await setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    await user.keyboard("s{ArrowRight}e");
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(saved()).toHaveLength(0);
+    vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    await user.click(button);
+    expect(screen.getByText(/could not save the empty annotation/i)).toBeVisible();
+    expect(posted).toHaveLength(0);
+    expect(screen.getByText("Unreviewed (3)")).toBeVisible();
+    expect(screen.getByAltText("2.jpg")).toBeVisible();
+    await user.click(button);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(saved()).toMatchObject([{ "Start Filename": "1.jpg", "End Filename": "2.jpg" }]);
+  });
+
+  test("keeps manual undo separate from subsequent bulk tagging", async () => {
+    const { user, button, deleted, posted } = await setup();
+    await user.click(button);
+    await screen.findByText("Synced to Supabase.");
+    await user.click(screen.getByText("Bulk tag empty (2)"));
+    await user.click(await screen.findByText("Tag 1 sequence (2 frames)"));
+    await screen.findByText("Synced to Supabase.");
+    expect(posted).toHaveLength(2);
+    await user.click(screen.getByText("Undo no activity"));
+    await waitFor(() => expect(deleted).toEqual(["eq." + posted[0].id]));
+    expect(saved()).toMatchObject([{ id: posted[1].id }]);
+    expect(screen.queryByText("Undo no activity")).toBeNull();
+    await user.click(screen.getByText("Undo bulk empty"));
+    await waitFor(() => expect(deleted).toEqual(["eq." + posted[0].id, "eq." + posted[1].id]));
+    expect(screen.getByText("Unreviewed (3)")).toBeVisible();
+  });
+
+  test("protects older review decisions from overlap and still allows undoing them", async () => {
+    const { user, button, decisions } = await setup(true);
+    await user.keyboard("s{ArrowRight}{ArrowRight}e");
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(screen.getByText(/range includes reviewed frames/)).toBeVisible();
+    expect(saved()).toHaveLength(0);
+    await user.click(screen.getByText("Undo no activity"));
+    await waitFor(() => expect(decisions).toEqual(["DELETE"]));
+  });
+});
+
 test("bulk-tags remaining unreviewed photos as Empty sequences with time-gap grouping and supports undo", async () => {
   const user = userEvent.setup();
   const base = Date.UTC(2026, 8, 1, 10, 0, 0);

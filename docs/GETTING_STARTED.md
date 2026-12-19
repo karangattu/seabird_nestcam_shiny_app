@@ -145,7 +145,9 @@ Use **Sidebar settings** beside **Reset Form** to choose **Compact** or **Expand
 
 The viewer reads the original EXIF time if available. Times with a recorded offset and file modification times display in the selected camera timezone (Hawaii by default). Without an offset, the app keeps the camera clock reading. **File modified** indicates a fallback. Check times if the end precedes the start or the sequence exceeds one hour. You can edit both times before saving.
 
-For an empty frame, clear the marks and select **No activity**. To cover several frames, mark both ends and confirm the count. Use **Undo no activity** to remove the latest such decision for your reviewer and retrieval. No activity contributes to coverage without creating a species observation.
+For a single empty photo, clear the marks and select **No activity**. For a sequence, mark the first frame with `S` and the last with `E`, select **No activity**, and confirm the frame count. The app saves one **Empty** annotation for the entire selection, even if it spans a long time gap. It includes the timestamps, data quality and notes, and leaves age, banded status and behavior blank.
+
+The annotation appears in **Saved annotations** and CSV exports. **Undo no activity** removes the latest manual Empty entry for your reviewer and retrieval. Earlier no-activity decisions from before v0.5.1 still count toward coverage and can be undone. They remain in their original format.
 
 Once wildlife sequences are saved, select **Bulk tag empty** while online. Review the preview and set the gap in minutes. A gap greater than the threshold (two minutes by default), a clock reset, a missing time or a reviewed frame starts a new sequence. Local files use camera EXIF times when available and fall back to file times. NAS folders use file times by default. Enable EXIF for a NAS folder if copying changed the timestamps. This downloads each image.
 
@@ -254,7 +256,7 @@ Never commit a service role key to the repository.
 
 **Existing 0.2.21 projects** — Back up the database and verify that all existing tables were saved. Run only the [progress migration](../supabase/migrations/202612110001_review_progress.sql) in the Supabase SQL Editor. The migration adds three tables and indexes without replacing existing observations or dropdowns. Skip the seed step on an existing project.
 
-Until the migration runs, existing annotations continue syncing. Inventory, no-activity and flag changes remain queued locally. After migration, select **Retry progress** below the workspace or on the Progress tab. Keep browser data intact until the pending count clears.
+Until the migration runs, existing annotations continue syncing. Inventory changes, older no-activity decisions and flag changes remain queued locally. After migration, select **Retry progress** below the workspace or on the Progress tab. Keep browser data intact until the pending count clears.
 
 **New projects**
 
@@ -270,7 +272,7 @@ The schema file creates these tables:
 - `species`, `behaviors`, `age`, `banded`, and `quality` for dropdown values.
 - `templates` for reusable annotation templates.
 - `annotations` for saved review rows.
-- `review_inventories`, `review_decisions`, and `review_flags` for confirmed filenames, no-activity ranges, and second opinions.
+- `review_inventories`, `review_decisions`, and `review_flags` for confirmed filenames, legacy no-activity ranges, and second opinions.
 - `audit_logs` for change records from Manage App.
 
 The schema file also enables row level security and creates public policies for each table.

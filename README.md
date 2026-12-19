@@ -18,7 +18,7 @@ Nest cameras produce thousands of frames. This app makes reviewing them faster a
 - **Mark sequences** — Flag start and end frames, or a single image, by mouse or keyboard (`←` / `→`, `S`, `E`, `I`, `Space`).
 - **Annotate consistently** — Species, age, banded status, behavior, quality flags, and notes, with reusable templates and shared dropdown lists.
 - **Sync in real time** — Annotations save locally first, then sync automatically to Supabase and retry when back online. Reviewed images update live for everyone.
-- **Track coverage** — Confirm the full retrieval with **Set inventory**, mark empty frames with **No activity**, and use **Manage App → Progress** for coverage, reviewer and species counts, quality flags, second opinions, and CSV export.
+- **Track coverage** — Confirm the full retrieval with **Set inventory**, save a frame or marked range as one Empty annotation with **No activity**, and use **Manage App → Progress** for coverage, reviewer and species counts, quality flags, second opinions, and CSV export.
 - **Manage the project** — Search and export annotations as CSV, edit cameras, locations, species, and templates, and review the audit log in the Manage App dashboard.
 
 ## Get started

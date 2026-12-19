@@ -196,7 +196,17 @@ export function AnnotationWorkspace({
   const progress = useReviewProgress();
   const decisions = progress?.decisions;
   const refreshDecisions = progress?.refreshDecisions;
-  const lastEmpty = useMemo(
+  const lastManualEmpty = useMemo(() => {
+    for (let i = annotations.length - 1; i >= 0; i--) {
+      const item = annotations[i];
+      if (item.fromNoActivity && item["Reviewer Name"] === draft.reviewerName && sameBatch(batch, annotationToDbRow(item))) {
+        return item;
+      }
+    }
+  }, [annotations, batch, draft.reviewerName]);
+
+  // Versions before 0.5.1 recorded No activity as a separate review decision.
+  const lastDecision = useMemo(
     () =>
       decisions
         ?.filter((row) => sameBatch(batch, row) && row.reviewer_name === draft.reviewerName)
@@ -1498,8 +1508,56 @@ export function AnnotationWorkspace({
     [isOnline, cancelEditAnnotation],
   );
 
+  const saveEmptySequences = useCallback(
+    (
+      sequences: EmptySequence[],
+      options: Pick<AnnotationDraft, "quality" | "notes">,
+      source: "manual" | "bulk",
+    ) => {
+      const { category, speciesCode } = resolveEmptySpecies(choices.species);
+      const noteText = options.notes.trim();
+      const created: SessionAnnotation[] = sequences.map((seq) => ({
+        id: createUuid(),
+        ...(source === "manual" ? { fromNoActivity: true } : {}),
+        syncState: "pending",
+        hasSynced: false,
+        revision: 1,
+        "Start Filename": seq.startFilename,
+        "End Filename": seq.endFilename,
+        "Camera Location": draft.cameraLocation,
+        "Camera Unit": draft.cameraUnit,
+        "Retrieval Date": draft.retrievalDate,
+        Category: category,
+        Species: speciesCode,
+        Age: "",
+        Banded: "",
+        Behavior: "",
+        Quality: options.quality,
+        "Sequence Start Time": seq.startTime,
+        "Sequence End Time": seq.endTime,
+        "Is Single Image": String(seq.isSingleImage),
+        "Reviewer Name": draft.reviewerName,
+        Notes: noteText,
+      }));
+      const nextAnnotations = [...annotationsRef.current, ...created];
+      if (!writeStoredJson(ANNOTATIONS_STORAGE_KEY, nextAnnotations)) {
+        return null;
+      }
+      annotationsRef.current = nextAnnotations;
+      setAnnotations(nextAnnotations);
+      return created;
+    },
+    [choices.species, draft],
+  );
+
+  const waitingForTime = hasMarkedRange ? readingTime : currentCapture.pending;
+  const waitingForReviews = isOnline && ((loadedBatch !== batch && !reviewLoadError) || progress?.loading);
+  const sessionReady = hasBatch(batch) && !!draft.reviewerName.trim();
+  const canMarkEmpty = !!currentImage && !editingAnnotation && !duplicateNames.size && sessionReady &&
+    !waitingForTime && !waitingForReviews && !partialRange;
+
   function markEmpty() {
-    if (!progress || !currentImage || editingAnnotation) return;
+    if (!canMarkEmpty) return;
     const start = markedStartIndex ?? currentIndex;
     const end = markedEndIndex ?? currentIndex;
     if ((markedStartIndex === null) !== (markedEndIndex === null) || end < start) {
@@ -1512,21 +1570,24 @@ export function AnnotationWorkspace({
       setSyncMessage("This range includes reviewed frames. Select only unreviewed frames.");
       return;
     }
-    if (end > start && !window.confirm("Record no activity for " + (end - start + 1) + " frames?")) return;
-    if (
-      !progress.change({
-        table: "review_decisions",
-        row: {
-          ...batch,
-          id: createUuid(),
-          reviewer_name: draft.reviewerName,
-          created_at: new Date().toISOString(),
-          start_filename: images[start].name,
-          end_filename: images[end].name,
-        },
-      })
-    )
+    const count = end - start + 1;
+    if (count > 1 && !window.confirm(`Save one Empty annotation for these ${count} frames?`)) return;
+    const sequence: EmptySequence = {
+      startIndex: start,
+      endIndex: end,
+      startFilename: images[start].name,
+      endFilename: images[end].name,
+      startTime: hasMarkedRange ? sequenceStartTime : currentCapture.time,
+      endTime: hasMarkedRange ? sequenceEndTime : currentCapture.time,
+      isSingleImage: start === end,
+      count,
+    };
+    if (!saveEmptySequences([sequence], draft, "manual")) {
+      setSyncStatus("error");
+      setSyncMessage("Could not save the Empty annotation. Free up local storage and try again.");
       return;
+    }
+    if (draft.notes) updateDraft({ notes: "" });
     setIsPlaying(false);
     resetMarks();
     if (filter === "unreviewed" || skipReviewed) {
@@ -1539,8 +1600,8 @@ export function AnnotationWorkspace({
     } else {
       setCurrentIndex(Math.min(end + 1, images.length - 1));
     }
-    setSyncStatus("success");
-    setSyncMessage("Recorded no activity for " + (end - start + 1) + " frame(s).");
+    setSyncStatus(isOnline ? "syncing" : "success");
+    setSyncMessage(isOnline ? "Saved Empty annotation. Syncing…" : "Saved Empty annotation offline. Will sync when back online.");
   }
 
   const handleBulkEmptyConfirm = useCallback(
@@ -1583,37 +1644,11 @@ export function AnnotationWorkspace({
       } finally {
         setCheckingBulk(false);
       }
-      const { category, speciesCode } = resolveEmptySpecies(choices.species);
-      const noteText = options.notes.trim();
-      const created: SessionAnnotation[] = sequences.map((seq) => ({
-        id: createUuid(),
-        syncState: "pending",
-        hasSynced: false,
-        revision: 1,
-        "Start Filename": seq.startFilename,
-        "End Filename": seq.endFilename,
-        "Camera Location": draft.cameraLocation,
-        "Camera Unit": draft.cameraUnit,
-        "Retrieval Date": draft.retrievalDate,
-        Category: category,
-        Species: speciesCode,
-        Age: "",
-        Banded: "",
-        Behavior: "",
-        Quality: options.quality,
-        "Sequence Start Time": seq.startTime,
-        "Sequence End Time": seq.endTime,
-        "Is Single Image": String(seq.isSingleImage),
-        "Reviewer Name": draft.reviewerName,
-        Notes: noteText,
-      }));
-      const nextAnnotations = [...annotationsRef.current, ...created];
-      if (!writeStoredJson(ANNOTATIONS_STORAGE_KEY, nextAnnotations)) {
+      const created = saveEmptySequences(sequences, options, "bulk");
+      if (!created) {
         setBulkError("Not enough local storage. Free space or select fewer images and retry. No changes were made.");
         return;
       }
-      annotationsRef.current = nextAnnotations;
-      setAnnotations(nextAnnotations);
       setLastBulkEmpty(created);
       setIsBulkEmptyOpen(false);
       setIsPlaying(false);
@@ -1622,7 +1657,10 @@ export function AnnotationWorkspace({
       setSyncStatus("syncing");
       setSyncMessage(`Tagged ${totalFrames} frame(s) in ${created.length} Empty sequence(s) — syncing…`);
     },
-    [batch, checkingBulk, choices.species, refreshDecisions, draft, frameNames, incompleteFolder, isOnline, resetMarks, reviewedNames],
+    [
+      batch, checkingBulk, refreshDecisions, draft.reviewerName, frameNames,
+      incompleteFolder, isOnline, resetMarks, reviewedNames, saveEmptySequences,
+    ],
   );
 
   const undoBulkEmpty = useCallback(() => {
@@ -2072,23 +2110,36 @@ export function AnnotationWorkspace({
             )}
             {images.length > 0 && (
               <div className="review-actions">
-                {progress && (
+                <button
+                  className="button"
+                  type="button"
+                  onClick={markEmpty}
+                  disabled={!canMarkEmpty}
+                  title={
+                    !sessionReady ? "Complete session details to save an Empty annotation" :
+                    waitingForTime ? "Reading capture time…" :
+                    waitingForReviews ? "Loading shared reviews…" :
+                    partialRange ? "Load the complete folder to resolve saved ranges" :
+                    "Save one Empty annotation for this frame or marked range"
+                  }
+                >
+                  No activity
+                </button>
+                {lastManualEmpty ? (
                   <button
                     className="button"
-                    onClick={markEmpty}
-                    disabled={
-                      !currentImage || !!editingAnnotation || duplicateNames.size > 0 || !hasBatch(batch) || !draft.reviewerName.trim()
-                    }
-                    title="Complete session details to record an empty frame or marked range"
+                    type="button"
+                    title={lastManualEmpty["Start Filename"] + " – " + lastManualEmpty["End Filename"]}
+                    onClick={() => deleteAnnotation(lastManualEmpty.id)}
                   >
-                    No activity
+                    Undo no activity
                   </button>
-                )}
-                {progress && lastEmpty && (
+                ) : progress && lastDecision && (
                   <button
                     className="button"
-                    title={lastEmpty.start_filename + " – " + lastEmpty.end_filename}
-                    onClick={() => progress.change({ table: "review_decisions", row: lastEmpty, remove: true })}
+                    type="button"
+                    title={lastDecision.start_filename + " – " + lastDecision.end_filename}
+                    onClick={() => progress.change({ table: "review_decisions", row: lastDecision, remove: true })}
                   >
                     Undo no activity
                   </button>

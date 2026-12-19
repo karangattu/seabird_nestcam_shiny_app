@@ -223,7 +223,8 @@ Select <strong>Change source</strong> to load a different folder or different fi
 <p>Use <strong>Sidebar settings</strong> beside <strong>Reset Form</strong> to choose <strong>Compact</strong> or <strong>Expanded</strong>, set which sections open by default, and show or hide controls, shortcuts and short names. This browser remembers your settings and pins.</p>
 <p><strong>Good Placement</strong> and <strong>Bad Placement</strong> set data quality. Choose <strong>Bad Placement</strong> for optional details such as <strong>No Flash</strong> or <strong>Constant Trigger</strong>. The app saves one quality value per sequence and keeps it selected for the next save. Select the same issue again to return to <strong>Bad Placement</strong>. Switch to <strong>Good Placement</strong> to clear the issue.</p>
 <p>The viewer reads the original EXIF time if available. Times with a recorded offset and file modification times display in the selected camera timezone (Hawaii by default). Without an offset, the app keeps the camera clock reading. <strong>File modified</strong> indicates a fallback. Check times if the end precedes the start or the sequence exceeds one hour. You can edit both times before saving.</p>
-<p>For an empty frame, clear the marks and select <strong>No activity</strong>. To cover several frames, mark both ends and confirm the count. Use <strong>Undo no activity</strong> to remove the latest such decision for your reviewer and retrieval. No activity contributes to coverage without creating a species observation.</p>
+<p>For a single empty photo, clear the marks and select <strong>No activity</strong>. For a sequence, mark the first frame with <code>S</code> and the last with <code>E</code>, select <strong>No activity</strong>, and confirm the frame count. The app saves one <strong>Empty</strong> annotation for the entire selection, even if it spans a long time gap. It includes the timestamps, data quality and notes, and leaves age, banded status and behavior blank.</p>
+<p>The annotation appears in <strong>Saved annotations</strong> and CSV exports. <strong>Undo no activity</strong> removes the latest manual Empty entry for your reviewer and retrieval. Earlier no-activity decisions from before v0.5.1 still count toward coverage and can be undone. They remain in their original format.</p>
 <p>Once wildlife sequences are saved, select <strong>Bulk tag empty</strong> while online. Review the preview and set the gap in minutes. A gap greater than the threshold (two minutes by default), a clock reset, a missing time or a reviewed frame starts a new sequence. Local files use camera EXIF times when available and fall back to file times. NAS folders use file times by default. Enable EXIF for a NAS folder if copying changed the timestamps. This downloads each image.</p>
 <p>Confirm the frame and sequence counts to save Empty annotations. <strong>Undo bulk empty</strong> removes the last batch in the current session. Empty sequences contribute to coverage and do not count as wildlife observations.</p>
 <p>Use the flag on a synced row in <strong>Saved annotations</strong> to request a second opinion. Open <strong>Manage App → Progress</strong> to review or resolve requests.</p>
@@ -385,7 +386,7 @@ Never use the service role key as a value for <code>NEXT_PUBLIC_SUPABASE_PUBLISH
 Never commit a service role key to the repository.</p>
 <h3 id="step-b2-create-the-database-tables">Step B2. Create the database tables</h3>
 <p><strong>Existing 0.2.21 projects</strong> — Back up the database and verify that all existing tables were saved. Run only the <a href="https://github.com/karangattu/seabird_nestcam_shiny_app/blob/main/supabase/migrations/202612110001_review_progress.sql">progress migration</a> in the Supabase SQL Editor. The migration adds three tables and indexes without replacing existing observations or dropdowns. Skip the seed step on an existing project.</p>
-<p>Until the migration runs, existing annotations continue syncing. Inventory, no-activity and flag changes remain queued locally. After migration, select <strong>Retry progress</strong> below the workspace or on the Progress tab. Keep browser data intact until the pending count clears.</p>
+<p>Until the migration runs, existing annotations continue syncing. Inventory changes, older no-activity decisions and flag changes remain queued locally. After migration, select <strong>Retry progress</strong> below the workspace or on the Progress tab. Keep browser data intact until the pending count clears.</p>
 <p><strong>New projects</strong></p>
 <ol>
 <li>Open the <strong>SQL Editor</strong> in the Supabase dashboard.</li>
@@ -400,7 +401,7 @@ Never commit a service role key to the repository.</p>
 <li><code>species</code>, <code>behaviors</code>, <code>age</code>, <code>banded</code>, and <code>quality</code> for dropdown values.</li>
 <li><code>templates</code> for reusable annotation templates.</li>
 <li><code>annotations</code> for saved review rows.</li>
-<li><code>review_inventories</code>, <code>review_decisions</code>, and <code>review_flags</code> for confirmed filenames, no-activity ranges, and second opinions.</li>
+<li><code>review_inventories</code>, <code>review_decisions</code>, and <code>review_flags</code> for confirmed filenames, legacy no-activity ranges, and second opinions.</li>
 <li><code>audit_logs</code> for change records from Manage App.</li>
 </ul>
 <p>The schema file also enables row level security and creates public policies for each table.

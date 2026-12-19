@@ -37,6 +37,8 @@ export type SessionAnnotation = AnnotationRecord & {
   hasSynced: boolean;
   revision: number;
   syncError?: string;
+  // Local undo needs to distinguish manual Empty annotations from bulk sequences.
+  fromNoActivity?: true;
 };
 
 export type PendingDelete = {
@@ -203,6 +205,7 @@ export function normalizeAnnotationRecord(raw: unknown): SessionAnnotation | nul
   const syncState = obj.syncState === "synced" ? "synced" : "pending";
   return {
     id: isValidUuid(obj.id) ? obj.id : createUuid(),
+    ...(obj.fromNoActivity === true ? { fromNoActivity: true } : {}),
     syncState,
     hasSynced: typeof obj.hasSynced === "boolean" ? obj.hasSynced : syncState === "synced",
     revision: typeof obj.revision === "number" && obj.revision > 0 ? obj.revision : 1,
