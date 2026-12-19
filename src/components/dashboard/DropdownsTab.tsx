@@ -286,7 +286,7 @@ export function DropdownsTab({
         </p>
         <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "24px" }}>
           <div style={{ display: "grid", gap: "10px", contentVisibility: "auto" }}>
-            <label style={{ fontWeight: 800, color: "var(--muted)", display: "grid", gap: "6px" }}>
+            <label style={{ fontWeight: 600, color: "var(--muted)", display: "grid", gap: "6px" }}>
               Batch Add Camera Locations
               <textarea
                 rows={6}
@@ -307,7 +307,7 @@ export function DropdownsTab({
           </div>
 
           <div style={{ display: "grid", gap: "10px", contentVisibility: "auto" }}>
-            <label style={{ fontWeight: 800, color: "var(--muted)", display: "grid", gap: "6px" }}>
+            <label style={{ fontWeight: 600, color: "var(--muted)", display: "grid", gap: "6px" }}>
               Batch Add Camera Units
               <textarea
                 rows={6}

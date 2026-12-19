@@ -368,7 +368,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
           </div>
         </div>
         <div className="topbar-actions" style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.85rem", fontWeight: "700", color: "var(--muted)" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.85rem", fontWeight: 600, color: "var(--muted)" }}>
             <span>Admin / User:</span>
             <input
               type="text"

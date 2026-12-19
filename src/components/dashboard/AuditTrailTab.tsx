@@ -171,7 +171,7 @@ export function AuditTrailTab({ auditLogs }: AuditTrailTabProps) {
                     {(log.old_data || log.new_data) && (
                       <button
                         className="button"
-                        style={{ padding: "3px 8px", fontSize: "0.75rem", minHeight: "unset" }}
+                        style={{ padding: "3px 8px", fontSize: "0.8rem", minHeight: "unset" }}
                         onClick={() => setViewingLogDetails(log)}
                         type="button"
                       >
