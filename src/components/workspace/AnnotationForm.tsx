@@ -179,6 +179,7 @@ export function AnnotationForm({
           <label>
             Camera Location
             <select
+              className="ident"
               aria-invalid={missingFields.includes("Camera Location")}
               value={draft.cameraLocation}
               onChange={(event) => onUpdateDraft({ cameraLocation: event.currentTarget.value })}
@@ -194,6 +195,7 @@ export function AnnotationForm({
           <label>
             Camera Unit
             <select
+              className="ident"
               aria-invalid={missingFields.includes("Camera Unit")}
               value={draft.cameraUnit}
               onChange={(event) => onUpdateDraft({ cameraUnit: event.currentTarget.value })}

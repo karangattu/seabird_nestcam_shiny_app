@@ -128,8 +128,8 @@ export function SavedAnnotationsTable({
                         ? "Single"
                         : formatCategoryLabel(annotation.Category)}
                   </td>
-                  <td>{compactFileName(annotation["Start Filename"], 28)}</td>
-                  <td>{compactFileName(annotation["End Filename"], 28)}</td>
+                  <td className="ident">{compactFileName(annotation["Start Filename"], 28)}</td>
+                  <td className="ident">{compactFileName(annotation["End Filename"], 28)}</td>
                   <td>{annotation.Species || "—"}</td>
                   <td>{annotation.Age || "—"}</td>
                   <td>{annotation.Banded || "—"}</td>

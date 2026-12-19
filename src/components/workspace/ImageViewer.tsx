@@ -346,7 +346,7 @@ export function ImageViewer({
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
           <div className="file-readout">
-            <strong>{currentImage ? compactFileName(currentImage.name, 54) : "No image selected"}</strong>
+            <strong className="ident">{currentImage ? compactFileName(currentImage.name, 54) : "No image selected"}</strong>
             <span>{currentImage ? timeLabel : importProgress ? importProgress.label : "Load images to begin"}</span>
           </div>
           <button

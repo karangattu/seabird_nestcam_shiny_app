@@ -2,7 +2,7 @@
   color-scheme: light dark;
 
   /* Inter ships with the app (see layout.tsx), so every machine renders the same face. */
-  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+  --font-sans: InterVariable, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
 
   --ink-light: #172326;
@@ -223,6 +223,12 @@ progress,
 kbd,
 time {
   font-variant-numeric: tabular-nums;
+}
+
+/* Camera IDs and file names: slashed zero and tailed l, so 0/O and l/I/1 are easy to tell apart. */
+.ident,
+.fullscreen-title {
+  font-feature-settings: "zero", "cv05";
 }
 
 button {

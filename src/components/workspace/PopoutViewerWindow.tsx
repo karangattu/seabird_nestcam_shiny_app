@@ -294,7 +294,7 @@ export function PopoutViewerWindow({
     <>
       <div className="popout-viewer-toolbar" role="toolbar" aria-label="Pop-out image controls">
         <div className="popout-viewer-meta">
-          <strong>{currentImage ? compactFileName(currentImage.name, 60) : "No image selected"}</strong>
+          <strong className="ident">{currentImage ? compactFileName(currentImage.name, 60) : "No image selected"}</strong>
           <span>
             {totalImages ? `${currentIndex + 1} / ${totalImages}` : "0 / 0"}
             {timeLabel ? ` · ${timeLabel}` : ""}

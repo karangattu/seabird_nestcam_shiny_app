@@ -1982,7 +1982,7 @@ export function AnnotationWorkspace({
             {saved && !images.length && (
               <section className="resume-card" aria-label="Previous session">
                 <span className="eyebrow">Continue reviewing</span>
-                <strong>
+                <strong className="ident">
                   {saved.draft.cameraUnit || "Camera not selected"} · {saved.draft.retrievalDate}
                 </strong>
                 <span>

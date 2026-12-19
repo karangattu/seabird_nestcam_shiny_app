@@ -218,8 +218,8 @@ export function ProgressTab() {
               <tbody>
                 {filtered.map((row) => (
                   <tr key={batchKey(row)}>
-                    <td>{row.camera_unit}</td>
-                    <td>{row.camera_location}</td>
+                    <td className="ident">{row.camera_unit}</td>
+                    <td className="ident">{row.camera_location}</td>
                     <td>{row.retrieval_date}</td>
                     <td>{row.reviewed ?? "—"}</td>
                     <td>{row.total == null ? "—" : row.total - (row.reviewed ?? 0)}</td>
@@ -264,7 +264,7 @@ export function ProgressTab() {
           {!flagged.length && <p>Flag a synced row in Saved annotations to request a second opinion.</p>}
           {flagged.map((row) => (
             <div className="progress-count" key={row.id}>
-              <span>
+              <span className="ident">
                 {row.camera_unit} · {row.retrieval_date} · {row.start_filename} – {row.end_filename} · {row.species}{" "}
                 {row.behavior} {row.quality} · {row.reviewer_name}
               </span>

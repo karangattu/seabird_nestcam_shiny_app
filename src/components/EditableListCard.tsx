@@ -86,7 +86,7 @@ export function EditableListCard({
               const isEditing = editingKey === key;
               return (
                 <tr key={key}>
-                  <td>
+                  <td className="ident">
                     {isEditing ? (
                       <input
                         className="table-inline-input"

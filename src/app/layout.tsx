@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/inter/opsz.css";
+import "inter-ui/inter-variable-latin.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

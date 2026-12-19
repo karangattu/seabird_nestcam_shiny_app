@@ -213,7 +213,7 @@ export function BulkEmptyDialog({
                 {previewRows.map((seq, index) => (
                   <tr key={`${seq.startIndex}-${seq.endIndex}`}>
                     <td>{index + 1}</td>
-                    <td>
+                    <td className="ident">
                       {seq.isSingleImage
                         ? compactFileName(seq.startFilename, 28)
                         : `${compactFileName(seq.startFilename, 22)} – ${compactFileName(seq.endFilename, 22)}`}

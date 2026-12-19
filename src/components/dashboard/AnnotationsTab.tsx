@@ -319,7 +319,7 @@ export function AnnotationsTab({
                     aria-label={`Select annotation ${anno.start_filename}`}
                   />
                 </td>
-                <td>
+                <td className="ident">
                   <strong>{anno.start_filename}</strong>
                   {anno.is_single_image === "false" && anno.end_filename !== anno.start_filename && (
                     <span style={{ color: "var(--muted)", fontSize: "0.8rem", display: "block" }}>
@@ -327,7 +327,7 @@ export function AnnotationsTab({
                     </span>
                   )}
                 </td>
-                <td>{anno.camera_location} / {anno.camera_unit}</td>
+                <td className="ident">{anno.camera_location} / {anno.camera_unit}</td>
                 <td>{anno.retrieval_date}</td>
                 <td>
                   <span className={`pill-badge ${categoryBadgeClass(anno.category || "quality")}`}>
