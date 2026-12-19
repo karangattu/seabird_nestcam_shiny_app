@@ -2,6 +2,7 @@
 
 import { Cloud, HelpCircle, Keyboard, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { openWhatsNew } from "@/components/WhatsNewDialog";
 
 interface HelpDialogProps {
   open: boolean;
@@ -198,6 +199,16 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
       </div>
 
       <div className="help-dialog-footer">
+        <button
+          className="button"
+          type="button"
+          onClick={() => {
+            onClose();
+            openWhatsNew();
+          }}
+        >
+          What&rsquo;s new
+        </button>
         <button className="button button-primary" type="button" onClick={onClose}>
           Got it
         </button>

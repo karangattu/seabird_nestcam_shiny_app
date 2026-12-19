@@ -5,6 +5,7 @@ import { ReviewProgressProvider } from "@/components/ReviewProgress";
 import { AnnotationWorkspace } from "@/components/AnnotationWorkspace";
 import { ManagementDashboard } from "@/components/ManagementDashboard";
 import { UpdateBanner } from "@/components/UpdateBanner";
+import { WhatsNewDialog } from "@/components/WhatsNewDialog";
 import { initDynamicSupabase } from "@/lib/supabase";
 
 export default function HomePage() {
@@ -50,6 +51,7 @@ export default function HomePage() {
   return (
     <ReviewProgressProvider>
       <UpdateBanner />
+      <WhatsNewDialog />
       <div hidden={view !== "workspace"}>
         <AnnotationWorkspace active={view === "workspace"} onOpenDashboard={() => setView("dashboard")} />
       </div>
