@@ -133,7 +133,13 @@ Use **Pop out** to move the photo to a second monitor. Choose **Fullscreen** in 
 8. Complete the annotation form on the right side of the window.
 9. Select **Save annotation** or press **Ctrl + Enter** (Windows) or **Cmd + Enter** (Mac). Enable **Save and next unreviewed** to skip reviewed frames.
 
-Choose a **Target species** to restrict templates and recent choices to that species. Choose **All** to see the other species again. **Banded** defaults to **no**. Under **Session**, use **Save current defaults** to remember age, banded status and quality on this device.
+Choose a **Target species** to restrict templates, pins and recent choices to that species. Choose **All** to see the other species again. **Banded** defaults to **no**. Under **Session**, use **Save current defaults** to remember age, banded status and quality on this device.
+
+Select a template and click the star to pin it for that species. Click a pin to apply it, or click the filled star to unpin the selected template. Short names keep the age code and show **Banded** for banded birds. Team-written labels stay intact.
+
+Expand **Observation** to edit species details, age, banded status or behavior. Click a missing-field message to jump to the first incomplete field. Collapsing a section keeps your entries.
+
+Use **Sidebar settings** beside **Reset Form** to choose **Compact** or **Expanded**, set which sections open by default, and show or hide controls, shortcuts and short names. This browser remembers your settings and pins.
 
 **Good Placement** and **Bad Placement** set data quality. Choose **Bad Placement** for optional details such as **No Flash** or **Constant Trigger**. The app saves one quality value per sequence and keeps it selected for the next save. Select the same issue again to return to **Bad Placement**. Switch to **Good Placement** to clear the issue.
 
