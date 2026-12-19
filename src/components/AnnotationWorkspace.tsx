@@ -316,6 +316,10 @@ export function AnnotationWorkspace({
     return map;
   }, [choices.templates]);
 
+  const template = templateByLabel.get(selectedTemplate);
+  const matchesTemplate = template && template.species === draft.species && template.age === draft.age &&
+    template.behavior === draft.behavior && template.banded === draft.banded;
+
   const activeTargetSpecies = !editingAnnotationId && targetSpecies && speciesByCode.has(targetSpecies) ? targetSpecies : "";
   const filteredTemplates = useMemo(
     () =>
@@ -2232,7 +2236,7 @@ export function AnnotationWorkspace({
             onTargetSpeciesChange={handleTargetSpeciesChange}
             categories={categories}
             speciesChoices={speciesChoices}
-            selectedTemplate={selectedTemplate}
+            selectedTemplate={matchesTemplate ? selectedTemplate : ""}
             draft={draft}
             zone={zone}
             onZoneChange={(value) => {

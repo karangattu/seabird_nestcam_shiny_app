@@ -1,15 +1,19 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Check, TriangleAlert, Undo2 } from "lucide-react";
 import {
   formatCategoryLabel,
+  formatQualityLabel,
   formatSpeciesLabel,
   type AnnotationTemplate,
   type DynamicChoices,
   type QualityItem,
   type SpeciesItem,
 } from "@/lib/annotation-data";
+import { timeWarning } from "@/lib/capture-time";
+import { SidebarSection, SidebarSettings, useSidebarLayout, type Section } from "./SidebarSettings";
+import { TemplatePicker } from "./TemplatePicker";
 import { QualityControl } from "./QualityControl";
 import type { AnnotationDraft, SessionAnnotation, SyncStatus } from "./types";
 
@@ -108,269 +112,321 @@ export function AnnotationForm({
   onCancelEditAnnotation,
   onResetForm,
 }: AnnotationFormProps) {
-  const [expanded, setExpanded] = useState(
-    () => !draft.cameraUnit || !draft.cameraLocation || !draft.reviewerName || !draft.retrievalDate,
+  const needsSession = [draft.cameraUnit, draft.cameraLocation, draft.reviewerName, draft.retrievalDate].some(
+    (value) => !value.trim(),
   );
+  const sidebar = useSidebarLayout(needsSession);
+  const { layout, open, setOpen } = sidebar;
+  const warning = timeWarning(sequenceStartTime, sequenceEndTime);
+  const panel = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (warning) setOpen((state) => ({ ...state, timestamps: true }));
+  }, [warning, setOpen]);
+
+  useEffect(() => {
+    if (editingAnnotation) setOpen((state) => ({ ...state, observation: true }));
+  }, [editingAnnotation?.id, setOpen]);
+
+  function sectionProps(section: Section) {
+    return {
+      section,
+      open: open[section],
+      onToggle: () => setOpen((state) => ({ ...state, [section]: !state[section] })),
+    };
+  }
+
+  function revealMissing() {
+    const section = needsSession ? "session" : "observation";
+    setOpen((state) => ({ ...state, [section]: true }));
+    requestAnimationFrame(() => {
+      panel.current?.querySelector<HTMLElement>(`.sidebar-${section} [aria-invalid="true"]:enabled`)?.focus();
+    });
+  }
+
+  const sessionSummary = [draft.cameraUnit, draft.cameraLocation, draft.retrievalDate, draft.reviewerName]
+    .filter(Boolean)
+    .join(" · ");
+  const observationSummary = [
+    !targetSpecies && draft.species,
+    draft.age,
+    draft.behavior && formatCategoryLabel(draft.behavior),
+    draft.banded === "no" ? "Unbanded" : draft.banded === "yes" ? "Banded" : draft.banded,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const timeSummary = [sequenceStartTime, sequenceEndTime]
+    .filter(Boolean)
+    .map((time) => time.split(" ").at(-1))
+    .join(" – ");
 
   return (
-    <aside className="annotation-panel" aria-label="Annotation details">
+    <aside className="annotation-panel" aria-label="Annotation details" ref={panel}>
       <div className="panel-header">
-        <div>
-          <span className="eyebrow">Annotation</span>
-          <h2>Details</h2>
-        </div>
-        <button
-          className="button button-secondary"
-          style={{ minHeight: "32px", height: "32px", fontSize: "0.82rem" }}
-          type="button"
-          onClick={onResetForm}
-          title="Reset active form inputs"
-        >
+        <h2>{editingAnnotation ? "Edit annotation" : "Annotation"}</h2>
+        <button className="button sidebar-reset" type="button" onClick={onResetForm} title="Reset active form inputs">
           Reset Form
         </button>
+        <SidebarSettings {...sidebar} />
       </div>
 
-      <details className="session-fields" open={expanded} onToggle={(e) => setExpanded(e.currentTarget.open)}>
-        <summary>
-          Session ·{" "}
-          {[draft.cameraUnit, draft.cameraLocation, draft.retrievalDate, draft.reviewerName]
-            .filter(Boolean)
-            .join(" · ")}
-        </summary>
-        <div className="form-grid">
-          <div className="inline-fields">
-            <label>
-              Camera Location
-              <select
-                value={draft.cameraLocation}
-                onChange={(event) => onUpdateDraft({ cameraLocation: event.currentTarget.value })}
-              >
-                <option value="">Select</option>
-                {choices.locations.map((loc) => (
-                  <option key={loc.name} value={loc.name}>
-                    {loc.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Camera Unit
-              <select
-                value={draft.cameraUnit}
-                onChange={(event) => onUpdateDraft({ cameraUnit: event.currentTarget.value })}
-              >
-                <option value="">Select</option>
-                {choices.cameras.map((camera) => (
-                  <option key={camera.name} value={camera.name}>
-                    {camera.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
+      <SidebarSection
+        {...sectionProps("session")}
+        summary={[draft.cameraUnit, draft.reviewerName].filter(Boolean).join(" · ")}
+        title={sessionSummary}
+      >
+        <div className="inline-fields">
           <label>
-            Retrieval date
-            <input
-              type="date"
-              value={draft.retrievalDate}
-              onChange={(event) => onUpdateDraft({ retrievalDate: event.currentTarget.value })}
-            />
-          </label>
-
-          <ZoneSelect zone={zone} onZoneChange={onZoneChange} />
-          <label>
-            Reviewer
-            <input
-              list="reviewer-options"
-              value={draft.reviewerName}
-              onChange={(event) => onUpdateDraft({ reviewerName: event.currentTarget.value })}
-              placeholder="Name"
-            />
-            <datalist id="reviewer-options">
-              {choices.teamMembers.map((member) => (
-                <option key={member.name} value={member.name} />
-              ))}
-            </datalist>
-          </label>
-          <div className="defaults-actions" role="group" aria-label="Field defaults">
-            <button
-              type="button"
-              className="button viewer-control-btn"
-              onClick={onSaveFieldDefaults}
-              title="Save current Age, Banded, and Quality as defaults for this browser"
-            >
-              Save current defaults
-            </button>
-            <button
-              type="button"
-              className="button viewer-control-btn"
-              onClick={onResetFieldDefaults}
-            >
-              Reset defaults
-            </button>
-          </div>
-        </div>
-      </details>
-
-      <div className="form-grid">
-        <div className="target-species-row">
-          <label>
-            Target species
+            Camera Location
             <select
-              aria-label="Target species"
-              disabled={!!editingAnnotation}
-              value={targetSpecies}
-              onChange={(event) => onTargetSpeciesChange(event.currentTarget.value)}
+              aria-invalid={missingFields.includes("Camera Location")}
+              value={draft.cameraLocation}
+              onChange={(event) => onUpdateDraft({ cameraLocation: event.currentTarget.value })}
             >
-              <option value="">All species</option>
-              {choices.species.map((species) => (
-                <option key={species.species_code} value={species.species_code}>
-                  {formatSpeciesLabel(species)}
+              <option value="">Select</option>
+              {choices.locations.map((loc) => (
+                <option key={loc.name} value={loc.name}>
+                  {loc.name}
                 </option>
               ))}
             </select>
           </label>
-          {targetSpecies && (
-            <button
-              type="button"
-              className="button viewer-control-btn"
-              onClick={() => onTargetSpeciesChange("")}
-              title="Show all species and templates"
+          <label>
+            Camera Unit
+            <select
+              aria-invalid={missingFields.includes("Camera Unit")}
+              value={draft.cameraUnit}
+              onChange={(event) => onUpdateDraft({ cameraUnit: event.currentTarget.value })}
             >
-              All
-            </button>
-          )}
+              <option value="">Select</option>
+              {choices.cameras.map((camera) => (
+                <option key={camera.name} value={camera.name}>
+                  {camera.name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        <QualityControl options={qualityOptions} value={draft.quality} onChange={quality => onUpdateDraft({ quality })} />
+        <label>
+          Retrieval date
+          <input
+            type="date"
+            aria-invalid={missingFields.includes("Retrieval Date")}
+            value={draft.retrievalDate}
+            onChange={(event) => onUpdateDraft({ retrievalDate: event.currentTarget.value })}
+          />
+        </label>
 
-        {recent.length > 0 && (
-          <div className="recent-templates" role="group" aria-label="Recent templates">
-            {recent.map((label) => (
+        <ZoneSelect zone={zone} onZoneChange={onZoneChange} />
+        <label>
+          Reviewer
+          <input
+            list="reviewer-options"
+            aria-invalid={missingFields.includes("Reviewer Name")}
+            value={draft.reviewerName}
+            onChange={(event) => onUpdateDraft({ reviewerName: event.currentTarget.value })}
+            placeholder="Name"
+          />
+          <datalist id="reviewer-options">
+            {choices.teamMembers.map((member) => (
+              <option key={member.name} value={member.name} />
+            ))}
+          </datalist>
+        </label>
+        <div className="defaults-actions" role="group" aria-label="Field defaults">
+          <button
+            type="button"
+            className="button viewer-control-btn"
+            onClick={onSaveFieldDefaults}
+            title="Save current Age, Banded, and Quality as defaults for this browser"
+          >
+            Save current defaults
+          </button>
+          <button type="button" className="button viewer-control-btn" onClick={onResetFieldDefaults}>
+            Reset defaults
+          </button>
+        </div>
+      </SidebarSection>
+
+      <div className="form-grid sidebar-main">
+        {layout.target ? (
+          <div className="target-species-row">
+            <label>
+              Target species
+              <select
+                aria-label="Target species"
+                disabled={!!editingAnnotation}
+                value={targetSpecies}
+                onChange={(event) => onTargetSpeciesChange(event.currentTarget.value)}
+              >
+                <option value="">All species</option>
+                {choices.species.map((species) => (
+                  <option key={species.species_code} value={species.species_code} title={formatSpeciesLabel(species)}>
+                    {species.species_code} — {formatCategoryLabel(species.common_name)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {targetSpecies && (
               <button
                 type="button"
-                className="filter-pill"
-                key={label}
-                title={label}
-                onClick={() => onTemplateChange(label)}
+                className="button viewer-control-btn"
+                onClick={() => onTargetSpeciesChange("")}
+                title="Show all species and templates"
               >
-                {label}
+                All
               </button>
-            ))}
+            )}
           </div>
-        )}
-        <label>
-          Template
-          <select value={selectedTemplate} onChange={(event) => onTemplateChange(event.currentTarget.value)}>
-            <option value="">No template</option>
-            {filteredTemplates.map((template) => (
-              <option key={template.label} value={template.label}>
-                {template.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {targetSpecies && filteredTemplates.length === 0 && (
-          <small className="template-empty-hint" role="status">
-            No templates for {targetSpecies}.
-          </small>
-        )}
-
-        {!targetSpecies && <fieldset className="segmented-control">
-          <legend>Category</legend>
-          {categories.map((category) => (
-            <button
-              key={category}
-              className={draft.category === category ? "selected" : ""}
-              type="button"
-              onClick={() => onCategoryChange(category)}
-            >
-              {formatCategoryLabel(category)}
+        ) : (
+          targetSpecies && (
+            <button className="section-toggle" type="button" onClick={() => sidebar.configure({ target: true })}>
+              Target species <span>{targetSpecies}</span>
             </button>
-          ))}
-        </fieldset>}
+          )
+        )}
 
-        {!targetSpecies && <label>
-          Species
-          <select disabled={draft.category === "empty"} value={draft.species} onChange={(event) => onUpdateDraft({ species: event.currentTarget.value })}>
-            <option value="">Select</option>
-            {draft.category === "empty" && !speciesChoices.length && <option value={draft.species}>Empty</option>}
-            {speciesChoices.map((species) => (
-              <option key={species.species_code} value={species.species_code}>
-                {formatSpeciesLabel(species)}
-              </option>
-            ))}
-          </select>
-        </label>}
+        {layout.quality ? (
+          <QualityControl
+            options={qualityOptions}
+            value={draft.quality}
+            onChange={(quality) => onUpdateDraft({ quality })}
+          />
+        ) : (
+          draft.quality && (
+            <button className="section-toggle" type="button" onClick={() => sidebar.configure({ quality: true })}>
+              Data quality <span>{formatQualityLabel(draft.quality)}</span>
+            </button>
+          )
+        )}
+        <TemplatePicker
+          templates={filteredTemplates}
+          targetSpecies={targetSpecies}
+          selected={selectedTemplate}
+          recent={recent}
+          shortNames={layout.shortNames}
+          showPinned={layout.pinned}
+          showRecent={layout.recent}
+          onSelect={onTemplateChange}
+        />
+      </div>
+      <div className="sidebar-sections">
+        <SidebarSection {...sectionProps("observation")} summary={observationSummary}>
+          {!targetSpecies && (
+            <fieldset className="segmented-control">
+              <legend>Category</legend>
+              {categories.map((category) => (
+                <button
+                  key={category}
+                  className={draft.category === category ? "selected" : ""}
+                  type="button"
+                  onClick={() => onCategoryChange(category)}
+                >
+                  {formatCategoryLabel(category)}
+                </button>
+              ))}
+            </fieldset>
+          )}
 
-        <div className="inline-fields">
+          {!targetSpecies && (
+            <label>
+              Species
+              <select
+                disabled={draft.category === "empty"}
+                aria-invalid={missingFields.includes("Species")}
+                value={draft.species}
+                onChange={(event) => onUpdateDraft({ species: event.currentTarget.value })}
+              >
+                <option value="">Select</option>
+                {draft.category === "empty" && !speciesChoices.length && (
+                  <option aria-invalid={missingFields.includes("Species")} value={draft.species}>
+                    Empty
+                  </option>
+                )}
+                {speciesChoices.map((species) => (
+                  <option key={species.species_code} value={species.species_code} title={formatSpeciesLabel(species)}>
+                    {species.species_code} — {formatCategoryLabel(species.common_name)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <div className="inline-fields">
+            <label>
+              Age
+              <select value={draft.age} onChange={(event) => onUpdateDraft({ age: event.currentTarget.value })}>
+                <option value="">Select</option>
+                {choices.ages.map((age) => (
+                  <option key={age.code} value={age.code}>
+                    {age.code} — {age.age.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Banded
+              <select value={draft.banded} onChange={(event) => onUpdateDraft({ banded: event.currentTarget.value })}>
+                <option value="">Select</option>
+                {choices.banded.map((item) => (
+                  <option key={item.banded} value={item.banded}>
+                    {item.notes ? `${item.banded} (${item.notes})` : item.banded}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           <label>
-            Age
-            <select value={draft.age} onChange={(event) => onUpdateDraft({ age: event.currentTarget.value })}>
+            Behavior
+            <select
+              aria-invalid={missingFields.includes("Behavior")}
+              value={draft.behavior}
+              onChange={(event) => onUpdateDraft({ behavior: event.currentTarget.value })}
+            >
               <option value="">Select</option>
-              {choices.ages.map((age) => (
-                <option key={age.code} value={age.code}>
-                  {age.code} — {age.age.replaceAll("_", " ")}
+              {choices.behaviors.map((behavior) => (
+                <option key={behavior.name} value={behavior.name}>
+                  {behavior.name}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            Banded
-            <select value={draft.banded} onChange={(event) => onUpdateDraft({ banded: event.currentTarget.value })}>
-              <option value="">Select</option>
-              {choices.banded.map((item) => (
-                <option key={item.banded} value={item.banded}>
-                  {item.notes ? `${item.banded} (${item.notes})` : item.banded}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        </SidebarSection>
 
-        <label>
-          Behavior
-          <select value={draft.behavior} onChange={(event) => onUpdateDraft({ behavior: event.currentTarget.value })}>
-            <option value="">Select</option>
-            {choices.behaviors.map((behavior) => (
-              <option key={behavior.name} value={behavior.name}>
-                {behavior.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SidebarSection {...sectionProps("timestamps")} summary={warning || timeSummary || "Automatic"}>
+          <div className="inline-fields">
+            <label>
+              Start time
+              <input
+                value={sequenceStartTime}
+                onChange={(event) => onSequenceStartTimeChange(event.currentTarget.value)}
+              />
+            </label>
+            <label>
+              End time
+              <input value={sequenceEndTime} onChange={(event) => onSequenceEndTimeChange(event.currentTarget.value)} />
+            </label>
+          </div>
 
-        <div className="inline-fields">
-          <label>
-            Start time
-            <input
-              value={sequenceStartTime}
-              onChange={(event) => onSequenceStartTimeChange(event.currentTarget.value)}
-            />
-          </label>
-          <label>
-            End time
-            <input value={sequenceEndTime} onChange={(event) => onSequenceEndTimeChange(event.currentTarget.value)} />
-          </label>
-        </div>
-
-        {timeHint && <small role="status">{timeHint}</small>}
-        <label>
-          Notes
+          {timeHint && <small role="status">{timeHint}</small>}
+        </SidebarSection>
+        <SidebarSection {...sectionProps("notes")} summary={draft.notes.trim() || "Optional"}>
           <textarea
+            aria-label="Notes"
             rows={4}
             value={draft.notes}
             onChange={(event) => onUpdateDraft({ notes: event.currentTarget.value })}
           />
-        </label>
+        </SidebarSection>
       </div>
 
       {missingFields.length ? (
-        <div className="form-alert">
-          <TriangleAlert size={20} aria-hidden="true" />
-          <span>{missingFields.join(", ")}</span>
-        </div>
+        <button className="form-alert sidebar-missing" type="button" onClick={revealMissing}>
+          <TriangleAlert size={15} aria-hidden="true" />
+          <span>Missing {missingFields.join(", ")}</span>
+        </button>
       ) : null}
 
       <div className="save-bar">

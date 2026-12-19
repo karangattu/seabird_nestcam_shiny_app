@@ -114,7 +114,8 @@ describe("AnnotationWorkspace", () => {
     const user = userEvent.setup();
     render(<AnnotationWorkspace />);
 
-    await screen.findByRole("option", { name: "HAPE - HY - ground_call (banded: yes)" });
+    await screen.findByRole("option", { name: "HAPE · HY · Ground call · Banded" });
+    await user.click(screen.getByRole("button", { name: /^Observation/ }));
     await user.selectOptions(screen.getByLabelText("Template"), "HAPE - HY - ground_call (banded: yes)");
     expect(screen.getByLabelText("Species")).toHaveValue("HAPE");
     expect(screen.getByLabelText("Age")).toHaveValue("HY");
@@ -269,6 +270,8 @@ test("refreshes every workspace choice list without replacing the annotation dra
   const user = userEvent.setup();
   render(<AnnotationWorkspace />);
   await screen.findByRole("option", { name: "CAM-1" });
+  await user.click(screen.getByRole("button", { name: /^Observation/ }));
+  await user.click(screen.getByRole("button", { name: /^Notes/ }));
   await user.type(screen.getByLabelText("Notes"), "Keep this draft");
   const changes = [
     ["cameras", [{ id: "c2", name: "CAM-2" }], "CAM-2"],
@@ -608,6 +611,7 @@ test("edits and deletes an auto-synced annotation in Supabase using the same UUI
   render(<AnnotationWorkspace />);
 
   await screen.findByRole("option", { name: "KDOFAW015" });
+  await user.click(screen.getByRole("button", { name: /^Observation/ }));
   await within(screen.getByLabelText("Species")).findByRole("option", { name: /BFAL/ });
 
   const file = new File(["1"], "nest-01.jpg", { type: "image/jpeg" });
@@ -620,6 +624,7 @@ test("edits and deletes an auto-synced annotation in Supabase using the same UUI
   await user.selectOptions(screen.getByLabelText("Species"), "BFAL");
   await user.selectOptions(screen.getByLabelText("Behavior"), "sight");
   await user.type(screen.getByLabelText("Reviewer"), "maddy_hartshorn");
+  await user.click(screen.getByRole("button", { name: /^Notes/ }));
   await user.type(screen.getByLabelText("Notes"), "First draft");
 
   await user.click(screen.getByRole("button", { name: /save annotation/i }));
@@ -985,11 +990,13 @@ test("filters templates by target species, keeps Good/Bad Placement toggles acro
 
   const user = userEvent.setup();
   render(<AnnotationWorkspace />);
-  await screen.findByRole("option", { name: "HAPE - AHY - sight (banded: no)" });
+  await screen.findByRole("option", { name: "HAPE · AHY · Sight" });
+  await user.click(screen.getByRole("button", { name: /^Observation/ }));
 
   expect(screen.getByLabelText("Banded")).toHaveValue("no");
   await user.selectOptions(screen.getByLabelText("Target species"), "HAPE");
-  expect(screen.queryByRole("option", { name: "NESH - AHY - sight (banded: no)" })).not.toBeInTheDocument();
+  expect(within(screen.getByLabelText("Template")).getAllByRole("option")).toHaveLength(2);
+  expect(screen.getByRole("option", { name: "AHY · Sight" })).toHaveValue("HAPE - AHY - sight (banded: no)");
   expect(screen.queryByLabelText("Species")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Target species")).toHaveValue("HAPE");
 
@@ -1205,4 +1212,133 @@ test("only reveals issue choices for Bad Placement and restores just one quality
   expect(quality()).toBe("good_placement");
   await user.click(screen.getByText("Good Placement"));
   expect(quality()).toBe("");
+});
+
+describe("compact annotation sidebar", () => {
+  const hape = "HAPE - AHY - sight (banded: no)";
+  const nesh = "NESH - HY - ground_call (banded: yes)";
+
+  beforeEach(() => {
+    localStorage.setItem(
+      "seabird-nestcam-draft-v1",
+      JSON.stringify({
+        cameraLocation: "Point",
+        cameraUnit: "CAM-1",
+        retrievalDate: "2026-11-11",
+        reviewerName: "Reviewer",
+      }),
+    );
+    const tables = {
+      species: ["HAPE", "NESH"].map((species_code) => ({
+        species_code,
+        common_name: species_code,
+        category: "seabird",
+      })),
+      templates: [
+        { id: "a", label: hape, species: "HAPE", age: "AHY", behavior: "sight", banded: "no" },
+        { id: "b", label: nesh, species: "NESH", age: "HY", behavior: "ground_call", banded: "yes" },
+        { id: "c", label: "Pair at entrance", species: "HAPE", age: "AHY", behavior: "pair", banded: "no" },
+      ],
+      banded: [{ banded: "yes" }, { banded: "no" }],
+      age: [
+        { code: "AHY", age: "after_hatch_year" },
+        { code: "HY", age: "hatch_year" },
+      ],
+      behaviors: [{ name: "sight" }, { name: "pair" }, { name: "ground_call" }],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input) => {
+        const table = String(input).match(/\/rest\/v1\/([^?]+)/)?.[1] as keyof typeof tables;
+        return Response.json(tables[table] ?? []);
+      }),
+    );
+  });
+
+  test("keeps changes inside collapsed sections and remembers layout choices independently of the draft", async () => {
+    const user = userEvent.setup();
+    const first = render(<AnnotationWorkspace />);
+    await screen.findByRole("option", { name: "Pair at entrance" });
+    for (const title of ["Session", "Observation", "Timestamps", "Notes"]) {
+      expect(screen.getByRole("button", { name: new RegExp("^" + title) })).toHaveAttribute("aria-expanded", "false");
+    }
+    await user.click(screen.getByRole("button", { name: /^Notes/ }));
+    await user.type(screen.getByLabelText("Notes"), "Left leg");
+    await user.click(screen.getByRole("button", { name: /^Notes/ }));
+    expect(screen.getByRole("button", { name: /^Notes/ })).toHaveTextContent("Left leg");
+    await user.click(screen.getByRole("button", { name: "Sidebar settings" }));
+    await user.click(screen.getByRole("checkbox", { name: "Notes" }));
+    await user.click(screen.getByRole("checkbox", { name: "Short template names" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Sidebar settings" })).toHaveFocus();
+    first.unmount();
+    render(<AnnotationWorkspace />);
+    expect(await screen.findByRole("option", { name: hape })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("Left leg");
+    await user.click(screen.getByRole("button", { name: "Sidebar settings" }));
+    await user.click(screen.getByRole("button", { name: "Expanded" }));
+    expect(screen.getByRole("combobox", { name: "Behavior" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Compact" }));
+    expect(screen.queryByRole("textbox", { name: "Notes" })).toBeNull();
+    expect(screen.getByRole("option", { name: "HAPE · AHY · Sight" })).toHaveValue(hape);
+  });
+
+  test("opens a missing field directly and keeps hidden selections visible as summaries", async () => {
+    const user = userEvent.setup();
+    render(<AnnotationWorkspace />);
+    await screen.findByRole("option", { name: "Pair at entrance" });
+    await user.selectOptions(screen.getByLabelText("Target species"), "HAPE");
+    await user.click(screen.getByRole("button", { name: "Missing Behavior" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Behavior" })).toHaveFocus());
+    await user.click(screen.getByText("Good Placement"));
+    await user.selectOptions(screen.getByLabelText("Template"), hape);
+    await user.click(screen.getByRole("button", { name: "Pin template" }));
+    await user.click(screen.getByRole("button", { name: "Sidebar settings" }));
+    for (const name of ["Target species", "Data quality", "Recent templates"]) {
+      await user.click(screen.getByRole("checkbox", { name }));
+    }
+    expect(screen.queryByRole("group", { name: "Recent templates" })).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Pinned templates" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("group", { name: "Recent templates" })).toHaveTextContent("AHY · Sight");
+    expect(screen.queryByRole("group", { name: "Pinned templates" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Data quality Good Placement" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Target species HAPE" }));
+    expect(screen.getByLabelText("Target species")).toHaveValue("HAPE");
+  });
+
+  test("pins, restores, applies and unpins favorites for the selected species only", async () => {
+    const user = userEvent.setup();
+    const first = render(<AnnotationWorkspace />);
+    await screen.findByRole("option", { name: "Pair at entrance" });
+    const target = () => screen.getByLabelText("Target species");
+    const pins = () => within(screen.getByRole("group", { name: "Pinned templates" }));
+    await user.selectOptions(target(), "HAPE");
+    expect(screen.getByRole("option", { name: "AHY · Sight" })).toHaveValue(hape);
+    await user.selectOptions(screen.getByLabelText("Template"), hape);
+    await user.click(screen.getByRole("button", { name: "Pin template" }));
+    expect(pins().getByRole("button", { name: "AHY · Sight" })).toBeVisible();
+    await user.selectOptions(target(), "NESH");
+    expect(screen.queryByRole("group", { name: "Pinned templates" })).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Template"), nesh);
+    await user.click(screen.getByRole("button", { name: "Pin template" }));
+    expect(pins().getByRole("button", { name: "HY · Ground call · Banded" })).toBeVisible();
+    first.unmount();
+    render(<AnnotationWorkspace />);
+    await screen.findByRole("group", { name: "Pinned templates" });
+    await user.selectOptions(target(), "HAPE");
+    expect(pins().getAllByRole("button")).toHaveLength(1);
+    await user.click(pins().getByRole("button", { name: "AHY · Sight" }));
+    expect(screen.getByLabelText("Template")).toHaveValue(hape);
+    expect(screen.getByRole("button", { name: /^Observation/ })).toHaveTextContent("Sight");
+    await user.click(screen.getByRole("button", { name: /^Observation/ }));
+    await user.selectOptions(screen.getByLabelText("Banded"), "yes");
+    expect(screen.getByLabelText("Template")).toHaveValue("");
+    await user.click(pins().getByRole("button", { name: "AHY · Sight" }));
+    expect(screen.getByLabelText("Banded")).toHaveValue("no");
+    await user.click(screen.getByRole("button", { name: "Unpin template" }));
+    expect(screen.queryByRole("group", { name: "Pinned templates" })).toBeNull();
+    await user.selectOptions(target(), "");
+    expect(pins().getByRole("button", { name: "NESH · HY · Ground call · Banded" })).toBeVisible();
+  });
 });
