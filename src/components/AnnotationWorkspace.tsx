@@ -72,6 +72,7 @@ import {
   type SynologyListResponse,
 } from "@/components/workspace/types";
 
+import { usePulse } from "@/lib/use-pulse";
 import { cameraZone, useCapture, timeWarning } from "@/lib/capture-time";
 import {
   coveredNames,
@@ -138,6 +139,8 @@ export function AnnotationWorkspace({
   const markerRequest = useRef(0);
   const [isRefreshingLatest, setIsRefreshingLatest] = useState(false);
 
+  const [savedRow, setSavedRow] = useState<{ id: string; revision: number } | null>(null);
+  const [formSaves, setFormSaves] = useState(0);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [syncMessage, setSyncMessage] = useState("");
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -297,6 +300,8 @@ export function AnnotationWorkspace({
   const noUnreviewed = isUnreviewedAnchored && unreviewedIndices.length === 0;
   const currentImage = noUnreviewed ? null : images[currentIndex] ?? null;
   const incompleteFolder = !!importProgress || interrupted !== null || (nasTotal > 0 && nasTotal !== images.length);
+  const isBatchComplete = images.length > 0 && !incompleteFolder && unreviewedIndices.length === 0;
+  const celebrateBatch = usePulse(isBatchComplete, 4000);
   const coverageReady = loadedBatch === batch && !reviewLoadError && !progress?.loading && !progress?.error;
   const partialRange = useMemo(() => {
     const names = new Set(frameNames);
@@ -458,6 +463,7 @@ export function AnnotationWorkspace({
     () => isFlushing || annotations.some((item) => item.syncState === "syncing"),
     [annotations, isFlushing],
   );
+  const syncJustFinished = usePulse(!isSyncingAnnotations && unsyncedTotal === 0, 700);
 
   const sourceLabel = useMemo(() => {
     if (!images.length) return "No source";
@@ -1358,6 +1364,8 @@ export function AnnotationWorkspace({
       : [...annotationsRef.current, record];
     annotationsRef.current = nextAnnotations;
     setAnnotations(nextAnnotations);
+    setSavedRow({ id: record.id, revision: record.revision });
+    setFormSaves((count) => count + 1);
 
     if (isOnline) {
       setSyncStatus("syncing");
@@ -1582,11 +1590,13 @@ export function AnnotationWorkspace({
       isSingleImage: start === end,
       count,
     };
-    if (!saveEmptySequences([sequence], draft, "manual")) {
+    const created = saveEmptySequences([sequence], draft, "manual");
+    if (!created) {
       setSyncStatus("error");
       setSyncMessage("Could not save the Empty annotation. Free up local storage and try again.");
       return;
     }
+    setSavedRow({ id: created[0].id, revision: created[0].revision });
     if (draft.notes) updateDraft({ notes: "" });
     setIsPlaying(false);
     resetMarks();
@@ -1969,7 +1979,7 @@ export function AnnotationWorkspace({
                 </span>
               </button>
             ) : (
-              <button className="button sync-pill-button synced" type="button" disabled>
+              <button className={`button sync-pill-button synced${syncJustFinished ? " sync-done" : ""}`} type="button" disabled>
                 <Check size={20} aria-hidden="true" />
                 {progress?.pending ? "Annotations synced" : "Synced"}
               </button>
@@ -2247,6 +2257,7 @@ export function AnnotationWorkspace({
               canGoPrevious={canGoPrevious}
               canGoNext={canGoNext}
               importProgress={importProgress}
+              celebrate={celebrateBatch}
               canSubmitAnnotation={canSubmitAnnotation}
               onSaveAnnotation={saveAnnotation}
               onPlayingChange={setIsPlaying}
@@ -2323,6 +2334,7 @@ export function AnnotationWorkspace({
             onSequenceEndTimeChange={setSequenceEndTime}
             onSaveFieldDefaults={handleSaveFieldDefaults}
             onResetFieldDefaults={handleResetFieldDefaults}
+            saveCount={formSaves}
             onSaveAnnotation={saveAnnotation}
             onCancelEditAnnotation={cancelEditAnnotation}
             onResetForm={resetForm}
@@ -2335,6 +2347,7 @@ export function AnnotationWorkspace({
         <SavedAnnotationsTable
           annotations={annotations}
           visibleAnnotations={visibleAnnotations}
+          savedRow={savedRow}
           isOnline={isOnline}
           isSyncing={isSyncingAnnotations}
           pendingCount={pendingTotal}

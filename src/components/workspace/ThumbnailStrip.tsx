@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, CirclePlay, CircleStop, SkipForward } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { usePulse } from "@/lib/use-pulse";
 import { THUMBNAIL_WINDOW_SIZE, type LocalImage, type ThumbnailFilter } from "./types";
 
 interface ThumbnailStripProps {
@@ -13,6 +14,33 @@ interface ThumbnailStripProps {
   markedEndIndex: number | null;
   reviewedNames: Set<string>;
   onSelectIndex: (index: number) => void;
+}
+
+const SWEEP_MS = 300;
+const NO_NAMES: ReadonlySet<string> = new Set();
+
+/** Names reviewed in the last moment. Loading or switching folders does not count. */
+function useNewlyReviewed(images: LocalImage[], reviewedNames: Set<string>): ReadonlySet<string> {
+  const [previous, setPrevious] = useState({ images, reviewedNames });
+  const [fresh, setFresh] = useState(NO_NAMES);
+
+  if (previous.images !== images || previous.reviewedNames !== reviewedNames) {
+    setPrevious({ images, reviewedNames });
+    if (previous.images !== images) {
+      setFresh(NO_NAMES);
+    } else {
+      const added = [...reviewedNames].filter((name) => !previous.reviewedNames.has(name));
+      if (added.length) setFresh(new Set(added));
+    }
+  }
+
+  useEffect(() => {
+    if (!fresh.size) return;
+    const timer = setTimeout(() => setFresh(NO_NAMES), 500);
+    return () => clearTimeout(timer);
+  }, [fresh]);
+
+  return fresh;
 }
 
 function windowEntries<T extends { imageIndex: number }>(items: T[], currentIndex: number): T[] {
@@ -82,6 +110,12 @@ export function ThumbnailStrip({
     () => windowEntries(filteredItems, currentIndex),
     [currentIndex, filteredItems],
   );
+
+  const newlyReviewed = useNewlyReviewed(images, reviewedNames);
+  const sweeping = usePulse(rangeMin !== null && rangeMin !== rangeMax ? `${rangeMin}-${rangeMax}` : null, 800);
+  // Time the sweep over the thumbnails on screen, not the whole range.
+  const sweepFrom = Math.max(rangeMin ?? 0, visibleImages[0]?.imageIndex ?? 0);
+  const sweepSpan = Math.max(1, Math.min(rangeMax ?? 0, visibleImages.at(-1)?.imageIndex ?? 0) - sweepFrom);
 
   function handleJumpNextUnreviewed() {
     if (!images.length || unreviewedCount === 0) return;
@@ -156,7 +190,12 @@ export function ThumbnailStrip({
 
             return (
               <button
-                className={`thumbnail${isCurrent ? " current" : ""}${isInRange ? " in-range" : ""}`}
+                className={`thumbnail${isCurrent ? " current" : ""}${isInRange ? " in-range" : ""}${isInRange && sweeping ? " sweep" : ""}`}
+                style={
+                  isInRange && sweeping
+                    ? ({ "--sweep-delay": `${((imageIndex - sweepFrom) / sweepSpan) * SWEEP_MS}ms` } as CSSProperties)
+                    : undefined
+                }
                 key={image.id}
                 type="button"
                 onClick={() => onSelectIndex(imageIndex)}
@@ -174,7 +213,7 @@ export function ThumbnailStrip({
                 />
                 <span className="thumbnail-index">{imageIndex + 1}</span>
                 {isStart || isEnd || isReviewed ? (
-                  <span className={`thumbnail-badge ${isStart ? "start" : isEnd ? "end" : "reviewed"}`}>
+                  <span className={`thumbnail-badge ${isStart ? "start" : isEnd ? "end" : "reviewed"}${newlyReviewed.has(image.name) ? " fresh" : ""}`}>
                     {isStart ? (
                       <CirclePlay size={14} aria-hidden="true" />
                     ) : isEnd ? (

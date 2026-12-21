@@ -45,12 +45,17 @@
   --btn-primary-bg-dark: #1d7580;
   --btn-primary-hover-light: #15545c;
   --btn-primary-hover-dark: #155b63;
-  --alert-text-light: #7a531c;
-  --alert-text-dark: #f0c27b;
-  --badge-create-text-light: #2b7a48;
-  --badge-create-text-dark: #74cf93;
-  --badge-update-text-light: #2b72ba;
-  --badge-update-text-dark: #7ab8f5;
+  /* Accent shades for text: 4.5:1 or better, also on the matching tint. */
+  --moss-text-light: #3b6a4b;
+  --moss-text-dark: var(--moss-dark);
+  --coral-text-light: #a3452f;
+  --coral-text-dark: var(--coral-dark);
+  --amber-text-light: #7a531c;
+  --amber-text-dark: var(--amber-dark);
+  --sky-text-light: #2a5a8c;
+  --sky-text-dark: var(--sky-dark);
+  /* Backdrop behind dialogs and around fullscreen photos, dark in both themes. */
+  --scrim: #070d0f;
   --thumb-index-bg-light: rgba(255, 255, 255, 0.92);
   --thumb-index-bg-dark: rgba(12, 19, 22, 0.88);
   --code-bg-light: rgba(0, 0, 0, 0.05);
@@ -80,9 +85,10 @@
   --banner-border: var(--banner-border-light);
   --btn-primary-bg: var(--btn-primary-bg-light);
   --btn-primary-hover: var(--btn-primary-hover-light);
-  --alert-text: var(--alert-text-light);
-  --badge-create-text: var(--badge-create-text-light);
-  --badge-update-text: var(--badge-update-text-light);
+  --moss-text: var(--moss-text-light);
+  --coral-text: var(--coral-text-light);
+  --amber-text: var(--amber-text-light);
+  --sky-text: var(--sky-text-light);
   --thumb-index-bg: var(--thumb-index-bg-light);
   --code-bg: var(--code-bg-light);
   --scrollbar-thumb: var(--scrollbar-thumb-light);
@@ -109,9 +115,10 @@
     --banner-border: var(--banner-border-dark);
     --btn-primary-bg: var(--btn-primary-bg-dark);
     --btn-primary-hover: var(--btn-primary-hover-dark);
-    --alert-text: var(--alert-text-dark);
-    --badge-create-text: var(--badge-create-text-dark);
-    --badge-update-text: var(--badge-update-text-dark);
+    --moss-text: var(--moss-text-dark);
+    --coral-text: var(--coral-text-dark);
+    --amber-text: var(--amber-text-dark);
+    --sky-text: var(--sky-text-dark);
     --thumb-index-bg: var(--thumb-index-bg-dark);
     --code-bg: var(--code-bg-dark);
     --scrollbar-thumb: var(--scrollbar-thumb-dark);
@@ -138,14 +145,22 @@
     --banner-border: light-dark(var(--banner-border-light), var(--banner-border-dark));
     --btn-primary-bg: light-dark(var(--btn-primary-bg-light), var(--btn-primary-bg-dark));
     --btn-primary-hover: light-dark(var(--btn-primary-hover-light), var(--btn-primary-hover-dark));
-    --alert-text: light-dark(var(--alert-text-light), var(--alert-text-dark));
-    --badge-create-text: light-dark(var(--badge-create-text-light), var(--badge-create-text-dark));
-    --badge-update-text: light-dark(var(--badge-update-text-light), var(--badge-update-text-dark));
+    --moss-text: light-dark(var(--moss-text-light), var(--moss-text-dark));
+    --coral-text: light-dark(var(--coral-text-light), var(--coral-text-dark));
+    --amber-text: light-dark(var(--amber-text-light), var(--amber-text-dark));
+    --sky-text: light-dark(var(--sky-text-light), var(--sky-text-dark));
     --thumb-index-bg: light-dark(var(--thumb-index-bg-light), var(--thumb-index-bg-dark));
     --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
     --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
     --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
   }
+
+  /* Accent fills. Mixed from the live accent so they follow the theme. */
+  --sea-tint: color-mix(in srgb, var(--sea) 14%, transparent);
+  --moss-tint: color-mix(in srgb, var(--moss) 14%, transparent);
+  --coral-tint: color-mix(in srgb, var(--coral) 14%, transparent);
+  --amber-tint: color-mix(in srgb, var(--amber) 14%, transparent);
+  --sky-tint: color-mix(in srgb, var(--sky) 14%, transparent);
 
   accent-color: var(--sea);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -190,7 +205,7 @@ body {
   min-height: 100%;
   margin: 0;
   background:
-    linear-gradient(180deg, rgba(31, 111, 120, 0.08), transparent 320px),
+    linear-gradient(180deg, color-mix(in srgb, var(--sea) 8%, transparent), transparent 320px),
     var(--surface-soft);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -336,7 +351,7 @@ img {
 .icon-button:hover:not(:disabled),
 .mark-button:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 8px 18px rgba(23, 35, 38, 0.1);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--ink-light) 10%, transparent);
 }
 
 .button-primary,
@@ -374,13 +389,13 @@ img {
 }
 
 .button-secondary {
-  border-color: rgba(53, 110, 169, 0.25);
-  color: var(--sky);
+  border-color: color-mix(in srgb, var(--sky) 25%, transparent);
+  color: var(--sky-text);
 }
 
 .button-ghost {
-  border-color: rgba(71, 122, 88, 0.28);
-  color: var(--moss);
+  border-color: color-mix(in srgb, var(--moss) 28%, transparent);
+  color: var(--moss-text);
 }
 
 .button-save {
@@ -402,7 +417,7 @@ img {
 }
 
 .icon-button.danger {
-  color: var(--coral);
+  color: var(--coral-text);
 }
 
 .workspace-grid {
@@ -426,7 +441,7 @@ img {
   min-height: 74px;
   margin-bottom: 14px;
   padding: 16px;
-  border: 1px dashed rgba(31, 111, 120, 0.55);
+  border: 1px dashed color-mix(in srgb, var(--sea) 55%, transparent);
   border-radius: 8px;
   background: var(--surface-tint);
   color: var(--sea);
@@ -472,7 +487,7 @@ img {
   gap: 12px;
   margin-bottom: 14px;
   padding: 10px 14px;
-  border: 1px dashed rgba(31, 111, 120, 0.45);
+  border: 1px dashed color-mix(in srgb, var(--sea) 45%, transparent);
   border-radius: 8px;
   background: var(--surface-tint);
 }
@@ -541,7 +556,7 @@ img {
 .nas-folder-path { overflow-wrap: anywhere; color: var(--muted); }
 .nas-folder-list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
 .nas-folder-list button { width: 100%; justify-content: space-between; text-align: left; overflow-wrap: anywhere; }
-.nas-folder-picker [role="alert"] { color: var(--coral); }
+.nas-folder-picker [role="alert"] { color: var(--coral-text); }
 .nas-folder-loading { display: flex; align-items: center; gap: 8px; }
 .nas-folder-error { display: grid; gap: 8px; }
 .nas-folder-workarounds { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
@@ -603,8 +618,8 @@ img {
   place-items: center;
   overflow: hidden;
   background:
-    linear-gradient(45deg, rgba(31, 111, 120, 0.06) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(31, 111, 120, 0.06) 25%, transparent 25%),
+    linear-gradient(45deg, color-mix(in srgb, var(--sea) 6%, transparent) 25%, transparent 25%),
+    linear-gradient(-45deg, color-mix(in srgb, var(--sea) 6%, transparent) 25%, transparent 25%),
     var(--stage-bg);
   background-size: 26px 26px;
 }
@@ -658,7 +673,7 @@ img {
   place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.75);
   border-radius: 8px;
-  background: rgba(23, 35, 38, 0.72);
+  background: color-mix(in srgb, var(--ink-light) 72%, transparent);
   color: #fff;
 }
 
@@ -675,21 +690,21 @@ img {
 }
 
 .mark-button.active.start {
-  border-color: rgba(71, 122, 88, 0.35);
-  background: rgba(71, 122, 88, 0.12);
-  color: var(--moss);
+  border-color: color-mix(in srgb, var(--moss) 35%, transparent);
+  background: var(--moss-tint);
+  color: var(--moss-text);
 }
 
 .mark-button.active.end {
-  border-color: rgba(200, 95, 74, 0.35);
-  background: rgba(200, 95, 74, 0.12);
-  color: var(--coral);
+  border-color: color-mix(in srgb, var(--coral) 35%, transparent);
+  background: var(--coral-tint);
+  color: var(--coral-text);
 }
 
 .mark-button.active.single {
-  border-color: rgba(185, 130, 47, 0.35);
-  background: rgba(185, 130, 47, 0.14);
-  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+  background: var(--amber-tint);
+  color: var(--amber-text);
 }
 
 .range-strip {
@@ -741,7 +756,7 @@ img {
 
 .thumbnail.current {
   border-color: var(--sea);
-  box-shadow: 0 0 0 2px rgba(31, 111, 120, 0.16);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sea) 16%, transparent);
 }
 
 .thumbnail img {
@@ -776,7 +791,7 @@ img {
   bottom: 5px;
   width: 24px;
   height: 24px;
-  color: #fff;
+  color: var(--surface);
 }
 
 .thumbnail-badge.start {
@@ -879,7 +894,7 @@ img {
 
 .segmented-control button.selected {
   border-color: var(--sea);
-  background: rgba(31, 111, 120, 0.12);
+  background: var(--sea-tint);
   color: var(--sea-dark);
 }
 
@@ -896,8 +911,8 @@ img {
 }
 
 .form-alert {
-  background: rgba(185, 130, 47, 0.14);
-  color: var(--alert-text);
+  background: var(--amber-tint);
+  color: var(--amber-text);
 }
 
 .sync-note {
@@ -907,18 +922,18 @@ img {
 }
 
 .sync-note.success {
-  background: rgba(71, 122, 88, 0.12);
-  color: var(--moss);
+  background: var(--moss-tint);
+  color: var(--moss-text);
 }
 
 .sync-note.error {
-  background: rgba(200, 95, 74, 0.12);
-  color: var(--coral);
+  background: var(--coral-tint);
+  color: var(--coral-text);
 }
 
 .sync-note.syncing {
-  background: rgba(53, 110, 169, 0.12);
-  color: var(--sky);
+  background: var(--sky-tint);
+  color: var(--sky-text);
 }
 
 .saved-section {
@@ -980,7 +995,7 @@ td {
   display: grid;
   place-items: center;
   padding: 28px;
-  background: rgba(7, 13, 15, 0.94);
+  background: color-mix(in srgb, var(--scrim) 94%, transparent);
 }
 
 .fullscreen-backdrop img {
@@ -1161,13 +1176,13 @@ td {
 }
 
 .admin-table tr:hover td {
-  background: rgba(31, 111, 120, 0.03);
+  background: color-mix(in srgb, var(--sea) 3%, transparent);
 }
 
 .danger-text-button {
   border: none;
   background: transparent;
-  color: var(--coral);
+  color: var(--coral-text);
   font-size: 0.85rem;
   font-weight: 600;
   padding: 4px 8px;
@@ -1175,7 +1190,7 @@ td {
 }
 
 .danger-text-button:hover {
-  background: rgba(200, 95, 74, 0.08);
+  background: color-mix(in srgb, var(--coral) 8%, transparent);
 }
 
 .edit-text-button {
@@ -1189,7 +1204,7 @@ td {
 }
 
 .edit-text-button:hover {
-  background: rgba(31, 111, 120, 0.08);
+  background: color-mix(in srgb, var(--sea) 8%, transparent);
 }
 
 .table-inline-input {
@@ -1219,54 +1234,54 @@ td {
 }
 
 .pill-badge.seabird {
-  background: rgba(71, 122, 88, 0.12);
-  color: var(--moss);
+  background: var(--moss-tint);
+  color: var(--moss-text);
 }
 
 .pill-badge.native_bird {
-  background: rgba(53, 110, 169, 0.12);
-  color: var(--sky);
+  background: var(--sky-tint);
+  color: var(--sky-text);
 }
 
 .pill-badge.predator {
-  background: rgba(200, 95, 74, 0.12);
-  color: var(--coral);
+  background: var(--coral-tint);
+  color: var(--coral-text);
 }
 
 .pill-badge.quality {
-  background: rgba(185, 130, 47, 0.14);
-  color: var(--amber);
+  background: var(--amber-tint);
+  color: var(--amber-text);
 }
 
 .pill-badge.default-category {
-  background: rgba(31, 111, 120, 0.12);
+  background: var(--sea-tint);
   color: var(--sea-dark);
 }
 
 .pill-badge.create {
-  background: rgba(71, 122, 88, 0.15);
-  color: var(--badge-create-text);
+  background: var(--moss-tint);
+  color: var(--moss-text);
 }
 
 .pill-badge.delete {
-  background: rgba(200, 95, 74, 0.15);
-  color: var(--coral);
+  background: var(--coral-tint);
+  color: var(--coral-text);
 }
 
 .pill-badge.update {
-  background: rgba(43, 114, 186, 0.15);
-  color: var(--badge-update-text);
+  background: var(--sky-tint);
+  color: var(--sky-text);
 }
 
 .pill-badge.user {
-  background: rgba(90, 107, 124, 0.12);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
   color: var(--ink);
 }
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: color-mix(in srgb, var(--scrim) 68%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1309,7 +1324,7 @@ td {
   align-items: center;
   gap: 4px;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: #fff;
   font-size: 0.8rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -1336,7 +1351,7 @@ td {
   padding: 5px 12px;
   border-radius: 6px;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: #fff;
   font-weight: 600;
   font-size: 0.85rem;
   text-decoration: none;
@@ -1396,7 +1411,7 @@ td {
   padding: 4px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 8px;
-  background: rgba(23, 35, 38, 0.78);
+  background: color-mix(in srgb, var(--ink-light) 78%, transparent);
   color: #fff;
   backdrop-filter: blur(6px);
 }
@@ -1457,8 +1472,8 @@ td {
 
 .viewer-control-btn.active {
   border-color: var(--sea);
-  background: rgba(31, 111, 120, 0.14);
-  color: var(--sea);
+  background: var(--sea-tint);
+  color: var(--sea-dark);
 }
 
 .adjustments-dot {
@@ -1500,7 +1515,7 @@ dialog.fullscreen-dialog {
   margin: 0;
   padding: 0;
   border: 0;
-  background: rgba(7, 13, 15, 0.96);
+  background: color-mix(in srgb, var(--scrim) 96%, transparent);
   color: #fff;
 }
 
@@ -1514,7 +1529,7 @@ dialog.fullscreen-dialog:modal {
 }
 
 dialog.fullscreen-dialog::backdrop {
-  background: rgba(7, 13, 15, 0.92);
+  background: color-mix(in srgb, var(--scrim) 92%, transparent);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -1526,7 +1541,7 @@ dialog.fullscreen-dialog::backdrop {
   gap: 12px;
   padding: 12px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(12, 19, 22, 0.88);
+  background: color-mix(in srgb, var(--surface-soft-dark) 88%, transparent);
 }
 
 .fullscreen-title {
@@ -1616,8 +1631,8 @@ dialog.fullscreen-dialog::backdrop {
 
 .filter-pill.active {
   border-color: var(--sea);
-  background: rgba(31, 111, 120, 0.14);
-  color: var(--sea);
+  background: var(--sea-tint);
+  color: var(--sea-dark);
 }
 
 .thumbnail-section .thumbnail-grid {
@@ -1625,13 +1640,13 @@ dialog.fullscreen-dialog::backdrop {
 }
 
 .thumbnail.in-range {
-  border-color: rgba(71, 122, 88, 0.72);
-  box-shadow: inset 0 0 0 2px rgba(71, 122, 88, 0.35);
+  border-color: color-mix(in srgb, var(--moss) 72%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--moss) 35%, transparent);
 }
 
 .thumbnail.in-range.current {
   border-color: var(--sea);
-  box-shadow: 0 0 0 2px rgba(31, 111, 120, 0.25);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sea) 25%, transparent);
 }
 
 .thumbnail-empty {
@@ -1655,7 +1670,7 @@ dialog.fullscreen-dialog::backdrop {
   padding: 10px 14px;
   border: 1px solid var(--sea);
   border-radius: 8px;
-  background: rgba(31, 111, 120, 0.1);
+  background: var(--sea-tint);
 }
 
 .bulk-action-buttons {
@@ -1667,8 +1682,8 @@ dialog.fullscreen-dialog::backdrop {
 
 .button-danger {
   border-color: var(--coral);
-  background: rgba(200, 95, 74, 0.12);
-  color: var(--coral);
+  background: var(--coral-tint);
+  color: var(--coral-text);
 }
 
 .audit-filter-bar {
@@ -1704,16 +1719,16 @@ dialog.fullscreen-dialog::backdrop {
 /* Auto-sync pills & per-row status badges */
 .sync-pill-button.synced,
 .sync-pill-button.synced:disabled {
-  border-color: rgba(71, 122, 88, 0.32);
-  background: rgba(71, 122, 88, 0.1);
-  color: var(--moss);
+  border-color: color-mix(in srgb, var(--moss) 32%, transparent);
+  background: var(--moss-tint);
+  color: var(--moss-text);
   opacity: 1;
 }
 
 .sync-pill-button.offline {
-  border-color: rgba(185, 130, 47, 0.35);
-  background: rgba(185, 130, 47, 0.12);
-  color: var(--alert-text);
+  border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+  background: var(--amber-tint);
+  color: var(--amber-text);
 }
 
 .button-danger .sync-count-badge,
@@ -1752,23 +1767,23 @@ dialog.fullscreen-dialog::backdrop {
 }
 
 .row-sync-badge.synced {
-  background: rgba(71, 122, 88, 0.14);
-  color: var(--badge-create-text);
+  background: var(--moss-tint);
+  color: var(--moss-text);
 }
 
 .row-sync-badge.syncing {
-  background: rgba(53, 110, 169, 0.14);
-  color: var(--badge-update-text);
+  background: var(--sky-tint);
+  color: var(--sky-text);
 }
 
 .row-sync-badge.pending {
-  background: rgba(185, 130, 47, 0.16);
-  color: var(--alert-text);
+  background: var(--amber-tint);
+  color: var(--amber-text);
 }
 
 .row-sync-badge.error {
-  background: rgba(200, 95, 74, 0.16);
-  color: var(--coral);
+  background: var(--coral-tint);
+  color: var(--coral-text);
 }
 
 /* Help dialog modal */
@@ -1795,7 +1810,7 @@ dialog.help-dialog:modal {
 }
 
 dialog.help-dialog::backdrop {
-  background: rgba(7, 13, 15, 0.68);
+  background: color-mix(in srgb, var(--scrim) 68%, transparent);
   backdrop-filter: blur(3px);
   overscroll-behavior: contain;
 }
@@ -2478,14 +2493,14 @@ progress.loading-spinner--sm:indeterminate {
 
 .placement-btn--good.selected {
   border-color: var(--moss);
-  background: rgba(71, 122, 88, 0.16);
-  color: var(--moss);
+  background: var(--moss-tint);
+  color: var(--moss-text);
 }
 
 .placement-btn--bad.selected {
   border-color: var(--coral);
-  background: rgba(200, 95, 74, 0.16);
-  color: var(--coral);
+  background: var(--coral-tint);
+  color: var(--coral-text);
 }
 
 .quality-pills {
@@ -2528,7 +2543,7 @@ dialog.bulk-empty-dialog:modal {
 }
 
 dialog.bulk-empty-dialog::backdrop {
-  background: rgba(7, 13, 15, 0.68);
+  background: color-mix(in srgb, var(--scrim) 68%, transparent);
   backdrop-filter: blur(3px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -2570,7 +2585,7 @@ dialog.bulk-empty-dialog::backdrop {
 .quality-pills .filter-pill { font-size: 0.8rem; padding: 5px 8px; }
 .quality-control .placement-btn { padding-inline: 4px; }
 .quality-control { min-width: 0; }
-.popout-viewer-stage:fullscreen { width: 100vw; height: 100dvh; background: #080c0d; }
+.popout-viewer-stage:fullscreen { width: 100vw; height: 100dvh; background: var(--scrim); }
 .popout-viewer-shell { grid-template-columns: minmax(0, 1fr); }
 
 /* What's New dialog */
@@ -2579,3 +2594,120 @@ dialog.whats-new-dialog { max-width: 520px; }
 .whats-new-list li { padding-left: 14px; border-left: 3px solid var(--sea); }
 .whats-new-list strong { display: block; font-weight: 600; }
 .whats-new-list p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+
+/* Motion. One-shot effects are gated by usePulse so they do not replay on remount. */
+.save-button-wrap { position: relative; display: grid; }
+.save-flash,
+.gliding-seabird { display: none; }
+
+/* The active tab's underline is one element that follows the active tab. */
+@supports (anchor-name: --active-tab) {
+  .nav-tab-bar { position: relative; }
+  .nav-tab.active { anchor-name: --active-tab; border-bottom-color: transparent; }
+  .nav-tab-bar::after {
+    content: "";
+    position: absolute;
+    position-anchor: --active-tab;
+    top: calc(anchor(bottom) - 3px);
+    left: anchor(left);
+    width: anchor-size(width);
+    height: 3px;
+    background: var(--sea);
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav-tab-bar::after { transition: left 220ms ease, top 220ms ease, width 220ms ease; }
+  .tab-content { animation: rise-in 180ms ease-out; }
+  .view-fade { animation: fade-in 200ms ease-out; }
+
+  .filter-pill,
+  .placement-btn { transition: transform 120ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease; }
+  .button:active:not(:disabled),
+  .icon-button:active:not(:disabled),
+  .mark-button:active:not(:disabled),
+  .filter-pill:active:not(:disabled),
+  .placement-btn:active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: 60ms;
+  }
+
+  dialog.help-dialog[open],
+  dialog.bulk-empty-dialog[open],
+  .modal-card { animation: dialog-in 180ms ease-out; }
+  dialog.help-dialog::backdrop,
+  dialog.bulk-empty-dialog::backdrop,
+  .modal-backdrop { animation: fade-in 180ms ease-out; }
+
+  .save-flash {
+    position: absolute;
+    inset: 8px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 8px;
+    background: var(--moss);
+    color: var(--surface);
+    font-weight: 600;
+    pointer-events: none;
+    animation: save-flash 1000ms ease-out both;
+  }
+  .save-flash path,
+  .sync-done .lucide path {
+    stroke-dasharray: 24;
+    animation: draw-check 320ms ease-out 60ms backwards;
+  }
+  .row-saved td { animation: row-saved 1500ms ease-out; }
+
+  .thumbnail.sweep { animation: range-sweep 240ms ease-out var(--sweep-delay, 0ms) backwards; }
+  .thumbnail-badge.fresh { animation: badge-pop 320ms ease-out; }
+
+  .quality-extra.opening { animation: reveal-rows 220ms ease-out; }
+  .quality-extra.opening > div { overflow: hidden; }
+
+  .gliding-seabird {
+    position: absolute;
+    top: 16%;
+    left: 0;
+    display: block;
+    width: 100%;
+    pointer-events: none;
+    animation: seabird-glide 3600ms linear both;
+  }
+  .gliding-seabird svg { display: block; animation: seabird-bank 1800ms ease-in-out infinite; }
+}
+
+.quality-extra { display: grid; grid-template-rows: 1fr; min-width: 0; }
+.quality-extra > div { display: grid; gap: 8px; min-width: 0; min-height: 0; }
+.seabird-body { fill: var(--surface); stroke: var(--ink); stroke-width: 1; }
+.seabird-wing { fill: var(--ink); }
+.seabird-bill { fill: var(--amber); }
+.seabird-eye { fill: var(--ink); }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@keyframes save-flash {
+  0% { opacity: 0; }
+  12%, 65% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes draw-check { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes row-saved {
+  0% { opacity: 0; transform: translateY(-8px); background: color-mix(in srgb, var(--moss) 28%, transparent); }
+  16% { opacity: 1; transform: none; }
+  50% { background: color-mix(in srgb, var(--moss) 20%, transparent); }
+}
+@keyframes range-sweep { from { border-color: transparent; box-shadow: none; transform: scale(0.94); } }
+@keyframes badge-pop {
+  0% { transform: scale(0); }
+  65% { transform: scale(1.2); }
+}
+@keyframes reveal-rows { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes seabird-glide { from { transform: translateX(-130px); } to { transform: translateX(100%); } }
+@keyframes seabird-bank {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(16px) rotate(4deg); }
+}

@@ -642,22 +642,22 @@ function showStatusPage(title, message, { details = "", logPath = "", canRetry =
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)}</title>
     <style>
-      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f6f7f8; color: #1f2933; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f4f7f6; color: #172326; }
       main { min-height: 100vh; display: grid; place-items: center; padding: 32px; box-sizing: border-box; }
-      section { max-width: 560px; background: white; border: 1px solid #d9dee5; border-radius: 8px; padding: 28px; box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08); }
-      .spinner { width: 28px; height: 28px; border: 3px solid #e2e8f0; border-top-color: #2563eb; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
+      section { max-width: 560px; background: white; border: 1px solid #d9e2df; border-radius: 8px; padding: 28px; box-shadow: 0 8px 28px rgba(23, 35, 38, 0.08); }
+      .spinner { width: 28px; height: 28px; border: 3px solid #d9e2df; border-top-color: #1f6f78; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
       @keyframes spin { to { transform: rotate(360deg); } }
       h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.2; }
       p { margin: 0; font-size: 15px; line-height: 1.5; }
-      .log-path { margin-top: 14px; color: #374151; }
+      .log-path { margin-top: 14px; color: #5f6f73; }
       code { word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-      pre { margin: 18px 0 0; max-height: 320px; overflow: auto; white-space: pre-wrap; border: 1px solid #d9dee5; border-radius: 6px; background: #f8fafc; padding: 12px; color: #111827; font-size: 12px; line-height: 1.45; }
+      pre { margin: 18px 0 0; max-height: 320px; overflow: auto; white-space: pre-wrap; border: 1px solid #d9e2df; border-radius: 6px; background: #f4f7f6; padding: 12px; color: #172326; font-size: 12px; line-height: 1.45; }
       .actions { margin-top: 20px; display: flex; gap: 12px; }
       .btn { display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: 500; border-radius: 6px; text-decoration: none; cursor: pointer; text-align: center; }
-      .btn-primary { background: #2563eb; color: white; border: 1px solid #1d4ed8; }
-      .btn-primary:hover { background: #1d4ed8; }
-      .btn-secondary { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
-      .btn-secondary:hover { background: #e2e8f0; }
+      .btn-primary { background: #1f6f78; color: white; border: 1px solid #1f6f78; }
+      .btn-primary:hover { background: #15545c; }
+      .btn-secondary { background: #fff; color: #172326; border: 1px solid #d9e2df; }
+      .btn-secondary:hover { background: #e9f0ed; }
     </style>
   </head>
   <body>

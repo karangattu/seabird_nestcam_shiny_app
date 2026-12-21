@@ -1,5 +1,6 @@
 "use client";
 
+import { usePulse } from "@/lib/use-pulse";
 import { formatQualityLabel, type QualityItem } from "@/lib/annotation-data";
 
 interface QualityControlProps {
@@ -19,6 +20,8 @@ export function QualityControl({ options, value, onChange }: QualityControlProps
   const changes = options.filter(({quality}) => /^(start|end)_(good|bad)$/.test(quality));
   const legacyValue = /^(start|end)_(good|bad)$/.test(value);
   const unknown = value && !options.some(item => item.quality === value);
+
+  const opening = usePulse(bad, 260);
 
   function issueButton({ quality }: QualityItem) {
     const selected = value === quality;
@@ -57,16 +60,22 @@ export function QualityControl({ options, value, onChange }: QualityControlProps
           Bad Placement
         </button>
       </div>
-      {bad && issues.length > 0 && (
-        <div className="quality-pills" role="group" aria-label="Camera issues">
-          {issues.map(issueButton)}
+      {(bad || legacyValue) && (
+        <div className={`quality-extra${opening ? " opening" : ""}`}>
+          <div>
+            {bad && issues.length > 0 && (
+              <div className="quality-pills" role="group" aria-label="Camera issues">
+                {issues.map(issueButton)}
+              </div>
+            )}
+            {(bad || legacyValue) && changes.length > 0 && (
+              <details open={legacyValue}>
+                <summary>Placement changes</summary>
+                <div className="quality-pills">{changes.map(issueButton)}</div>
+              </details>
+            )}
+          </div>
         </div>
-      )}
-      {(bad || legacyValue) && changes.length > 0 && (
-        <details open={legacyValue}>
-          <summary>Placement changes</summary>
-          <div className="quality-pills">{changes.map(issueButton)}</div>
-        </details>
       )}
       {unknown && issueButton({ quality: value })}
     </fieldset>

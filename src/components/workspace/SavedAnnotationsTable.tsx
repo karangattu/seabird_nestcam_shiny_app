@@ -3,11 +3,13 @@
 import { useReviewProgress } from "../ReviewProgress";
 import { Flag, AlertCircle, Check, CloudOff, Download, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { formatCategoryLabel } from "@/lib/annotation-data";
+import { usePulse } from "@/lib/use-pulse";
 import { compactFileName, type SessionAnnotation } from "./types";
 
 interface SavedAnnotationsTableProps {
   annotations: SessionAnnotation[];
   visibleAnnotations: SessionAnnotation[];
+  savedRow: { id: string; revision: number } | null;
   isOnline: boolean;
   isSyncing: boolean;
   pendingCount: number;
@@ -23,6 +25,7 @@ interface SavedAnnotationsTableProps {
 export function SavedAnnotationsTable({
   annotations,
   visibleAnnotations,
+  savedRow,
   isOnline,
   isSyncing,
   pendingCount,
@@ -36,6 +39,8 @@ export function SavedAnnotationsTable({
 }: SavedAnnotationsTableProps) {
   const progress = useReviewProgress();
   const unsyncedCount = pendingCount + failedCount;
+  const syncJustFinished = usePulse(!isSyncing && unsyncedCount === 0, 700);
+  const showSavedRow = usePulse(savedRow && `${savedRow.id}:${savedRow.revision}`, 1600);
 
   return (
     <section className="saved-section" aria-label="Saved annotations">
@@ -46,8 +51,7 @@ export function SavedAnnotationsTable({
         </div>
         <div className="section-actions">
           <button
-            className="button"
-            style={{ borderColor: "var(--coral)", color: "var(--coral)", background: "rgba(200, 95, 74, 0.04)" }}
+            className="button button-danger"
             type="button"
             onClick={onClearLocalSession}
             title="Clear local workspace session view"
@@ -93,7 +97,7 @@ export function SavedAnnotationsTable({
               </span>
             </button>
           ) : (
-            <button className="button sync-pill-button synced" type="button" disabled>
+            <button className={`button sync-pill-button synced${syncJustFinished ? " sync-done" : ""}`} type="button" disabled>
               <Check size={20} aria-hidden="true" />
               All synced
             </button>
@@ -120,7 +124,7 @@ export function SavedAnnotationsTable({
           <tbody>
             {visibleAnnotations.length ? (
               visibleAnnotations.map((annotation) => (
-                <tr key={annotation.id}>
+                <tr key={annotation.id} className={showSavedRow && savedRow?.id === annotation.id ? "row-saved" : undefined}>
                   <td>
                     {annotation.Quality
                       ? `${formatCategoryLabel(annotation.Category)} (${annotation.Quality})`

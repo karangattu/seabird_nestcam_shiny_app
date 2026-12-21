@@ -52,10 +52,14 @@ export default function HomePage() {
     <ReviewProgressProvider>
       <UpdateBanner />
       <WhatsNewDialog />
-      <div hidden={view !== "workspace"}>
+      <div className="view-fade" hidden={view !== "workspace"}>
         <AnnotationWorkspace active={view === "workspace"} onOpenDashboard={() => setView("dashboard")} />
       </div>
-      {view === "dashboard" && <ManagementDashboard onBack={() => setView("workspace")} />}
+      {view === "dashboard" && (
+        <div className="view-fade">
+          <ManagementDashboard onBack={() => setView("workspace")} />
+        </div>
+      )}
     </ReviewProgressProvider>
   );
 }

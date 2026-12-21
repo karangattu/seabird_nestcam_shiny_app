@@ -12,6 +12,7 @@ import {
   type SpeciesItem,
 } from "@/lib/annotation-data";
 import { timeWarning } from "@/lib/capture-time";
+import { usePulse } from "@/lib/use-pulse";
 import { SidebarSection, SidebarSettings, useSidebarLayout, type Section } from "./SidebarSettings";
 import { TemplatePicker } from "./TemplatePicker";
 import { QualityControl } from "./QualityControl";
@@ -72,6 +73,7 @@ interface AnnotationFormProps {
   onSequenceEndTimeChange: (value: string) => void;
   onSaveFieldDefaults: () => void;
   onResetFieldDefaults: () => void;
+  saveCount: number;
   onSaveAnnotation: () => void;
   onCancelEditAnnotation: () => void;
   onResetForm: () => void;
@@ -108,6 +110,7 @@ export function AnnotationForm({
   onSequenceEndTimeChange,
   onSaveFieldDefaults,
   onResetFieldDefaults,
+  saveCount,
   onSaveAnnotation,
   onCancelEditAnnotation,
   onResetForm,
@@ -119,6 +122,7 @@ export function AnnotationForm({
   const { layout, open, setOpen } = sidebar;
   const warning = timeWarning(sequenceStartTime, sequenceEndTime);
   const panel = useRef<HTMLElement>(null);
+  const showSaved = usePulse(saveCount, 1000);
 
   useEffect(() => {
     if (warning) setOpen((state) => ({ ...state, timestamps: true }));
@@ -436,16 +440,24 @@ export function AnnotationForm({
           <input type="checkbox" checked={skipReviewed} onChange={(event) => onSkipChange(event.target.checked)} /> Save
           and next unreviewed
         </label>
-        <button
-          title="Ctrl/⌘ + Enter"
-          className="button button-save"
-          type="button"
-          onClick={onSaveAnnotation}
-          disabled={!canSubmitAnnotation}
-        >
-          <Check size={20} aria-hidden="true" />
-          {editingAnnotation ? "Update annotation" : "Save annotation"}
-        </button>
+        <div className="save-button-wrap">
+          <button
+            title="Ctrl/⌘ + Enter"
+            className="button button-save"
+            type="button"
+            onClick={onSaveAnnotation}
+            disabled={!canSubmitAnnotation}
+          >
+            <Check size={20} aria-hidden="true" />
+            {editingAnnotation ? "Update annotation" : "Save annotation"}
+          </button>
+          {showSaved && (
+            <span key={saveCount} className="save-flash" aria-hidden="true">
+              <Check size={20} />
+              Saved
+            </span>
+          )}
+        </div>
       </div>
       {editingAnnotation ? (
         <button className="button button-secondary button-cancel-edit" type="button" onClick={onCancelEditAnnotation}>

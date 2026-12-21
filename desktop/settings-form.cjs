@@ -53,32 +53,32 @@ function createSettingsHtml({ settings = {}, canCancel = false }) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>App Settings</title>
     <style>
-      :root { color-scheme: light; }
-      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f7f8fa; color: #17202a; }
+      :root { color-scheme: light; accent-color: #1f6f78; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f4f7f6; color: #172326; }
       main { padding: 24px; }
       h1 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; }
-      p { margin: 0; color: #56616f; font-size: 13px; line-height: 1.45; }
+      p { margin: 0; color: #5f6f73; font-size: 13px; line-height: 1.45; }
       form { margin-top: 20px; display: grid; gap: 18px; }
-      fieldset { margin: 0; padding: 18px; border: 1px solid #d8dde6; border-radius: 8px; background: #fff; display: grid; gap: 14px; }
-      legend { padding: 0 6px; font-weight: 700; color: #28313d; }
-      label, .field { display: grid; gap: 6px; font-size: 13px; font-weight: 650; color: #28313d; }
-      input, textarea { box-sizing: border-box; width: 100%; border: 1px solid #cbd3df; border-radius: 6px; padding: 9px 10px; font: inherit; font-size: 13px; background: #fff; color: #17202a; }
+      fieldset { margin: 0; padding: 18px; border: 1px solid #d9e2df; border-radius: 8px; background: #fff; display: grid; gap: 14px; }
+      legend { padding: 0 6px; font-weight: 700; color: #172326; }
+      label, .field { display: grid; gap: 6px; font-size: 13px; font-weight: 650; color: #172326; }
+      input, textarea { box-sizing: border-box; width: 100%; border: 1px solid #d9e2df; border-radius: 6px; padding: 9px 10px; font: inherit; font-size: 13px; background: #fff; color: #172326; }
       textarea { min-height: 88px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-      input:focus, textarea:focus { outline: 2px solid #2f6fed; outline-offset: 1px; border-color: #2f6fed; }
+      input:focus, textarea:focus { outline: 2px solid #1f6f78; outline-offset: 1px; border-color: #1f6f78; }
       .intro { margin-top: 12px; }
-      .help { font-size: 12px; font-weight: 400; color: #56616f; }
-      .help summary { width: fit-content; cursor: pointer; color: #1e5fcf; }
-      .help summary:focus-visible { outline: 2px solid #2f6fed; outline-offset: 3px; }
+      .help { font-size: 12px; font-weight: 400; color: #5f6f73; }
+      .help summary { width: fit-content; cursor: pointer; color: #1f6f78; }
+      .help summary:focus-visible { outline: 2px solid #1f6f78; outline-offset: 3px; }
       .help p { margin-top: 6px; font-size: 12px; }
-      .setup-help { padding: 12px 16px; border: 1px solid #d8dde6; border-radius: 8px; background: #fff; }
+      .setup-help { padding: 12px 16px; border: 1px solid #d9e2df; border-radius: 8px; background: #fff; }
       .setup-help p + p { margin-top: 8px; }
       .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .check { display: flex; align-items: center; gap: 9px; font-weight: 650; }
       .check input { width: 16px; height: 16px; }
-      .hint { font-size: 12px; color: #667180; font-weight: 500; }
-      .actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 0 0; background: linear-gradient(180deg, rgba(247, 248, 250, 0), #f7f8fa 35%); }
-      button { border: 1px solid #b8c1cf; border-radius: 6px; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 700; background: #fff; color: #17202a; cursor: pointer; }
-      button[type="submit"] { border-color: #1e5fcf; background: #1e5fcf; color: #fff; }
+      .hint { font-size: 12px; color: #5f6f73; font-weight: 500; }
+      .actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 0 0; background: linear-gradient(180deg, rgba(244, 247, 246, 0), #f4f7f6 35%); }
+      button { border: 1px solid #d9e2df; border-radius: 6px; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 700; background: #fff; color: #172326; cursor: pointer; }
+      button[type="submit"] { border-color: #1f6f78; background: #1f6f78; color: #fff; }
       button:disabled { opacity: 0.65; cursor: progress; }
       @media (max-width: 720px) { .row { grid-template-columns: 1fr; } main { padding: 18px; } }
     </style>

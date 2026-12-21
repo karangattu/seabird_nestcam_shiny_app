@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readPreference } from "./session";
 import { AppLogo } from "@/components/AppLogo";
+import { GlidingSeabird } from "./GlidingSeabird";
 import { PopoutViewerWindow } from "./PopoutViewerWindow";
 import { compactFileName, isTypingTarget, type ImageAdjustments, type ImportProgress, type LocalImage } from "./types";
 
@@ -37,6 +38,7 @@ interface ImageViewerProps {
   canGoPrevious?: boolean;
   canGoNext?: boolean;
   importProgress?: ImportProgress | null;
+  celebrate?: boolean;
   canSubmitAnnotation?: boolean;
   onSaveAnnotation?: () => void;
   onPlayingChange: (playing: boolean) => void;
@@ -68,6 +70,7 @@ export function ImageViewer({
   canGoPrevious,
   canGoNext,
   importProgress = null,
+  celebrate = false,
   canSubmitAnnotation = false,
   onSaveAnnotation,
   onPlayingChange,
@@ -405,10 +408,13 @@ export function ImageViewer({
               onDoubleClick={() => setIsFullscreen(true)}
             />
           ) : images.length ? (
-            <div className="empty-state" role="status">
-              <strong>No unreviewed images remaining.</strong>
-              <span>Choose All to revisit a reviewed frame.</span>
-            </div>
+            <>
+              <div className="empty-state" role="status">
+                <strong>No unreviewed images remaining.</strong>
+                <span>Choose All to revisit a reviewed frame.</span>
+              </div>
+              {celebrate && <GlidingSeabird />}
+            </>
           ) : importProgress ? (
             <div className="empty-state" role="status">
               <progress aria-label={importProgress.label} className="loading-spinner" />

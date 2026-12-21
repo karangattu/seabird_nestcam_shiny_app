@@ -84,28 +84,28 @@ const page = `<!doctype html>
 <title>${title}</title>
 <meta name="description" content="A beginner guide to install, configure, and use the Seabird NestCam Annotation app.">
 <style>
-  :root { color-scheme: light; --accent: #1f6f78; --accent-dark: #155057; --text: #17202a; --muted: #56616f; --border: #d8dde6; --code-bg: #0f171a; }
+  :root { color-scheme: light; --accent: #1f6f78; --accent-dark: #15545c; --text: #172326; --muted: #5f6f73; --border: #d9e2df; --code-bg: #0c1316; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f7f8fa; line-height: 1.6; }
-  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 64px; background: #fff; min-height: 100vh; box-shadow: 0 0 24px rgba(15, 23, 26, 0.08); }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: #f4f7f6; line-height: 1.6; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 64px; background: #fff; min-height: 100vh; box-shadow: 0 0 24px rgba(23, 35, 38, 0.08); }
   h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 16px; color: var(--accent-dark); }
   h2 { font-size: 1.45rem; margin: 40px 0 12px; padding-top: 16px; border-top: 2px solid var(--border); color: var(--accent-dark); }
   h3 { font-size: 1.15rem; margin: 28px 0 8px; }
   p, li { font-size: 1rem; }
   a { color: var(--accent); }
   a:hover { color: var(--accent-dark); }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; background: #eef2f4; border-radius: 4px; padding: 1px 5px; }
-  pre { background: var(--code-bg); color: #e6edf3; border-radius: 8px; padding: 16px; overflow-x: auto; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; background: #e9f0ed; border-radius: 4px; padding: 1px 5px; }
+  pre { background: var(--code-bg); color: #e6eff1; border-radius: 8px; padding: 16px; overflow-x: auto; }
   pre code { background: transparent; padding: 0; color: inherit; }
-  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--accent); background: #eef6f7; color: var(--text); }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--accent); background: #e6f4f5; color: var(--text); }
   blockquote p { margin: 6px 0; }
   hr { border: 0; border-top: 2px solid var(--border); margin: 32px 0; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
   table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
   th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
-  th { background: #eef6f7; font-weight: 700; }
-  tr:nth-child(even) td { background: #fafbfc; }
-  nav.toc { border: 1px solid var(--border); border-radius: 8px; padding: 12px 20px 12px 8px; margin: 24px 0; background: #fafbfc; }
+  th { background: #e6f4f5; font-weight: 700; }
+  tr:nth-child(even) td { background: #f4f7f6; }
+  nav.toc { border: 1px solid var(--border); border-radius: 8px; padding: 12px 20px 12px 8px; margin: 24px 0; background: #f4f7f6; }
   nav.toc p { margin: 4px 0 8px 12px; font-weight: 700; color: var(--accent-dark); }
   nav.toc ul { margin: 0; }
   footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }

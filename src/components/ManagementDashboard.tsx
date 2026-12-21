@@ -455,7 +455,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
           <strong>Loading database tables...</strong>
         </div>
       ) : (
-        <div>
+        <div key={activeTab} className="tab-content">
           {activeTab === "progress" && <ProgressTab/>}
           {activeTab === "dropdowns" && (
             <DropdownsTab
