@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const FALLBACK_APP_VERSION = "0.5.2";
+export const FALLBACK_APP_VERSION = "0.5.3";
 
 export function normalizeVersion(versionStr?: string | null): string {
   if (!versionStr) return "0.0.0";

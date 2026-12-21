@@ -8,6 +8,28 @@ export type ReleaseNote = {
 // so add an entry here in the same change that bumps the version in package.json.
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.5.3",
+    date: "2026-12-21",
+    highlights: [
+      {
+        title: "You can see each save land",
+        body: "The save button flashes \u201cSaved\u201d once, the row you just saved highlights in the table, and the synced pill ticks when everything has uploaded.",
+      },
+      {
+        title: "A small send-off for a finished batch",
+        body: "Review the last unreviewed frame and a seabird glides across the viewer once, so you know the batch is done.",
+      },
+      {
+        title: "Gentle motion, only when something happens",
+        body: "Marked ranges sweep across the thumbnails, a newly reviewed badge pops, view and tab switches fade, and the active tab underline slides. Effects stay off if your system asks for reduced motion.",
+      },
+      {
+        title: "Steadier colors in light and dark",
+        body: "Badges, tints and alert text now come from the live palette, so they stay readable and match the theme instead of using fixed fills.",
+      },
+    ],
+  },
+  {
     version: "0.5.2",
     date: "2026-12-19",
     highlights: [
