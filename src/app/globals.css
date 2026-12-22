@@ -2721,7 +2721,7 @@ dialog.whats-new-dialog { max-width: 520px; }
   12%, 65% { opacity: 1; }
   80%, 100% { opacity: 0; }
 }
-@keyframes draw-check { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes draw-check { from { stroke-dashoffset: -24; } to { stroke-dashoffset: 0; } }
 @keyframes row-saved {
   0% { opacity: 0; transform: translateY(-8px); background: color-mix(in srgb, var(--moss) 28%, transparent); }
   16% { opacity: 1; transform: none; }
