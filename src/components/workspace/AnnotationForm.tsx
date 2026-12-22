@@ -122,7 +122,16 @@ export function AnnotationForm({
   const { layout, open, setOpen } = sidebar;
   const warning = timeWarning(sequenceStartTime, sequenceEndTime);
   const panel = useRef<HTMLElement>(null);
+  const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [templateApplyCount, setTemplateApplyCount] = useState(0);
+  const [defaultsSavedCount, setDefaultsSavedCount] = useState(0);
+  const templateApplied = usePulse(templateApplyCount, 420);
+  const defaultsSaved = usePulse(defaultsSavedCount, 850);
   const showSaved = usePulse(saveCount, 1000);
+
+  useEffect(() => () => {
+    if (nudgeTimerRef.current !== null) clearTimeout(nudgeTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (warning) setOpen((state) => ({ ...state, timestamps: true }));
@@ -140,11 +149,26 @@ export function AnnotationForm({
     };
   }
 
+  function handleTemplateSelect(label: string) {
+    onTemplateChange(label);
+    if (label) setTemplateApplyCount((count) => count + 1);
+  }
+
   function revealMissing() {
     const section = needsSession ? "session" : "observation";
     setOpen((state) => ({ ...state, [section]: true }));
     requestAnimationFrame(() => {
-      panel.current?.querySelector<HTMLElement>(`.sidebar-${section} [aria-invalid="true"]:enabled`)?.focus();
+      const target = panel.current?.querySelector<HTMLElement>(`.sidebar-${section} [aria-invalid="true"]:enabled`);
+      if (!target) return;
+      target.focus();
+      target.classList.remove("field-nudge");
+      void target.offsetWidth;
+      target.classList.add("field-nudge");
+      if (nudgeTimerRef.current !== null) clearTimeout(nudgeTimerRef.current);
+      nudgeTimerRef.current = setTimeout(() => {
+        target.classList.remove("field-nudge");
+        nudgeTimerRef.current = null;
+      }, 650);
     });
   }
 
@@ -243,11 +267,15 @@ export function AnnotationForm({
         <div className="defaults-actions" role="group" aria-label="Field defaults">
           <button
             type="button"
-            className="button viewer-control-btn"
-            onClick={onSaveFieldDefaults}
+            className={`button viewer-control-btn${defaultsSaved ? " action-confirmed" : ""}`}
+            onClick={() => {
+              onSaveFieldDefaults();
+              setDefaultsSavedCount((count) => count + 1);
+            }}
             title="Save current Age, Banded, and Quality as defaults for this browser"
           >
-            Save current defaults
+            {defaultsSaved && <Check size={14} className="action-check" aria-hidden="true" />}
+            {defaultsSaved ? "Defaults saved" : "Save current defaults"}
           </button>
           <button type="button" className="button viewer-control-btn" onClick={onResetFieldDefaults}>
             Reset defaults
@@ -314,11 +342,15 @@ export function AnnotationForm({
           shortNames={layout.shortNames}
           showPinned={layout.pinned}
           showRecent={layout.recent}
-          onSelect={onTemplateChange}
+          onSelect={handleTemplateSelect}
         />
       </div>
       <div className="sidebar-sections">
-        <SidebarSection {...sectionProps("observation")} summary={observationSummary}>
+        <SidebarSection
+          {...sectionProps("observation")}
+          summary={observationSummary}
+          summaryClassName={templateApplied ? "field-applied" : undefined}
+        >
           {!targetSpecies && (
             <fieldset className="segmented-control">
               <legend>Category</legend>
@@ -339,6 +371,7 @@ export function AnnotationForm({
             <label>
               Species
               <select
+                className={templateApplied ? "field-applied" : undefined}
                 disabled={draft.category === "empty"}
                 aria-invalid={missingFields.includes("Species")}
                 value={draft.species}
@@ -362,7 +395,11 @@ export function AnnotationForm({
           <div className="inline-fields">
             <label>
               Age
-              <select value={draft.age} onChange={(event) => onUpdateDraft({ age: event.currentTarget.value })}>
+              <select
+                className={templateApplied ? "field-applied" : undefined}
+                value={draft.age}
+                onChange={(event) => onUpdateDraft({ age: event.currentTarget.value })}
+              >
                 <option value="">Select</option>
                 {choices.ages.map((age) => (
                   <option key={age.code} value={age.code}>
@@ -373,7 +410,11 @@ export function AnnotationForm({
             </label>
             <label>
               Banded
-              <select value={draft.banded} onChange={(event) => onUpdateDraft({ banded: event.currentTarget.value })}>
+              <select
+                className={templateApplied ? "field-applied" : undefined}
+                value={draft.banded}
+                onChange={(event) => onUpdateDraft({ banded: event.currentTarget.value })}
+              >
                 <option value="">Select</option>
                 {choices.banded.map((item) => (
                   <option key={item.banded} value={item.banded}>
@@ -387,6 +428,7 @@ export function AnnotationForm({
           <label>
             Behavior
             <select
+              className={templateApplied ? "field-applied" : undefined}
               aria-invalid={missingFields.includes("Behavior")}
               value={draft.behavior}
               onChange={(event) => onUpdateDraft({ behavior: event.currentTarget.value })}

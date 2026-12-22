@@ -1997,7 +1997,31 @@ kbd.help-kbd {
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
-.resume-card progress, .review-navigation progress { width: 100%; accent-color: var(--sea); }
+.resume-card progress,
+.review-navigation progress {
+  width: 100%;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+  accent-color: var(--sea);
+}
+.resume-card progress::-webkit-progress-bar,
+.review-navigation progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 999px;
+}
+.resume-card progress::-webkit-progress-value,
+.review-navigation progress::-webkit-progress-value {
+  background: var(--sea);
+  border-radius: 999px;
+}
+.resume-card progress::-moz-progress-bar,
+.review-navigation progress::-moz-progress-bar {
+  background: var(--sea);
+  border-radius: 999px;
+}
 
 .annotation-panel .panel-header {
   position: relative;
@@ -2099,6 +2123,9 @@ kbd.help-kbd {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.sidebar-section-body { display: grid; grid-template-rows: 1fr; }
+.sidebar-section-body[hidden] { display: none; }
+.sidebar-section-body > .form-grid { min-height: 0; }
 .sidebar-section .form-grid { padding: 2px 0 12px; }
 .annotation-panel .form-grid { grid-template-columns: minmax(0, 1fr); }
 .annotation-panel .form-grid label { gap: 4px; }
@@ -2618,7 +2645,29 @@ dialog.whats-new-dialog { max-width: 520px; }
   }
 }
 
+.button.action-confirmed {
+  border-color: color-mix(in srgb, var(--moss) 45%, transparent);
+  background: var(--moss-tint);
+  color: var(--moss-text);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .resume-card progress::-webkit-progress-value,
+  .review-navigation progress::-webkit-progress-value { transition: width 250ms ease-out; }
+  .resume-card progress::-moz-progress-bar,
+  .review-navigation progress::-moz-progress-bar { transition: width 250ms ease-out; }
+  .section-toggle svg { transition: transform 180ms ease; }
+  .sidebar-section-body.opening { animation: reveal-rows 180ms ease-out; }
+  .sidebar-section-body.opening > .form-grid { overflow: hidden; }
+  .row-exiting td { animation: row-exit 180ms ease-in forwards; pointer-events: none; }
+  .field-applied { animation: field-applied 420ms ease-out; }
+  .pin-template.pin-pop svg { animation: star-pop 220ms ease-out; }
+  .thumbnail.jump-focus { animation: thumb-orient 420ms ease-out; }
+  .field-nudge { animation: field-nudge 600ms ease-out; }
+  .sync-count-badge.tick { animation: count-tick 180ms ease-out; }
+  .adjustments-popover-bar.opening { animation: popover-in 150ms ease-out; }
+  .viewer-image--smooth-zoom { transition: transform 180ms ease-out; }
+  .action-check path { stroke-dasharray: 24; animation: draw-check 320ms ease-out backwards; }
   .nav-tab-bar::after { transition: left 220ms ease, top 220ms ease, width 220ms ease; }
   .tab-content { animation: rise-in 180ms ease-out; }
   .view-fade { animation: fade-in 200ms ease-out; }
@@ -2733,3 +2782,42 @@ dialog.whats-new-dialog { max-width: 520px; }
   65% { transform: scale(1.2); }
 }
 @keyframes reveal-rows { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes row-exit {
+  to {
+    opacity: 0;
+    transform: translateX(8px);
+    background: color-mix(in srgb, var(--coral) 12%, transparent);
+  }
+}
+@keyframes field-applied {
+  0% {
+    border-color: var(--sea);
+    background-color: var(--sea-tint);
+    color: var(--sea-dark);
+  }
+}
+@keyframes star-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@keyframes thumb-orient {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sea) 55%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--sea) 24%, transparent); }
+  100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sea) 16%, transparent); }
+}
+@keyframes field-nudge {
+  0% {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 38%, transparent);
+  }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes count-tick {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+@keyframes popover-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+}

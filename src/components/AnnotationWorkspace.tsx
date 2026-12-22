@@ -142,6 +142,7 @@ export function AnnotationWorkspace({
 
   const [savedRow, setSavedRow] = useState<{ id: string; revision: number } | null>(null);
   const [formSaves, setFormSaves] = useState(0);
+  const [csvExportCount, setCsvExportCount] = useState(0);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [syncMessage, setSyncMessage] = useState("");
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -464,6 +465,9 @@ export function AnnotationWorkspace({
     () => isFlushing || annotations.some((item) => item.syncState === "syncing"),
     [annotations, isFlushing],
   );
+  const badgeCount = failedTotal > 0 ? unsyncedTotal : pendingTotal;
+  const badgeTick = usePulse(badgeCount > 0 ? badgeCount : null, 220);
+  const csvExported = usePulse(csvExportCount, 850);
   const syncJustFinished = usePulse(!isSyncingAnnotations && unsyncedTotal === 0, 700);
 
   const sourceLabel = useMemo(() => {
@@ -1754,6 +1758,7 @@ export function AnnotationWorkspace({
     downloadLink.download = `seabird-annotations-${todayInputValue()}.csv`;
     downloadLink.click();
     URL.revokeObjectURL(objectUrl);
+    setCsvExportCount((count) => count + 1);
   }, [annotations]);
 
   const clearLocalSession = useCallback(() => {
@@ -1937,12 +1942,16 @@ export function AnnotationWorkspace({
               </button>
             ) : null}
             <button
-              className="button button-secondary"
+              className={`button button-secondary${csvExported ? " action-confirmed" : ""}`}
               type="button"
               onClick={exportLocalCsv}
               disabled={!annotations.length}
             >
-              <Download size={20} aria-hidden="true" />
+              {csvExported ? (
+                <Check size={20} className="action-check" aria-hidden="true" />
+              ) : (
+                <Download size={20} aria-hidden="true" />
+              )}
               CSV
             </button>
             {isSyncingAnnotations ? (
@@ -1954,7 +1963,7 @@ export function AnnotationWorkspace({
               <button className="button button-danger" type="button" onClick={retrySyncNow}>
                 <AlertCircle size={20} aria-hidden="true" />
                 Retry sync
-                <span className="sync-count-badge" aria-label={`${unsyncedTotal} unsynced`}>
+                <span className={`sync-count-badge${badgeTick ? " tick" : ""}`} aria-label={`${unsyncedTotal} unsynced`}>
                   {unsyncedTotal}
                 </span>
               </button>
@@ -1962,7 +1971,7 @@ export function AnnotationWorkspace({
               <button className="button button-secondary sync-pill-button offline" type="button" onClick={retrySyncNow}>
                 <CloudOff size={20} aria-hidden="true" />
                 Offline
-                <span className="sync-count-badge" aria-label={`${pendingTotal} unsynced`}>
+                <span className={`sync-count-badge${badgeTick ? " tick" : ""}`} aria-label={`${pendingTotal} unsynced`}>
                   {pendingTotal}
                 </span>
               </button>
@@ -1975,7 +1984,7 @@ export function AnnotationWorkspace({
               <button className="button button-primary" type="button" onClick={retrySyncNow}>
                 <RefreshCw size={20} aria-hidden="true" />
                 Sync now
-                <span className="sync-count-badge" aria-label={`${pendingTotal} unsynced`}>
+                <span className={`sync-count-badge${badgeTick ? " tick" : ""}`} aria-label={`${pendingTotal} unsynced`}>
                   {pendingTotal}
                 </span>
               </button>
@@ -2349,6 +2358,7 @@ export function AnnotationWorkspace({
           annotations={annotations}
           visibleAnnotations={visibleAnnotations}
           savedRow={savedRow}
+          csvExportCount={csvExportCount}
           isOnline={isOnline}
           isSyncing={isSyncingAnnotations}
           pendingCount={pendingTotal}

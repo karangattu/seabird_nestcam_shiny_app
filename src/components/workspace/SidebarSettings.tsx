@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Settings2, X } from "lucide-react";
+import { usePulse } from "@/lib/use-pulse";
 import { readPreference } from "./session";
 import { writeStoredJson } from "./types";
 
@@ -180,6 +181,7 @@ export function SidebarSettings({
 export function SidebarSection({
   section,
   summary,
+  summaryClassName,
   title = summary,
   open,
   onToggle,
@@ -187,20 +189,22 @@ export function SidebarSection({
 }: {
   section: Section;
   summary: string;
+  summaryClassName?: string;
   title?: string;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
 }) {
   const id = useId();
+  const opening = usePulse(open, 220);
   return (
     <div className={`sidebar-section sidebar-${section}`}>
       <button className="section-toggle" type="button" onClick={onToggle} aria-expanded={open} aria-controls={id}>
         <ChevronRight aria-hidden="true" size={15} />
         {sections[section]}
-        {!open && <span title={title}>{summary}</span>}
+        {!open && <span className={summaryClassName} title={title}>{summary}</span>}
       </button>
-      <div id={id} hidden={!open}>
+      <div id={id} hidden={!open} className={`sidebar-section-body${opening ? " opening" : ""}`}>
         <div className="form-grid">{children}</div>
       </div>
     </div>

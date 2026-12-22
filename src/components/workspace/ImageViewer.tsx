@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePulse } from "@/lib/use-pulse";
 import { readPreference } from "./session";
 import { AppLogo } from "@/components/AppLogo";
 import { GlidingSeabird } from "./GlidingSeabird";
@@ -86,6 +87,9 @@ export function ImageViewer({
   const [isDragging, setIsDragging] = useState(false);
   const [playbackFps, setPlaybackFps] = useState(() => readPreference("nest-fps", 2));
   const [showAdjustments, setShowAdjustments] = useState(false);
+  const openingAdjustments = usePulse(showAdjustments, 200);
+  const [zoomButtonSeq, setZoomButtonSeq] = useState(0);
+  const smoothZoom = usePulse(zoomButtonSeq, 200);
   const [adjustments, setAdjustments] = useState<ImageAdjustments>(() => readPreference("nest-adjustments", DEFAULT_ADJUSTMENTS));
   const [isPoppedOut, setIsPoppedOut] = useState(false);
   const [popoutBlocked, setPopoutBlocked] = useState(false);
@@ -159,6 +163,16 @@ export function ImageViewer({
       return next;
     });
   }, []);
+
+  const handleZoomButton = useCallback((delta: number) => {
+    setZoomButtonSeq((seq) => seq + 1);
+    applyZoomDelta(delta);
+  }, [applyZoomDelta]);
+
+  const handleResetZoomButton = useCallback(() => {
+    setZoomButtonSeq((seq) => seq + 1);
+    resetZoomAndPan();
+  }, [resetZoomAndPan]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -400,7 +414,7 @@ export function ImageViewer({
             </div>
           ) : currentImage ? (
             <img
-              className="viewer-image viewer-image--contain"
+              className={`viewer-image viewer-image--contain${smoothZoom && !isDragging ? " viewer-image--smooth-zoom" : ""}`}
               src={currentImage.url}
               alt={currentImage.name}
               decoding="async"
@@ -470,7 +484,7 @@ export function ImageViewer({
               <button
                 className="button viewer-control-btn"
                 type="button"
-                onClick={() => applyZoomDelta(-ZOOM_BUTTON_STEP)}
+                onClick={() => handleZoomButton(-ZOOM_BUTTON_STEP)}
                 disabled={!currentImage || zoom <= MIN_ZOOM}
                 aria-label="Zoom out"
                 title="Zoom out (Ctrl/Cmd+Scroll or Pinch)"
@@ -480,7 +494,7 @@ export function ImageViewer({
               <button
                 className="button viewer-control-btn"
                 type="button"
-                onClick={resetZoomAndPan}
+                onClick={handleResetZoomButton}
                 disabled={!currentImage || zoom === MIN_ZOOM}
                 aria-label="Reset zoom"
                 title="Reset zoom (0 or Esc)"
@@ -490,7 +504,7 @@ export function ImageViewer({
               <button
                 className="button viewer-control-btn"
                 type="button"
-                onClick={() => applyZoomDelta(ZOOM_BUTTON_STEP)}
+                onClick={() => handleZoomButton(ZOOM_BUTTON_STEP)}
                 disabled={!currentImage || zoom >= MAX_ZOOM}
                 aria-label="Zoom in"
                 title="Zoom in (Ctrl/Cmd+Scroll or Pinch)"
@@ -546,7 +560,7 @@ export function ImageViewer({
         )}
 
         {showAdjustments && images.length > 0 && (
-          <div className="adjustments-popover-bar" role="region" aria-label="Image brightness and contrast">
+          <div className={`adjustments-popover-bar${openingAdjustments ? " opening" : ""}`} role="region" aria-label="Image brightness and contrast">
             <label>
               Brightness ({adjustments.brightness}%)
               <input
@@ -715,7 +729,7 @@ export function ImageViewer({
                 <button
                   className="button viewer-control-btn"
                   type="button"
-                  onClick={() => applyZoomDelta(-ZOOM_BUTTON_STEP)}
+                  onClick={() => handleZoomButton(-ZOOM_BUTTON_STEP)}
                   disabled={zoom <= MIN_ZOOM}
                   aria-label="Zoom out fullscreen"
                 >
@@ -724,7 +738,7 @@ export function ImageViewer({
                 <button
                   className="button viewer-control-btn"
                   type="button"
-                  onClick={resetZoomAndPan}
+                  onClick={handleResetZoomButton}
                   disabled={zoom === MIN_ZOOM}
                 >
                   {Math.round(zoom * 100)}%
@@ -732,7 +746,7 @@ export function ImageViewer({
                 <button
                   className="button viewer-control-btn"
                   type="button"
-                  onClick={() => applyZoomDelta(ZOOM_BUTTON_STEP)}
+                  onClick={() => handleZoomButton(ZOOM_BUTTON_STEP)}
                   disabled={zoom >= MAX_ZOOM}
                   aria-label="Zoom in fullscreen"
                 >
@@ -760,7 +774,12 @@ export function ImageViewer({
                 }
               }}
             >
-              <img src={currentImage.url} alt={currentImage.name} style={imageStyle} />
+              <img
+                className={smoothZoom && !isDragging ? "viewer-image--smooth-zoom" : undefined}
+                src={currentImage.url}
+                alt={currentImage.name}
+                style={imageStyle}
+              />
             </div>
           </>
         ) : null}

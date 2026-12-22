@@ -3,6 +3,7 @@
 import { Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { buildTemplateLabel, type AnnotationTemplate } from "@/lib/annotation-data";
+import { usePulse } from "@/lib/use-pulse";
 import { readPreference } from "./session";
 import { writeStoredJson } from "./types";
 
@@ -49,6 +50,8 @@ export function TemplatePicker({
 }: TemplatePickerProps) {
   const [favorites, setFavorites] = useState(readFavorites);
   const [storageError, setStorageError] = useState(false);
+  const [pinPopCount, setPinPopCount] = useState(0);
+  const poppingPin = usePulse(pinPopCount, 260);
   const { names, pinned } = useMemo(() => {
     const names = new Map<string, string>();
     const pinned: string[] = [];
@@ -67,7 +70,10 @@ export function TemplatePicker({
     const key = favoriteKey(current);
     const next = new Set(favorites);
     if (isPinned) next.delete(key);
-    else next.add(key);
+    else {
+      next.add(key);
+      setPinPopCount((count) => count + 1);
+    }
     setFavorites(next);
     setStorageError(!writeStoredJson(FAVORITES_KEY, [...next]));
   }
@@ -115,7 +121,7 @@ export function TemplatePicker({
         {showPinned && (
           <button
             type="button"
-            className="icon-button pin-template"
+            className={`icon-button pin-template${poppingPin ? " pin-pop" : ""}`}
             disabled={!current}
             aria-label={pinLabel}
             title={current ? pinLabel : "Select a template to pin it"}

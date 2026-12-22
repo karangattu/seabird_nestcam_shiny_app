@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useReviewProgress } from "../ReviewProgress";
 import { Flag, AlertCircle, Check, CloudOff, Download, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { formatCategoryLabel } from "@/lib/annotation-data";
@@ -10,6 +11,7 @@ interface SavedAnnotationsTableProps {
   annotations: SessionAnnotation[];
   visibleAnnotations: SessionAnnotation[];
   savedRow: { id: string; revision: number } | null;
+  csvExportCount?: number;
   isOnline: boolean;
   isSyncing: boolean;
   pendingCount: number;
@@ -26,6 +28,7 @@ export function SavedAnnotationsTable({
   annotations,
   visibleAnnotations,
   savedRow,
+  csvExportCount = 0,
   isOnline,
   isSyncing,
   pendingCount,
@@ -39,8 +42,53 @@ export function SavedAnnotationsTable({
 }: SavedAnnotationsTableProps) {
   const progress = useReviewProgress();
   const unsyncedCount = pendingCount + failedCount;
+  const badgeCount = failedCount > 0 ? unsyncedCount : pendingCount;
+  const badgeTick = usePulse(badgeCount > 0 ? badgeCount : null, 220);
+  const csvExported = usePulse(csvExportCount, 850);
   const syncJustFinished = usePulse(!isSyncing && unsyncedCount === 0, 700);
   const showSavedRow = usePulse(savedRow && `${savedRow.id}:${savedRow.revision}`, 1600);
+  const [exitingIds, setExitingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const deleteTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    const timers = deleteTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+
+  function requestDelete(id: string) {
+    if (deleteTimersRef.current.has(id)) return;
+    if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      onDeleteAnnotation(id);
+      return;
+    }
+    setExitingIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    const timer = setTimeout(() => {
+      deleteTimersRef.current.delete(id);
+      setExitingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      onDeleteAnnotation(id);
+    }, 180);
+    deleteTimersRef.current.set(id, timer);
+  }
+
+  function handleUndoLast() {
+    const last = annotations[annotations.length - 1];
+    if (last && visibleAnnotations.some((row) => row.id === last.id)) {
+      requestDelete(last.id);
+    } else {
+      onUndoLastAnnotation();
+    }
+  }
 
   return (
     <section className="saved-section" aria-label="Saved annotations">
@@ -59,11 +107,20 @@ export function SavedAnnotationsTable({
             <Trash2 size={20} aria-hidden="true" />
             Reset Session
           </button>
-          <button className="button button-secondary" type="button" onClick={onExportLocalCsv} disabled={!annotations.length}>
-            <Download size={20} aria-hidden="true" />
+          <button
+            className={`button button-secondary${csvExported ? " action-confirmed" : ""}`}
+            type="button"
+            onClick={onExportLocalCsv}
+            disabled={!annotations.length}
+          >
+            {csvExported ? (
+              <Check size={20} className="action-check" aria-hidden="true" />
+            ) : (
+              <Download size={20} aria-hidden="true" />
+            )}
             Export CSV
           </button>
-          <button className="button button-ghost" type="button" onClick={onUndoLastAnnotation} disabled={!annotations.length}>
+          <button className="button button-ghost" type="button" onClick={handleUndoLast} disabled={!annotations.length}>
             <Undo2 size={20} aria-hidden="true" />
             Undo last
           </button>
@@ -76,7 +133,7 @@ export function SavedAnnotationsTable({
             <button className="button button-danger" type="button" onClick={onRetrySync}>
               <AlertCircle size={20} aria-hidden="true" />
               Retry sync
-              <span className="sync-count-badge" aria-label={`${unsyncedCount} unsynced`}>
+              <span className={`sync-count-badge${badgeTick ? " tick" : ""}`} aria-label={`${unsyncedCount} unsynced`}>
                 {unsyncedCount}
               </span>
             </button>
@@ -84,7 +141,7 @@ export function SavedAnnotationsTable({
             <button className="button button-secondary sync-pill-button offline" type="button" onClick={onRetrySync}>
               <CloudOff size={20} aria-hidden="true" />
               Queued offline
-              <span className="sync-count-badge" aria-label={`${pendingCount} unsynced`}>
+              <span className={`sync-count-badge${badgeTick ? " tick" : ""}`} aria-label={`${pendingCount} unsynced`}>
                 {pendingCount}
               </span>
             </button>
@@ -92,7 +149,7 @@ export function SavedAnnotationsTable({
             <button className="button button-primary" type="button" onClick={onRetrySync}>
               <RefreshCw size={20} aria-hidden="true" />
               Sync now
-              <span className="sync-count-badge" aria-label={`${pendingCount} unsynced`}>
+              <span className={`sync-count-badge${badgeTick ? " tick" : ""}`} aria-label={`${pendingCount} unsynced`}>
                 {pendingCount}
               </span>
             </button>
@@ -124,7 +181,16 @@ export function SavedAnnotationsTable({
           <tbody>
             {visibleAnnotations.length ? (
               visibleAnnotations.map((annotation) => (
-                <tr key={annotation.id} className={showSavedRow && savedRow?.id === annotation.id ? "row-saved" : undefined}>
+                <tr
+                  key={annotation.id}
+                  className={
+                    exitingIds.has(annotation.id)
+                      ? "row-exiting"
+                      : showSavedRow && savedRow?.id === annotation.id
+                        ? "row-saved"
+                        : undefined
+                  }
+                >
                   <td>
                     {annotation.Quality
                       ? `${formatCategoryLabel(annotation.Category)} (${annotation.Quality})`
@@ -176,7 +242,7 @@ export function SavedAnnotationsTable({
                       <button
                         className="icon-button danger"
                         type="button"
-                        onClick={() => onDeleteAnnotation(annotation.id)}
+                        onClick={() => requestDelete(annotation.id)}
                         aria-label="Delete annotation"
                         title="Delete annotation"
                       >

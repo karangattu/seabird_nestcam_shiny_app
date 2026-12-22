@@ -113,6 +113,8 @@ export function ThumbnailStrip({
 
   const newlyReviewed = useNewlyReviewed(images, reviewedNames);
   const sweeping = usePulse(rangeMin !== null && rangeMin !== rangeMax ? `${rangeMin}-${rangeMax}` : null, 800);
+  const [jumpPulse, setJumpPulse] = useState<{ index: number; seq: number } | null>(null);
+  const showJumpPulse = usePulse(jumpPulse ? `${jumpPulse.index}:${jumpPulse.seq}` : null, 450);
   // Time the sweep over the thumbnails on screen, not the whole range.
   const sweepFrom = Math.max(rangeMin ?? 0, visibleImages[0]?.imageIndex ?? 0);
   const sweepSpan = Math.max(1, Math.min(rangeMax ?? 0, visibleImages.at(-1)?.imageIndex ?? 0) - sweepFrom);
@@ -122,6 +124,7 @@ export function ThumbnailStrip({
     for (let offset = 1; offset <= images.length; offset++) {
       const candidate = (currentIndex + offset) % images.length;
       if (!reviewedNames.has(images[candidate].name)) {
+        setJumpPulse((prev) => ({ index: candidate, seq: (prev?.seq ?? 0) + 1 }));
         onSelectIndex(candidate);
         return;
       }
@@ -190,7 +193,7 @@ export function ThumbnailStrip({
 
             return (
               <button
-                className={`thumbnail${isCurrent ? " current" : ""}${isInRange ? " in-range" : ""}${isInRange && sweeping ? " sweep" : ""}`}
+                className={`thumbnail${isCurrent ? " current" : ""}${isInRange ? " in-range" : ""}${isInRange && sweeping ? " sweep" : ""}${showJumpPulse && jumpPulse?.index === imageIndex ? " jump-focus" : ""}`}
                 style={
                   isInRange && sweeping
                     ? ({ "--sweep-delay": `${((imageIndex - sweepFrom) / sweepSpan) * SWEEP_MS}ms` } as CSSProperties)
