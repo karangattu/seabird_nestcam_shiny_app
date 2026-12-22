@@ -8,6 +8,20 @@ export type ReleaseNote = {
 // so add an entry here in the same change that bumps the version in package.json.
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.5.7",
+    date: "2026-12-22",
+    highlights: [
+      {
+        title: "Clearer review and form feedback",
+        body: "Added subtle confirmation states for applying templates, pinning favorites, saving field defaults, exporting CSVs, jumping to the next unreviewed frame, and locating missing required fields.",
+      },
+      {
+        title: "Smoother workspace controls",
+        body: "Refined progress coverage updates, collapsible sidebar sections, row removals, sync count updates, image adjustments, and button zoom interactions while honoring reduced-motion preferences.",
+      },
+    ],
+  },
+  {
     version: "0.5.6",
     date: "2026-12-22",
     highlights: [
