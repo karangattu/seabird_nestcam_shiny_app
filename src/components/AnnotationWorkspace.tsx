@@ -72,6 +72,7 @@ import {
   type SynologyListResponse,
 } from "@/components/workspace/types";
 
+import { PETREL_FLIGHT_MS } from "@/components/workspace/GlidingSeabird";
 import { usePulse } from "@/lib/use-pulse";
 import { cameraZone, useCapture, timeWarning } from "@/lib/capture-time";
 import {
@@ -301,7 +302,7 @@ export function AnnotationWorkspace({
   const currentImage = noUnreviewed ? null : images[currentIndex] ?? null;
   const incompleteFolder = !!importProgress || interrupted !== null || (nasTotal > 0 && nasTotal !== images.length);
   const isBatchComplete = images.length > 0 && !incompleteFolder && unreviewedIndices.length === 0;
-  const celebrateBatch = usePulse(isBatchComplete, 4000);
+  const celebrateBatch = usePulse(isBatchComplete, PETREL_FLIGHT_MS + 200);
   const coverageReady = loadedBatch === batch && !reviewLoadError && !progress?.loading && !progress?.error;
   const partialRange = useMemo(() => {
     const names = new Set(frameNames);
