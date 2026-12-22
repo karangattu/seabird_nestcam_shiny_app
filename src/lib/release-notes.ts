@@ -8,6 +8,16 @@ export type ReleaseNote = {
 // so add an entry here in the same change that bumps the version in package.json.
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.5.6",
+    date: "2026-12-22",
+    highlights: [
+      {
+        title: "Checkmark direction fix",
+        body: "Corrected the save and sync confirmation checkmarks to draw from left to right.",
+      },
+    ],
+  },
+  {
     version: "0.5.5",
     date: "2026-12-21",
     highlights: [
