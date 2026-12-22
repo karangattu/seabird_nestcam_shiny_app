@@ -2139,7 +2139,8 @@ kbd.help-kbd {
 }
 .save-bar label { display: flex; gap: 6px; align-items: center; font-size: .86rem; }
 .save-bar input { accent-color: var(--sea); }
-.save-bar .button-save { margin-top: 8px; }
+.save-bar .button-save { margin-top: 0; }
+.save-bar .save-button-wrap { margin-top: 8px; }
 .review-navigation progress { width: 90px; height: 10px; }
 @media (min-width: 1181px) {
   .workspace-grid { grid-template-columns: minmax(0, 1fr) clamp(360px, 29vw, 410px); }
@@ -2640,9 +2641,12 @@ dialog.whats-new-dialog { max-width: 520px; }
   dialog.bulk-empty-dialog::backdrop,
   .modal-backdrop { animation: fade-in 180ms ease-out; }
 
+  .save-button-wrap.is-saved .button-save {
+    animation: save-label-hide 1000ms ease-out both;
+  }
   .save-flash {
     position: absolute;
-    inset: 8px 0 0;
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2681,18 +2685,35 @@ dialog.whats-new-dialog { max-width: 520px; }
 
 .quality-extra { display: grid; grid-template-rows: 1fr; min-width: 0; }
 .quality-extra > div { display: grid; gap: 8px; min-width: 0; min-height: 0; }
-.seabird-body { fill: var(--surface); stroke: var(--ink); stroke-width: 1; }
-.seabird-wing { fill: var(--ink); }
+.seabird-body { fill: var(--surface-light); stroke: var(--ink-light); stroke-width: 1; }
+.seabird-wing { fill: var(--ink-light); }
 .seabird-bill { fill: var(--amber); }
-.seabird-eye { fill: var(--ink); }
+.seabird-eye { fill: var(--ink-light); }
+@media (prefers-color-scheme: dark) {
+  .seabird-body { fill: var(--ink-dark); }
+  .seabird-wing { fill: var(--scrollbar-thumb-dark); stroke: var(--muted-dark); stroke-width: 0.75; }
+}
+@supports (color: light-dark(white, black)) {
+  .seabird-body { fill: light-dark(var(--surface-light), var(--ink-dark)); }
+  .seabird-wing {
+    fill: light-dark(var(--ink-light), var(--scrollbar-thumb-dark));
+    stroke: light-dark(transparent, var(--muted-dark));
+    stroke-width: 0.75;
+  }
+}
 
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@keyframes save-label-hide {
+  0% { color: #fff; }
+  8%, 82% { color: transparent; }
+  100% { color: #fff; }
+}
 @keyframes save-flash {
   0% { opacity: 0; }
   12%, 65% { opacity: 1; }
-  100% { opacity: 0; }
+  80%, 100% { opacity: 0; }
 }
 @keyframes draw-check { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
 @keyframes row-saved {

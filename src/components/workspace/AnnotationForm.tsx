@@ -440,7 +440,7 @@ export function AnnotationForm({
           <input type="checkbox" checked={skipReviewed} onChange={(event) => onSkipChange(event.target.checked)} /> Save
           and next unreviewed
         </label>
-        <div className="save-button-wrap">
+        <div className={`save-button-wrap${showSaved ? " is-saved" : ""}`}>
           <button
             title="Ctrl/⌘ + Enter"
             className="button button-save"
