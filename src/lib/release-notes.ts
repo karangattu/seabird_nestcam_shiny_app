@@ -8,6 +8,20 @@ export type ReleaseNote = {
 // so add an entry here in the same change that bumps the version in package.json.
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.5.4",
+    date: "2026-12-21",
+    highlights: [
+      {
+        title: "Cleaner save confirmation",
+        body: "The \u201cSaved\u201d flash no longer overlaps \u201cSave annotation\u201d as it fades back out, and its position stays locked to the button.",
+      },
+      {
+        title: "Natural seabird colors in dark mode",
+        body: "The batch-complete seabird keeps its white body, dark wings and dark eye in dark mode instead of inverting.",
+      },
+    ],
+  },
+  {
     version: "0.5.3",
     date: "2026-12-21",
     highlights: [
