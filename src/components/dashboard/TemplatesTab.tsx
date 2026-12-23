@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { logAuditEvent } from "@/lib/audit-logger";
 import {
@@ -39,6 +39,7 @@ export function TemplatesTab({
   const [newTemplateBehavior, setNewTemplateBehavior] = useState("");
   const [newTemplateBanded, setNewTemplateBanded] = useState("no");
   const [newTemplateNotes, setNewTemplateNotes] = useState("");
+  const [saving, setSaving] = useState(false);
   const [editingTemplateKey, setEditingTemplateKey] = useState<string | null>(null);
   const [templateDraft, setTemplateDraft] = useState<AnnotationTemplate>({
     label: "",
@@ -49,12 +50,18 @@ export function TemplatesTab({
     notes: "",
   });
 
+  const ageCodes = useMemo(() => new Set(choices.ages.map((a) => a.code)), [choices.ages]);
+  const behaviorNames = useMemo(() => new Set(choices.behaviors.map((b) => b.name)), [choices.behaviors]);
+  const bandedValues = useMemo(() => new Set(choices.banded.map((b) => b.banded)), [choices.banded]);
+
   async function handleAddTemplate(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     if (!newTemplateSpecies || !newTemplateAge || !newTemplateBehavior || !newTemplateBanded) {
       onSetErrorMessage("Please select species, age, behavior, and banded values for the template.");
       return;
     }
+    setSaving(true);
     try {
       onClearError();
       const label =
@@ -92,10 +99,13 @@ export function TemplatesTab({
       onRefreshTables(["templates", "audit_logs"]);
     } catch (err) {
       onError(err, "Error creating template.");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleSaveTemplateEdit(original: AnnotationTemplate) {
+    if (saving) return;
     const label =
       templateDraft.label.trim() ||
       buildTemplateLabel({
@@ -113,6 +123,7 @@ export function TemplatesTab({
       banded: templateDraft.banded,
       notes: templateDraft.notes?.trim() || null,
     };
+    setSaving(true);
     try {
       onClearError();
       const query = supabase.from("templates").update(payload);
@@ -134,6 +145,8 @@ export function TemplatesTab({
       onRefreshTables(["templates", "audit_logs"]);
     } catch (err) {
       onError(err, "Error updating template.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -164,7 +177,7 @@ export function TemplatesTab({
       <div className="admin-card">
         <h3>Annotation Templates ({choices.templates.length})</h3>
         <div className="table-wrap" style={{ maxHeight: "540px" }}>
-          <table className="admin-table">
+          <table className="admin-table admin-table--medium">
             <thead>
               <tr>
                 <th>Label</th>
@@ -191,6 +204,15 @@ export function TemplatesTab({
                           aria-label="Edit template label"
                           value={templateDraft.label}
                           onChange={(e) => setTemplateDraft((d) => ({ ...d, label: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleSaveTemplateEdit(temp);
+                            } else if (e.key === "Escape") {
+                              e.preventDefault();
+                              setEditingTemplateKey(null);
+                            }
+                          }}
                         />
                       ) : (
                         <strong>{temp.label}</strong>
@@ -213,6 +235,9 @@ export function TemplatesTab({
                           value={templateDraft.species}
                           onChange={(e) => setTemplateDraft((d) => ({ ...d, species: e.target.value }))}
                         >
+                          {templateDraft.species && !speciesByCode.has(templateDraft.species) && (
+                            <option value={templateDraft.species}>{templateDraft.species}</option>
+                          )}
                           {choices.species.map((s) => (
                             <option key={s.species_code} value={s.species_code}>
                               {s.species_code}
@@ -231,6 +256,9 @@ export function TemplatesTab({
                           value={templateDraft.age}
                           onChange={(e) => setTemplateDraft((d) => ({ ...d, age: e.target.value }))}
                         >
+                          {templateDraft.age && !ageCodes.has(templateDraft.age) && (
+                            <option value={templateDraft.age}>{templateDraft.age}</option>
+                          )}
                           {choices.ages.map((a) => (
                             <option key={a.code} value={a.code}>
                               {a.code}
@@ -249,6 +277,9 @@ export function TemplatesTab({
                           value={templateDraft.behavior}
                           onChange={(e) => setTemplateDraft((d) => ({ ...d, behavior: e.target.value }))}
                         >
+                          {templateDraft.behavior && !behaviorNames.has(templateDraft.behavior) && (
+                            <option value={templateDraft.behavior}>{templateDraft.behavior}</option>
+                          )}
                           {choices.behaviors.map((b) => (
                             <option key={b.name} value={b.name}>
                               {b.name}
@@ -267,6 +298,9 @@ export function TemplatesTab({
                           value={templateDraft.banded}
                           onChange={(e) => setTemplateDraft((d) => ({ ...d, banded: e.target.value }))}
                         >
+                          {templateDraft.banded && !bandedValues.has(templateDraft.banded) && (
+                            <option value={templateDraft.banded}>{templateDraft.banded}</option>
+                          )}
                           {choices.banded.map((b) => (
                             <option key={b.banded} value={b.banded}>
                               {b.banded}
@@ -284,6 +318,15 @@ export function TemplatesTab({
                           aria-label="Edit template notes"
                           value={templateDraft.notes || ""}
                           onChange={(e) => setTemplateDraft((d) => ({ ...d, notes: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleSaveTemplateEdit(temp);
+                            } else if (e.key === "Escape") {
+                              e.preventDefault();
+                              setEditingTemplateKey(null);
+                            }
+                          }}
                         />
                       ) : (
                         <span title={temp.notes || ""}>{temp.notes || "—"}</span>
@@ -293,10 +336,10 @@ export function TemplatesTab({
                       <div className="row-action-links">
                         {isEditing ? (
                           <>
-                            <button type="button" className="edit-text-button" onClick={() => void handleSaveTemplateEdit(temp)}>
+                            <button type="button" className="edit-text-button" disabled={saving} onClick={() => void handleSaveTemplateEdit(temp)}>
                               Save
                             </button>
-                            <button type="button" className="danger-text-button" onClick={() => setEditingTemplateKey(null)}>
+                            <button type="button" className="danger-text-button" disabled={saving} onClick={() => setEditingTemplateKey(null)}>
                               Cancel
                             </button>
                           </>
@@ -341,7 +384,7 @@ export function TemplatesTab({
               <option value="">-- Choose Species --</option>
               {choices.species.map((s) => (
                 <option key={s.species_code} value={s.species_code}>
-                  {s.species_code} — {s.common_name}
+                  {s.species_code} — {formatCategoryLabel(s.common_name)}
                 </option>
               ))}
             </select>
@@ -353,7 +396,7 @@ export function TemplatesTab({
               <option value="">-- Choose Age --</option>
               {choices.ages.map((a) => (
                 <option key={a.code} value={a.code}>
-                  {a.code} — {a.age}
+                  {a.code} — {a.age.replaceAll("_", " ")}
                 </option>
               ))}
             </select>
@@ -403,7 +446,7 @@ export function TemplatesTab({
             />
           </label>
 
-          <button type="submit" className="button button-primary">
+          <button type="submit" className="button button-primary" disabled={saving}>
             Create Template
           </button>
         </form>

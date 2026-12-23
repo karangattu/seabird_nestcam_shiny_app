@@ -165,6 +165,7 @@ function initAutoUpdater({
   });
 
   autoUpdater.on("error", (err) => {
+    const wasManualCheck = isManualCheck;
     isDownloading = false;
     isManualCheck = false;
     const win = getMainWindow?.();
@@ -172,8 +173,7 @@ function initAutoUpdater({
       win.setProgressBar(-1);
     }
     logger?.error?.(`Auto-updater error: ${err?.message ?? err}`);
-    if (isManualCheck) {
-      isManualCheck = false;
+    if (wasManualCheck) {
       dialog
         .showMessageBox(win ?? null, {
           type: "error",

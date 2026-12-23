@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useReviewProgress } from "../ReviewProgress";
 import { Flag, AlertCircle, Check, CloudOff, Download, Pencil, RefreshCw, Trash2, Undo2 } from "lucide-react";
-import { formatCategoryLabel } from "@/lib/annotation-data";
+import { formatCategoryLabel, formatQualityLabel } from "@/lib/annotation-data";
 import { usePulse } from "@/lib/use-pulse";
 import { compactFileName, type SessionAnnotation } from "./types";
 
@@ -41,6 +41,7 @@ export function SavedAnnotationsTable({
   onDeleteAnnotation,
 }: SavedAnnotationsTableProps) {
   const progress = useReviewProgress();
+  const flaggedIds = useMemo(() => new Set(progress?.flags.map((flag) => flag.id)), [progress?.flags]);
   const unsyncedCount = pendingCount + failedCount;
   const badgeCount = failedCount > 0 ? unsyncedCount : pendingCount;
   const badgeTick = usePulse(badgeCount > 0 ? badgeCount : null, 220);
@@ -180,7 +181,9 @@ export function SavedAnnotationsTable({
           </thead>
           <tbody>
             {visibleAnnotations.length ? (
-              visibleAnnotations.map((annotation) => (
+              visibleAnnotations.map((annotation) => {
+                const isFlagged = flaggedIds.has(annotation.id);
+                return (
                 <tr
                   key={annotation.id}
                   className={
@@ -193,7 +196,7 @@ export function SavedAnnotationsTable({
                 >
                   <td>
                     {annotation.Quality
-                      ? `${formatCategoryLabel(annotation.Category)} (${annotation.Quality})`
+                      ? `${formatCategoryLabel(annotation.Category)} (${formatQualityLabel(annotation.Quality)})`
                       : annotation.Category !== "empty" && annotation["Is Single Image"] === "true"
                         ? "Single"
                         : formatCategoryLabel(annotation.Category)}
@@ -225,9 +228,9 @@ export function SavedAnnotationsTable({
                     <div className="row-actions">
                       {progress && annotation.syncState === "synced" && <button type="button" className="icon-button"
                         aria-label="Request second opinion" title="Request second opinion"
-                        aria-pressed={progress.flags.some(flag => flag.id === annotation.id)}
+                        aria-pressed={isFlagged}
                         onClick={() => progress.change({table:"review_flags", row:{id:annotation.id, reviewer_name:annotation["Reviewer Name"]},
-                          remove:progress.flags.some(flag => flag.id === annotation.id)})}>
+                          remove:isFlagged})}>
                         <Flag size={18} aria-hidden="true"/>
                       </button>}
                       <button
@@ -251,7 +254,8 @@ export function SavedAnnotationsTable({
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             ) : (
               <tr>
                 <td colSpan={10}>No annotations in this session yet.</td>

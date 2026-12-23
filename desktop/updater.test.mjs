@@ -183,6 +183,25 @@ describe("desktop updater", () => {
     onError(new Error("Network failed"));
 
     expect(mockWin.setProgressBar).toHaveBeenCalledWith(-1);
+    expect(mockDialog.showMessageBox).toHaveBeenCalledWith(
+      mockWin,
+      expect.objectContaining({ type: "error", title: "Update Check Failed" })
+    );
+    expect(updater.getStatus()).toEqual({ isDownloading: false, isManualCheck: false });
+  });
+
+  test("does not show error dialog on automatic background update check failures", () => {
+    mockApp.isPackaged = true;
+    const updater = initAutoUpdater({
+      electron: mockElectron,
+      updaterInstance: mockAutoUpdater,
+    });
+    updater.checkForUpdates({ manual: false });
+
+    const onError = listeners.get("error");
+    onError(new Error("Offline"));
+
+    expect(mockDialog.showMessageBox).not.toHaveBeenCalled();
     expect(updater.getStatus()).toEqual({ isDownloading: false, isManualCheck: false });
   });
 

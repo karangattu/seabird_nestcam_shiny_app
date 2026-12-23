@@ -1,6 +1,7 @@
 "use client";
 
 import { Camera, ChevronDown, ChevronUp, Server } from "lucide-react";
+import { useState } from "react";
 import { NasFolderPicker } from "@/components/NasFolderPicker";
 import type { ImportProgress } from "./types";
 
@@ -33,20 +34,38 @@ export function ImageSourcePanel({
   onLoadSynologyImages,
   importProgress = null,
 }: ImageSourcePanelProps) {
+  const [isDragOver, setIsDragOver] = useState(false);
   const showFull = imageCount === 0 || isExpanded;
   const isLocalImporting = importProgress?.source === "local";
   const isBusy = isLoadingSynology || Boolean(importProgress);
 
+  const dragHandlers = {
+    onDragEnter: (event: React.DragEvent) => {
+      event.preventDefault();
+      setIsDragOver(true);
+    },
+    onDragOver: (event: React.DragEvent) => {
+      event.preventDefault();
+      if (!isDragOver) setIsDragOver(true);
+    },
+    onDragLeave: (event: React.DragEvent) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        setIsDragOver(false);
+      }
+    },
+    onDrop: (event: React.DragEvent) => {
+      event.preventDefault();
+      setIsDragOver(false);
+      onFilesSelected(event.dataTransfer.files);
+    },
+  };
+
   if (!showFull) {
     return (
       <div
-        className="source-collapsed-bar"
+        className={`source-collapsed-bar${isDragOver ? " source-collapsed-bar--dragover" : ""}`}
         aria-label="Image source summary"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          onFilesSelected(event.dataTransfer.files);
-        }}
+        {...dragHandlers}
       >
         <div className="source-collapsed-summary">
           <Camera size={18} aria-hidden="true" />
@@ -88,12 +107,8 @@ export function ImageSourcePanel({
       )}
 
       <label
-        className={`file-drop${isLocalImporting ? " file-drop--loading" : ""}`}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          onFilesSelected(event.dataTransfer.files);
-        }}
+        className={`file-drop${isLocalImporting ? " file-drop--loading" : ""}${isDragOver ? " file-drop--dragover" : ""}`}
+        {...dragHandlers}
       >
         <input
           className="file-input"
@@ -129,17 +144,14 @@ export function ImageSourcePanel({
           <Server size={20} aria-hidden="true" />
           <span>Synology NAS</span>
         </div>
-        <div className="nas-folder-source">
-          <label>
-            Folder path
-            <input
-              value={synologyFolder}
-              onChange={(event) => onSynologyFolderChange(event.currentTarget.value)}
-              placeholder="Use the saved starting folder"
-            />
-          </label>
-          <NasFolderPicker value={synologyFolder} onChange={onSynologyFolderChange} disabled={isBusy} />
-        </div>
+        <label>
+          Folder path
+          <input
+            value={synologyFolder}
+            onChange={(event) => onSynologyFolderChange(event.currentTarget.value)}
+            placeholder="Use the saved starting folder"
+          />
+        </label>
         <label>
           Page size
           <input
@@ -147,7 +159,11 @@ export function ImageSourcePanel({
             max={2000}
             type="number"
             value={synologyLimit}
-            onChange={(event) => onSynologyLimitChange(Number(event.currentTarget.value) || 300)}
+            onChange={(event) => {
+              const parsed = Number(event.currentTarget.value);
+              const next = Number.isFinite(parsed) && parsed > 0 ? Math.min(2000, Math.max(1, Math.trunc(parsed))) : 300;
+              onSynologyLimitChange(next);
+            }}
           />
         </label>
         <button
@@ -163,6 +179,9 @@ export function ImageSourcePanel({
           )}
           {isLoadingSynology ? "Loading…" : "Load NAS images"}
         </button>
+        <div className="nas-folder-source">
+          <NasFolderPicker value={synologyFolder} onChange={onSynologyFolderChange} disabled={isBusy} />
+        </div>
       </div>
     </div>
   );

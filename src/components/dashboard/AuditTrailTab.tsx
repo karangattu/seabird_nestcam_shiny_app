@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AuditLogRecord } from "@/lib/audit-logger";
 
 interface AuditTrailTabProps {
@@ -14,9 +14,11 @@ export function AuditTrailTab({ auditLogs }: AuditTrailTabProps) {
   const [auditTableFilter, setAuditTableFilter] = useState("");
   const [auditUserFilter, setAuditUserFilter] = useState("");
   const [viewingLogDetails, setViewingLogDetails] = useState<AuditLogRecord | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!viewingLogDetails) return;
+    modalRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setViewingLogDetails(null);
@@ -71,7 +73,7 @@ export function AuditTrailTab({ auditLogs }: AuditTrailTabProps) {
     downloadLink.href = objectUrl;
     downloadLink.download = `supabase-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
     downloadLink.click();
-    URL.revokeObjectURL(objectUrl);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   }
 
   return (
@@ -197,9 +199,18 @@ export function AuditTrailTab({ auditLogs }: AuditTrailTabProps) {
 
       {viewingLogDetails && (
         <div className="modal-backdrop" onClick={() => setViewingLogDetails(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "600px", width: "90%" }}>
+          <div
+            ref={modalRef}
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="audit-detail-modal-title"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: "600px", width: "90%" }}
+          >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ margin: 0 }}>Audit Entry Details</h3>
+              <h3 id="audit-detail-modal-title" style={{ margin: 0 }}>Audit Entry Details</h3>
               <button
                 className="icon-button"
                 onClick={() => setViewingLogDetails(null)}

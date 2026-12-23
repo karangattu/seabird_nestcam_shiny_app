@@ -57,14 +57,20 @@ interface PopoutViewerWindowProps {
 }
 
 function copyStyles(sourceDoc: Document, targetDoc: Document) {
-  // Next can load CSS outside <head>. Copy the active rules into about:blank
-  // so the viewer is sized before the first photo is painted.
   for (const sheet of Array.from(sourceDoc.styleSheets)) {
     if (sheet.disabled) continue;
     try {
-      const style = targetDoc.createElement("style");
-      style.textContent = Array.from(sheet.cssRules, rule => rule.cssText).join("\n");
-      targetDoc.head.appendChild(style);
+      const cssText = Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n");
+      if (sheet.href && /url\(\s*["']?(?!data:|https?:|\/\/|\/)/.test(cssText)) {
+        const link = targetDoc.createElement("link");
+        link.rel = "stylesheet";
+        link.href = sheet.href;
+        targetDoc.head.appendChild(link);
+      } else {
+        const style = targetDoc.createElement("style");
+        style.textContent = cssText;
+        targetDoc.head.appendChild(style);
+      }
     } catch {
       if (!sheet.href) continue;
       const link = targetDoc.createElement("link");
@@ -182,6 +188,14 @@ export function PopoutViewerWindow({
     const popupDoc = popup.document;
     popupDoc.title = "Seabird NestCam — Image Viewer";
     popupDoc.documentElement.lang = document.documentElement.lang || "en";
+    if (document.baseURI) {
+      let base = popupDoc.head.querySelector("base");
+      if (!base) {
+        base = popupDoc.createElement("base");
+        popupDoc.head.appendChild(base);
+      }
+      base.href = document.baseURI;
+    }
     copyStyles(document, popupDoc);
     syncColorScheme(document, popupDoc);
     popupDoc.body.className = "popout-viewer-body";
@@ -362,28 +376,31 @@ export function PopoutViewerWindow({
             <Plus size={14} aria-hidden="true" />
           </button>
           <button
-            className={`button viewer-control-btn${markedStartIndex === currentIndex ? " active" : ""}`}
+            className={`button viewer-control-btn${markedStartIndex === currentIndex ? " active start" : ""}`}
             type="button"
             onClick={onMarkStart}
             disabled={!currentImage || isSingleImage}
+            aria-pressed={markedStartIndex === currentIndex}
           >
             <CirclePlay size={14} aria-hidden="true" />
             Start
           </button>
           <button
-            className={`button viewer-control-btn${markedEndIndex === currentIndex ? " active" : ""}`}
+            className={`button viewer-control-btn${markedEndIndex === currentIndex ? " active end" : ""}`}
             type="button"
             onClick={onMarkEnd}
             disabled={!currentImage || isSingleImage}
+            aria-pressed={markedEndIndex === currentIndex}
           >
             <CircleStop size={14} aria-hidden="true" />
             End
           </button>
           <button
-            className={`button viewer-control-btn${isSingleImage ? " active" : ""}`}
+            className={`button viewer-control-btn${isSingleImage ? " active single" : ""}`}
             type="button"
             onClick={onToggleSingleImage}
             disabled={!currentImage}
+            aria-pressed={isSingleImage}
           >
             <ImageIcon size={14} aria-hidden="true" />
             Single

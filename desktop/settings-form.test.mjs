@@ -31,4 +31,13 @@ describe("desktop settings form", () => {
     expect(html).toContain('data-action="cancel"');
     expect(html).not.toContain('local"user<script>');
   });
+
+  test("supports light and dark color schemes and guards IPC submit errors", () => {
+    const html = createSettingsHtml({ settings: {}, canCancel: true });
+
+    expect(html).toContain("color-scheme: light dark;");
+    expect(html).toContain("@media (prefers-color-scheme: dark)");
+    expect(html).toContain("try {\n          const response = await window.seabirdSettings.submit");
+    expect(html).toContain("} catch (error) {");
+  });
 });

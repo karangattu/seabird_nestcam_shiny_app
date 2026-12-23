@@ -5,20 +5,37 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Seabird NestCam Offline</title>
     <style>
+      :root {
+        color-scheme: light dark;
+        --surface-soft: #f4f7f6;
+        --surface: #fff;
+        --ink: #172326;
+        --muted: #5f6f73;
+        --line: #d9e2df;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --surface-soft: #0c1316;
+          --surface: #141f22;
+          --ink: #e6eff1;
+          --muted: #9cb0b5;
+          --line: #28383d;
+        }
+      }
       body {
         min-height: 100vh;
         margin: 0;
         display: grid;
         place-items: center;
-        background: #f4f7f6;
-        color: #172326;
+        background: var(--surface-soft);
+        color: var(--ink);
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }
       main {
         width: min(520px, calc(100% - 32px));
-        border: 1px solid #d9e2df;
+        border: 1px solid var(--line);
         border-radius: 8px;
-        background: #fff;
+        background: var(--surface);
         padding: 28px;
       }
       h1 {
@@ -27,7 +44,7 @@
       }
       p {
         margin: 0;
-        color: #5f6f73;
+        color: var(--muted);
         line-height: 1.5;
       }
     </style>

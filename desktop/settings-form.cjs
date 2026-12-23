@@ -53,32 +53,59 @@ function createSettingsHtml({ settings = {}, canCancel = false }) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>App Settings</title>
     <style>
-      :root { color-scheme: light; accent-color: #1f6f78; }
-      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f4f7f6; color: #172326; }
+      :root {
+        color-scheme: light dark;
+        --surface-soft: #f4f7f6;
+        --surface: #fff;
+        --surface-strong: #e9f0ed;
+        --ink: #172326;
+        --muted: #5f6f73;
+        --line: #d9e2df;
+        --sea: #1f6f78;
+        --btn-primary-bg: #1f6f78;
+        --btn-primary-hover: #15545c;
+        accent-color: var(--sea);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --surface-soft: #0c1316;
+          --surface: #141f22;
+          --surface-strong: #1c2b30;
+          --ink: #e6eff1;
+          --muted: #9cb0b5;
+          --line: #28383d;
+          --sea: #3ba3ae;
+          --btn-primary-bg: #1d7580;
+          --btn-primary-hover: #155b63;
+        }
+      }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--surface-soft); color: var(--ink); }
       main { padding: 24px; }
       h1 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; }
-      p { margin: 0; color: #5f6f73; font-size: 13px; line-height: 1.45; }
+      p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
       form { margin-top: 20px; display: grid; gap: 18px; }
-      fieldset { margin: 0; padding: 18px; border: 1px solid #d9e2df; border-radius: 8px; background: #fff; display: grid; gap: 14px; }
-      legend { padding: 0 6px; font-weight: 700; color: #172326; }
-      label, .field { display: grid; gap: 6px; font-size: 13px; font-weight: 650; color: #172326; }
-      input, textarea { box-sizing: border-box; width: 100%; border: 1px solid #d9e2df; border-radius: 6px; padding: 9px 10px; font: inherit; font-size: 13px; background: #fff; color: #172326; }
+      fieldset { margin: 0; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: grid; gap: 14px; }
+      legend { padding: 0 6px; font-weight: 600; color: var(--ink); }
+      label, .field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+      input, textarea { box-sizing: border-box; width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); }
       textarea { min-height: 88px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-      input:focus, textarea:focus { outline: 2px solid #1f6f78; outline-offset: 1px; border-color: #1f6f78; }
+      input:focus-visible, textarea:focus-visible { outline: 2px solid var(--sea); outline-offset: 1px; border-color: var(--sea); }
       .intro { margin-top: 12px; }
-      .help { font-size: 12px; font-weight: 400; color: #5f6f73; }
-      .help summary { width: fit-content; cursor: pointer; color: #1f6f78; }
-      .help summary:focus-visible { outline: 2px solid #1f6f78; outline-offset: 3px; }
+      .help { font-size: 12px; font-weight: 400; color: var(--muted); }
+      .help summary { width: fit-content; cursor: pointer; color: var(--sea); }
+      .help summary:focus-visible { outline: 2px solid var(--sea); outline-offset: 3px; }
       .help p { margin-top: 6px; font-size: 12px; }
-      .setup-help { padding: 12px 16px; border: 1px solid #d9e2df; border-radius: 8px; background: #fff; }
+      .setup-help { padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
       .setup-help p + p { margin-top: 8px; }
       .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-      .check { display: flex; align-items: center; gap: 9px; font-weight: 650; }
+      .check { display: flex; align-items: center; gap: 9px; font-weight: 600; }
       .check input { width: 16px; height: 16px; }
-      .hint { font-size: 12px; color: #5f6f73; font-weight: 500; }
-      .actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 0 0; background: linear-gradient(180deg, rgba(244, 247, 246, 0), #f4f7f6 35%); }
-      button { border: 1px solid #d9e2df; border-radius: 6px; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 700; background: #fff; color: #172326; cursor: pointer; }
-      button[type="submit"] { border-color: #1f6f78; background: #1f6f78; color: #fff; }
+      .hint { font-size: 12px; color: var(--muted); font-weight: 500; }
+      .actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 0 0; background: linear-gradient(180deg, transparent, var(--surface-soft) 35%); }
+      button { border: 1px solid var(--line); border-radius: 6px; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 600; background: var(--surface); color: var(--ink); cursor: pointer; }
+      button:hover:not(:disabled) { background: var(--surface-strong); }
+      button[type="submit"] { border-color: var(--btn-primary-bg); background: var(--btn-primary-bg); color: #fff; }
+      button[type="submit"]:hover:not(:disabled) { border-color: var(--btn-primary-hover); background: var(--btn-primary-hover); }
       button:disabled { opacity: 0.65; cursor: progress; }
       @media (max-width: 720px) { .row { grid-template-columns: 1fr; } main { padding: 18px; } }
     </style>
@@ -132,13 +159,18 @@ function createSettingsHtml({ settings = {}, canCancel = false }) {
           }
         }
         settings.SYNOLOGY_VERIFY_SSL = formData.has("SYNOLOGY_VERIFY_SSL") ? "true" : "false";
-        const response = await window.seabirdSettings.submit({
-          settings,
-          saveSettings: formData.has("saveSettings"),
-        });
-        if (!response.ok) {
+        try {
+          const response = await window.seabirdSettings.submit({
+            settings,
+            saveSettings: formData.has("saveSettings"),
+          });
+          if (!response.ok) {
+            submitButton.disabled = false;
+            alert(response.message || "Could not save settings.");
+          }
+        } catch (error) {
           submitButton.disabled = false;
-          alert(response.message || "Could not save settings.");
+          alert(error?.message || "Could not save settings.");
         }
       });
       ${canCancel ? 'document.querySelector("#cancel-button").addEventListener("click", () => window.seabirdSettings.cancel());' : ""}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { logAuditEvent } from "@/lib/audit-logger";
 import type { AnnotationCursor, DbAnnotation } from "@/lib/annotation-queries";
-import { formatCategoryLabel, type DynamicChoices } from "@/lib/annotation-data";
+import { formatCategoryLabel, formatQualityLabel, type DynamicChoices } from "@/lib/annotation-data";
 import { categoryBadgeClass, downloadAnnotationsCsv } from "./types";
 
 interface AnnotationsQueryState {
@@ -155,18 +155,18 @@ export function AnnotationsTab({
             Page {annotationQuery.cursors.length} · {annotationsList.length} annotations shown
           </p>
         </div>
-        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+        <div className="dashboard-filter-bar">
           <input
+            className="dashboard-filter-control"
             type="text"
             placeholder="Search annotations..."
             value={annotationSearch}
             onChange={(e) => onAnnotationSearchChange(e.target.value)}
-            style={{ padding: "6px 10px", fontSize: "0.85rem", borderRadius: "6px", border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)" }}
           />
           <select
+            className="dashboard-filter-control"
             value={filterCameraUnit}
             onChange={(e) => onQueryChange((prev) => ({ ...prev, cameraUnit: e.target.value, cursors: [null] }))}
-            style={{ padding: "6px 10px", fontSize: "0.85rem", borderRadius: "6px", border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)" }}
           >
             <option value="">All Camera Units</option>
             {choices.cameras.map((c) => (
@@ -174,9 +174,9 @@ export function AnnotationsTab({
             ))}
           </select>
           <select
+            className="dashboard-filter-control"
             value={filterCameraLocation}
             onChange={(e) => onQueryChange((prev) => ({ ...prev, cameraLocation: e.target.value, cursors: [null] }))}
-            style={{ padding: "6px 10px", fontSize: "0.85rem", borderRadius: "6px", border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)" }}
           >
             <option value="">All Camera Locations</option>
             {choices.locations.map((l) => (
@@ -184,9 +184,9 @@ export function AnnotationsTab({
             ))}
           </select>
           <select
+            className="dashboard-filter-control"
             value={filterCategory}
             onChange={(e) => onQueryChange((prev) => ({ ...prev, category: e.target.value, cursors: [null] }))}
-            style={{ padding: "6px 10px", fontSize: "0.85rem", borderRadius: "6px", border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)" }}
           >
             <option value="">All Categories</option>
             {availableCategories.map((cat) => (
@@ -195,9 +195,10 @@ export function AnnotationsTab({
             {!availableCategories.includes("empty") && <option value="empty">Empty</option>}
             <option value="quality">Quality</option>
           </select>
-          <label>
+          <label className="dashboard-date-filter">
             Retrieval date filter
             <input
+              className="dashboard-filter-control"
               type="date"
               value={filterDate}
               onChange={(event) => {
@@ -210,7 +211,7 @@ export function AnnotationsTab({
             className="button button-primary"
             type="button"
             onClick={onOpenNewModal}
-            style={{ padding: "6px 12px", fontSize: "0.85rem" }}
+            style={{ minHeight: "34px", padding: "6px 12px", fontSize: "0.85rem" }}
           >
             Add Annotation
           </button>
@@ -219,14 +220,14 @@ export function AnnotationsTab({
             type="button"
             onClick={() => void onExportCsv()}
             disabled={!annotationsList.length || exportingAnnotations || annotationsLoading}
-            style={{ padding: "6px 12px", fontSize: "0.85rem" }}
+            style={{ minHeight: "34px", padding: "6px 12px", fontSize: "0.85rem" }}
           >
             {exportingAnnotations ? "Exporting…" : "Export CSV"}
           </button>
         </div>
       </div>
 
-      <div className="topbar-actions" aria-label="Annotation pages" style={{ marginBottom: "12px" }}>
+      <div className="pagination-bar" aria-label="Annotation pages">
         <button
           className="button"
           type="button"
@@ -282,7 +283,7 @@ export function AnnotationsTab({
       )}
 
       <div className="table-wrap" style={{ maxHeight: "550px", overflowY: "auto" }}>
-        <table className="admin-table">
+        <table className="admin-table admin-table--wide">
           <thead>
             <tr>
               <th style={{ width: "40px" }}>
@@ -335,7 +336,7 @@ export function AnnotationsTab({
                   </span>
                   {anno.quality ? (
                     <span className="pill-badge quality" style={{ marginLeft: "4px" }}>
-                      {anno.quality}
+                      {formatQualityLabel(anno.quality)}
                     </span>
                   ) : null}
                 </td>

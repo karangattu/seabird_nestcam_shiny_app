@@ -236,11 +236,11 @@ export function ImageViewer({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (shortcutsDisabled) {
+      if (shortcutsDisabled || event.defaultPrevented || event.isComposing) {
         return;
       }
 
-      if (event.defaultPrevented) {
+      if (document.querySelector("dialog[open]:not(.fullscreen-dialog)")) {
         return;
       }
 
@@ -312,6 +312,11 @@ export function ImageViewer({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
     setIsDragging(false);
     dragOriginRef.current = null;
+    if (didDragRef.current) {
+      window.setTimeout(() => {
+        didDragRef.current = false;
+      }, 0);
+    }
   }, []);
 
   const hasAdjustments = adjustments.brightness !== 100 || adjustments.contrast !== 100;
@@ -449,7 +454,7 @@ export function ImageViewer({
         </div>
 
         {popoutBlocked && (
-          <div className="form-alert popout-blocked-alert" role="alert">
+          <div className="form-alert form-alert--error popout-blocked-alert" role="alert">
             <span>Pop-out window was blocked. Allow pop-ups for this app and try again.</span>
           </div>
         )}
@@ -609,6 +614,7 @@ export function ImageViewer({
             type="button"
             onClick={onMarkStart}
             disabled={!currentImage || isSingleImage}
+            aria-pressed={markedStartIndex === currentIndex}
             title="Mark sequence start (S)"
           >
             <CirclePlay size={20} aria-hidden="true" />
@@ -619,6 +625,7 @@ export function ImageViewer({
             type="button"
             onClick={onMarkEnd}
             disabled={!currentImage || isSingleImage}
+            aria-pressed={markedEndIndex === currentIndex}
             title="Mark sequence end (E)"
           >
             <CircleStop size={20} aria-hidden="true" />
@@ -629,6 +636,7 @@ export function ImageViewer({
             type="button"
             onClick={onToggleSingleImage}
             disabled={!currentImage}
+            aria-pressed={isSingleImage}
             title="Mark single image observation (I)"
           >
             <ImageIcon size={20} aria-hidden="true" />
@@ -740,6 +748,7 @@ export function ImageViewer({
                   type="button"
                   onClick={handleResetZoomButton}
                   disabled={zoom === MIN_ZOOM}
+                  aria-label="Reset zoom in fullscreen"
                 >
                   {Math.round(zoom * 100)}%
                 </button>
@@ -752,7 +761,7 @@ export function ImageViewer({
                 >
                   <Plus size={14} aria-hidden="true" />
                 </button>
-                <button className="fullscreen-close" type="button" onClick={() => setIsFullscreen(false)}>
+                <button className="button viewer-control-btn" type="button" onClick={() => setIsFullscreen(false)}>
                   Close
                 </button>
               </div>

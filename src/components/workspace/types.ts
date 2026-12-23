@@ -296,14 +296,16 @@ export function isImageFile(file: File) {
 }
 
 export function isTypingTarget(target: EventTarget | null) {
+  if (!target || typeof target !== "object") return false;
+  const element = target as { nodeType?: number; isContentEditable?: boolean; tagName?: string };
   return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+    element.nodeType === 1 &&
+    (Boolean(element.isContentEditable) || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName ?? ""))
   );
 }
 
 function csvEscape(value: string) {
-  if (!/[",\n]/.test(value)) {
+  if (!/[",\r\n]/.test(value)) {
     return value;
   }
 

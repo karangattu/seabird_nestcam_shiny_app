@@ -76,6 +76,7 @@ import { PETREL_FLIGHT_MS } from "@/components/workspace/GlidingSeabird";
 import { usePulse } from "@/lib/use-pulse";
 import { cameraZone, useCapture, timeWarning } from "@/lib/capture-time";
 import {
+  batchKey,
   coveredNames,
   findLatestReviewedResume,
   findNearestUnreviewedIndex,
@@ -138,6 +139,7 @@ export function AnnotationWorkspace({
   const [reviewLoadError, setReviewLoadError] = useState(false);
   const [loadedBatch, setLoadedBatch] = useState<MarkerBatch | null>(null);
   const markerRequest = useRef(0);
+  const previousBatchKeyRef = useRef("");
   const [isRefreshingLatest, setIsRefreshingLatest] = useState(false);
 
   const [savedRow, setSavedRow] = useState<{ id: string; revision: number } | null>(null);
@@ -211,13 +213,15 @@ export function AnnotationWorkspace({
   }, [annotations, batch, draft.reviewerName]);
 
   // Versions before 0.5.1 recorded No activity as a separate review decision.
-  const lastDecision = useMemo(
-    () =>
-      decisions
-        ?.filter((row) => sameBatch(batch, row) && row.reviewer_name === draft.reviewerName)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))[0],
-    [batch, decisions, draft.reviewerName],
-  );
+  const lastDecision = useMemo(() => {
+    if (!decisions) return undefined;
+    let latest: (typeof decisions)[number] | undefined;
+    for (const row of decisions) {
+      if (!sameBatch(batch, row) || row.reviewer_name !== draft.reviewerName) continue;
+      if (!latest || row.created_at.localeCompare(latest.created_at) > 0) latest = row;
+    }
+    return latest;
+  }, [batch, decisions, draft.reviewerName]);
   const allReviewRows = useMemo(() => {
     const rows = new Map(dbAnnotations.map((row) => [row.id, row]));
     for (const item of annotations) {
@@ -267,10 +271,25 @@ export function AnnotationWorkspace({
 
   useEffect(() => {
     let isMounted = true;
-    ++markerRequest.current;
-    setLoadedBatch(null);
-    setReviewLoadError(false);
-    if (!hasBatch(batch)) return;
+    const currentBatchKey = hasBatch(batch) ? batchKey(batch) : "";
+    if (!currentBatchKey) {
+      ++markerRequest.current;
+      previousBatchKeyRef.current = "";
+      setDbAnnotations([]);
+      setLoadedBatch(null);
+      setReviewLoadError(false);
+      return;
+    }
+    if (currentBatchKey !== previousBatchKeyRef.current) {
+      ++markerRequest.current;
+      previousBatchKeyRef.current = currentBatchKey;
+      setDbAnnotations([]);
+      setLoadedBatch(null);
+      setReviewLoadError(false);
+    }
+    if (!isOnline) {
+      return;
+    }
     async function loadDbAnnotations() {
       const request = ++markerRequest.current;
       try {
@@ -393,8 +412,15 @@ export function AnnotationWorkspace({
 
   const missingFields = useMemo(() => getMissingFields(draft), [draft]);
   const hasMarkedRange = markedStartIndex !== null && markedEndIndex !== null;
-  const crossesReviewed = isUnreviewedAnchored && hasMarkedRange &&
-    images.slice(markedStartIndex, markedEndIndex + 1).some(image => reviewedNames.has(image.name));
+  const crossesReviewed = useMemo(() => {
+    if (!isUnreviewedAnchored || markedStartIndex === null || markedEndIndex === null) return false;
+    const min = Math.min(markedStartIndex, markedEndIndex);
+    const max = Math.max(markedStartIndex, markedEndIndex);
+    for (let i = min; i <= max; i++) {
+      if (reviewedNames.has(images[i]?.name)) return true;
+    }
+    return false;
+  }, [images, isUnreviewedAnchored, markedEndIndex, markedStartIndex, reviewedNames]);
   const canSave = !!currentImage && hasMarkedRange && !crossesReviewed && missingFields.length === 0;
   const editingAnnotation = useMemo(
     () => (editingAnnotationId === null ? null : (annotations.find((item) => item.id === editingAnnotationId) ?? null)),
@@ -609,6 +635,11 @@ export function AnnotationWorkspace({
           if (large) await yieldForPaint();
           if (cancelled()) return;
           const sorted = files.filter(isImageFile).sort((a, b) => a.name.localeCompare(b.name));
+          if (!resume && files.length > 0 && sorted.length === 0) {
+            setSyncStatus("error");
+            setSyncMessage("No supported image files found (JPG, PNG, or WebP).");
+            return;
+          }
           if (resume && (sorted.length !== resume.total || selectionSignature(sorted) !== resume.signature)) {
             setSyncStatus("error");
             setSyncMessage("The files differ from your saved session. Select the original files to resume.");
@@ -742,8 +773,9 @@ export function AnnotationWorkspace({
       const seen = new Set(offset ? images.map((image) => image.path) : []);
       let expected = offset ? nasTotal : 0;
       try {
+        const safeLimit = Math.min(2000, Math.max(1, Math.trunc(synologyLimit) || 300));
         for (;;) {
-          const params = new URLSearchParams({ folder, limit: String(synologyLimit), offset: String(offset) });
+          const params = new URLSearchParams({ folder, limit: String(safeLimit), offset: String(offset) });
           const response = await fetch("/api/synology/list?" + params, {
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
           });
@@ -1578,10 +1610,12 @@ export function AnnotationWorkspace({
       setSyncMessage("Mark both ends in order, or clear the marks to review one frame.");
       return;
     }
-    if (images.slice(start, end + 1).some((image) => reviewedNames.has(image.name))) {
-      setSyncStatus("error");
-      setSyncMessage("This range includes reviewed frames. Select only unreviewed frames.");
-      return;
+    for (let i = start; i <= end; i++) {
+      if (reviewedNames.has(images[i].name)) {
+        setSyncStatus("error");
+        setSyncMessage("This range includes reviewed frames. Select only unreviewed frames.");
+        return;
+      }
     }
     const count = end - start + 1;
     if (count > 1 && !window.confirm(`Save one Empty annotation for these ${count} frames?`)) return;
@@ -1757,7 +1791,7 @@ export function AnnotationWorkspace({
     downloadLink.href = objectUrl;
     downloadLink.download = `seabird-annotations-${todayInputValue()}.csv`;
     downloadLink.click();
-    URL.revokeObjectURL(objectUrl);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     setCsvExportCount((count) => count + 1);
   }, [annotations]);
 
@@ -1783,6 +1817,10 @@ export function AnnotationWorkspace({
     setImages([]);
     setSaved(null);
     setLastBulkEmpty([]);
+    setLoadedFolder("");
+    setFilter("all");
+    setResumeMessage("");
+    setResumeRequest(null);
     localStorage.removeItem(SESSION_KEY);
     setCurrentIndex(0);
     setIsPlaying(false);
@@ -2047,7 +2085,7 @@ export function AnnotationWorkspace({
                     Start another session
                   </button>
                 </div>
-                {syncStatus === "error" && <span role="alert">{syncMessage}</span>}
+                {syncStatus === "error" && <span className="inline-error" role="alert">{syncMessage}</span>}
               </section>
             )}
             <ImageSourcePanel
@@ -2065,7 +2103,7 @@ export function AnnotationWorkspace({
               importProgress={importProgress}
             />
 
-            {nasError && <div className="form-alert" role="alert">{nasError}</div>}
+            {nasError && <div className="form-alert form-alert--error" role="alert">{nasError}</div>}
             {importProgress && (
               <div className="import-progress-banner" role="status" aria-live="polite">
                 <progress aria-label={importProgress.label} className="loading-spinner loading-spinner--sm" />

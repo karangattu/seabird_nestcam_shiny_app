@@ -23,6 +23,7 @@ import { AuditTrailTab } from "@/components/dashboard/AuditTrailTab";
 import { DropdownsTab } from "@/components/dashboard/DropdownsTab";
 import { SpeciesBehaviorsTab } from "@/components/dashboard/SpeciesBehaviorsTab";
 import { TemplatesTab } from "@/components/dashboard/TemplatesTab";
+import { isTypingTarget } from "@/components/workspace/types";
 import {
   annotationToForm,
   createEmptyAnnotationForm,
@@ -128,8 +129,10 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
   }, [annotationSearch]);
 
   const loadAllData = useCallback(async (showLoading = true, tables: readonly string[] = [...CHOICE_TABLES, "annotations", "audit_logs"]) => {
-    if (showLoading) setLoading(true);
-    setError("");
+    if (showLoading) {
+      setLoading(true);
+      setError("");
+    }
     await Promise.all(
       tables.map(async (table) => {
         if (table === "annotations") return loadAnnotationsRef.current();
@@ -357,18 +360,36 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
     }
   }
 
+  const closeAnnotationModal = useCallback(() => setAnnotationModalOpen(false), []);
+  const closeHelp = useCallback(() => setIsHelpOpen(false), []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isHelpOpen || annotationModalOpen || event.defaultPrevented || event.isComposing) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      if (event.key === "?") {
+        event.preventDefault();
+        setIsHelpOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [annotationModalOpen, isHelpOpen]);
+
   return (
     <div className="app-shell">
-      <div className="topbar">
+      <header className="topbar">
         <div className="brand-lockup">
           <div className="brand-mark"><AppLogo /></div>
           <div>
-            <h1>KESRP NestCam</h1>
-            <p>Management & Admin Dashboard</p>
+            <h1>Seabird NestCam</h1>
+            <p>Management &amp; Admin Dashboard</p>
           </div>
         </div>
-        <div className="topbar-actions" style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.85rem", fontWeight: 600, color: "var(--muted)" }}>
+        <div className="topbar-actions">
+          <label className="admin-user-field">
             <span>Admin / User:</span>
             <input
               type="text"
@@ -376,7 +397,6 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
               value={adminUser}
               onChange={(e) => handleSetAdminUser(e.target.value)}
               placeholder="Your Name"
-              style={{ minHeight: "34px", padding: "4px 8px", fontSize: "0.85rem", width: "140px", borderRadius: "6px", border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)" }}
             />
             <datalist id="admin-user-list">
               {choices.teamMembers.map((m) => (
@@ -389,7 +409,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
             className="button button-ghost"
             type="button"
             onClick={() => setIsHelpOpen(true)}
-            title="How this app works"
+            title="How this app works (?)"
           >
             <HelpCircle size={20} aria-hidden="true" /> Help
           </button>
@@ -400,36 +420,54 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
             Back to Annotations
           </button>
         </div>
-      </div>
+      </header>
 
+      <main>
       <nav className="nav-tab-bar" aria-label="Management options">
-        <button className={`nav-tab ${activeTab === "progress" ? "active" : ""}`} onClick={() => setActiveTab("progress")}>Progress</button>
         <button
+          type="button"
+          className={`nav-tab ${activeTab === "progress" ? "active" : ""}`}
+          aria-current={activeTab === "progress" ? "page" : undefined}
+          onClick={() => setActiveTab("progress")}
+        >
+          Progress
+        </button>
+        <button
+          type="button"
           className={`nav-tab ${activeTab === "dropdowns" ? "active" : ""}`}
+          aria-current={activeTab === "dropdowns" ? "page" : undefined}
           onClick={() => setActiveTab("dropdowns")}
         >
-          Camera Units, Locations & Team
+          Camera Units, Locations &amp; Team
         </button>
         <button
+          type="button"
           className={`nav-tab ${activeTab === "species_behaviors" ? "active" : ""}`}
+          aria-current={activeTab === "species_behaviors" ? "page" : undefined}
           onClick={() => setActiveTab("species_behaviors")}
         >
-          Species, Behaviors & Attributes
+          Species, Behaviors &amp; Attributes
         </button>
         <button
+          type="button"
           className={`nav-tab ${activeTab === "templates" ? "active" : ""}`}
+          aria-current={activeTab === "templates" ? "page" : undefined}
           onClick={() => setActiveTab("templates")}
         >
           Annotation Templates
         </button>
         <button
+          type="button"
           className={`nav-tab ${activeTab === "annotations" ? "active" : ""}`}
+          aria-current={activeTab === "annotations" ? "page" : undefined}
           onClick={() => setActiveTab("annotations")}
         >
           Annotations Database
         </button>
         <button
+          type="button"
           className={`nav-tab ${activeTab === "audit_trail" ? "active" : ""}`}
+          aria-current={activeTab === "audit_trail" ? "page" : undefined}
           onClick={() => setActiveTab("audit_trail")}
         >
           Activity Log ({auditLogs.length})
@@ -437,7 +475,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
       </nav>
 
       {error && (
-        <div className="form-alert" role="alert" style={{ marginBottom: "20px" }}>
+        <div className="form-alert form-alert--error" role="alert" style={{ marginBottom: "20px" }}>
           <TriangleAlert size={20} aria-hidden="true" />
           <span>{error}</span>
         </div>
@@ -451,7 +489,7 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
 
       {loading ? (
         <div className="empty-state" style={{ minHeight: "300px" }}>
-          <RefreshCw size={32} aria-hidden="true" />
+          <RefreshCw size={32} className="sync-spin" aria-hidden="true" />
           <strong>Loading database tables...</strong>
         </div>
       ) : (
@@ -526,6 +564,8 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
         </div>
       )}
 
+      </main>
+
       <AnnotationFormModal
         isOpen={annotationModalOpen}
         form={annotationForm}
@@ -533,10 +573,10 @@ export function ManagementDashboard({ onBack }: ManagementDashboardProps) {
         saving={savingAnnotation}
         onChange={setAnnotationForm}
         onSubmit={handleSaveAnnotationForm}
-        onClose={() => setAnnotationModalOpen(false)}
+        onClose={closeAnnotationModal}
       />
 
-      <HelpDialog open={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <HelpDialog open={isHelpOpen} onClose={closeHelp} />
     </div>
   );
 }

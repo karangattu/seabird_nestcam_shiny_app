@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AnnotationWorkspace } from "./AnnotationWorkspace";
 import { ReviewProgressProvider } from "./ReviewProgress";
+import { isTypingTarget } from "./workspace/types";
 import type { AnnotationRecord } from "@/lib/annotation-data";
 
 import { realtime } from "@/test/realtime";
@@ -172,7 +173,7 @@ describe("AnnotationWorkspace", () => {
     expect(saveBtn).toBeEnabled();
     await user.click(saveBtn);
 
-    expect(within(screen.getByRole("table")).getByText("Quality (malfunction)")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Quality (Malfunction)")).toBeInTheDocument();
     expect(screen.getByRole("button", {name:"Bad Placement"})).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", {name:"Malfunction"})).toHaveAttribute("aria-pressed", "true");
 
@@ -1519,4 +1520,128 @@ describe("compact annotation sidebar", () => {
     await user.selectOptions(target(), "");
     expect(pins().getByRole("button", { name: "NESH · HY · Ground call · Banded" })).toBeVisible();
   });
+});
+
+test("keeps loaded batch reviews when going offline without firing a failing fetch", async () => {
+  localStorage.setItem(
+    "seabird-nestcam-draft-v1",
+    JSON.stringify({
+      cameraLocation: "Point",
+      cameraUnit: "CAM-1",
+      retrievalDate: "2026-11-11",
+      reviewerName: "Reviewer",
+    }),
+  );
+  let annotationGets = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/annotations")) {
+        annotationGets++;
+        return Response.json([
+          {
+            id: "a1",
+            camera_location: "Point",
+            camera_unit: "CAM-1",
+            retrieval_date: "2026-11-11",
+            start_filename: "1.jpg",
+            end_filename: "1.jpg",
+            created_at: "2026-11-11T00:00:00Z",
+          },
+        ]);
+      }
+      return Response.json([]);
+    }),
+  );
+
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+  await user.upload(screen.getByLabelText(/add nest camera images/i), [
+    new File(["a"], "1.jpg", { type: "image/jpeg" }),
+    new File(["b"], "2.jpg", { type: "image/jpeg" }),
+  ]);
+  await screen.findByText("1 reviewed");
+  const getsBeforeOffline = annotationGets;
+
+  act(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    window.dispatchEvent(new Event("offline"));
+  });
+
+  expect(annotationGets).toBe(getsBeforeOffline);
+  expect(screen.queryByText(/Could not verify saved annotations/i)).not.toBeInTheDocument();
+  expect(screen.getByText("1 reviewed")).toBeInTheDocument();
+
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+});
+
+test("rejects non-image uploads without clearing already loaded images", async () => {
+  const user = userEvent.setup();
+  render(<AnnotationWorkspace />);
+  await user.upload(screen.getByLabelText(/add nest camera images/i), [
+    new File(["img"], "kept.jpg", { type: "image/jpeg" }),
+  ]);
+  await screen.findByAltText("kept.jpg");
+
+  const collapsed = screen.getByLabelText("Image source summary");
+  const badFile = new File(["text"], "notes.txt", { type: "text/plain" });
+  fireEvent.drop(collapsed, { dataTransfer: { files: [badFile] } });
+
+  expect(await screen.findByText(/No supported image files found/i)).toBeInTheDocument();
+  expect(screen.getByAltText("kept.jpg")).toBeInTheDocument();
+});
+
+test("uses semantic active classes and aria-pressed in popout viewer and detects cross-realm typing targets", async () => {
+  const user = userEvent.setup();
+  const originalOpen = window.open;
+  const popupDoc = document.implementation.createHTMLDocument("popup");
+  const popupInput = popupDoc.createElement("input");
+  expect(isTypingTarget(popupInput)).toBe(true);
+
+  const popupMock = {
+    document: popupDoc,
+    closed: false,
+    focus: vi.fn(),
+    close: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  } as unknown as Window;
+  window.open = vi.fn().mockReturnValue(popupMock);
+
+  try {
+    render(<AnnotationWorkspace />);
+    await user.upload(screen.getByLabelText(/add nest camera images/i), [
+      new File(["i"], "pop-mark.jpg", { type: "image/jpeg" }),
+    ]);
+    await screen.findByAltText("pop-mark.jpg");
+
+    await user.click(screen.getByRole("button", { name: "Pop out image viewer" }));
+    await screen.findByText("Viewer is popped out");
+
+    const getPopupButton = (label: string) => {
+      const btn = Array.from(popupDoc.body.querySelectorAll("button")).find(
+        (el) => el.textContent?.trim() === label,
+      );
+      expect(btn).toBeDefined();
+      return btn as HTMLButtonElement;
+    };
+
+    const popStart = getPopupButton("Start");
+    act(() => popStart.click());
+    expect(Array.from(popStart.classList)).toEqual(expect.arrayContaining(["active", "start"]));
+    expect(popStart.getAttribute("aria-pressed")).toBe("true");
+
+    const popEnd = getPopupButton("End");
+    act(() => popEnd.click());
+    expect(Array.from(popEnd.classList)).toEqual(expect.arrayContaining(["active", "end"]));
+    expect(popEnd.getAttribute("aria-pressed")).toBe("true");
+
+    const popSingle = getPopupButton("Single");
+    act(() => popSingle.click());
+    expect(Array.from(popSingle.classList)).toEqual(expect.arrayContaining(["active", "single"]));
+    expect(popSingle.getAttribute("aria-pressed")).toBe("true");
+  } finally {
+    window.open = originalOpen;
+  }
 });

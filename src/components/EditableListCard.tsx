@@ -73,7 +73,7 @@ export function EditableListCard({
         )}
       </div>
       <div className="table-wrap" style={{ maxHeight }}>
-        <table className="admin-table" style={{ minWidth: 0 }}>
+        <table className="admin-table">
           <thead>
             <tr>
               <th>{columnHeader}</th>
@@ -91,9 +91,19 @@ export function EditableListCard({
                       <input
                         className="table-inline-input"
                         type="text"
+                        autoFocus
                         value={editValue}
                         aria-label={`Edit ${columnHeader}`}
                         onChange={(e) => setEditValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void submitEdit(item);
+                          } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            setEditingKey(null);
+                          }
+                        }}
                       />
                     ) : (
                       <strong>{item.value}</strong>

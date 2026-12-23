@@ -534,9 +534,82 @@ test("opens and closes the Help dialog from the Management Dashboard topbar", as
   const user = userEvent.setup();
   render(<ManagementDashboard onBack={() => {}} />);
 
+  expect(screen.getByRole("heading", { level: 1, name: "Seabird NestCam" })).toBeInTheDocument();
+
   await user.click(screen.getByRole("button", { name: "Help" }));
   expect(screen.getByRole("heading", { name: "How Seabird NestCam Works" })).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "Close help" }));
   expect(screen.queryByRole("heading", { name: "How Seabird NestCam Works" })).not.toBeInTheDocument();
+});
+
+test("exposes dialog semantics, single-image checkbox, keyboard inline edit, and preserves error alerts across realtime refreshes", async () => {
+  const user = userEvent.setup();
+  const originalFetch = globalThis.fetch;
+  let cameras = [{ id: "cam-1", name: "CAM-1" }];
+  let failAudit = true;
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input, init) => {
+      const urlStr = String(input);
+      if (urlStr.includes("/rest/v1/audit_logs")) {
+        if (failAudit) return Response.json({ message: "Audit fetch failed." }, { status: 500 });
+        return Response.json([
+          {
+            id: "audit-1",
+            table_name: "cameras",
+            action: "CREATE",
+            user_name: "Alice",
+            new_data: { name: "CAM-1" },
+            summary: "Added CAM-1",
+            created_at: "2026-10-05T12:00:00Z",
+          },
+        ]);
+      }
+      if (urlStr.includes("/rest/v1/cameras")) {
+        if (init?.method === "PATCH") {
+          const body = JSON.parse(String(init.body));
+          cameras = [{ id: "cam-1", name: body.name }];
+        }
+        return Response.json(cameras);
+      }
+      return originalFetch(input, init);
+    }),
+  );
+
+  render(<ManagementDashboard onBack={() => {}} />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Audit fetch failed.");
+  cameras = [{ id: "cam-1", name: "CAM-1" }, { id: "cam-2", name: "CAM-2" }];
+  act(() => realtime.emit("cameras"));
+  await screen.findByText("CAM-2");
+  expect(screen.getByRole("alert")).toHaveTextContent("Audit fetch failed.");
+
+  const camerasCard = screen.getByRole("heading", { name: /Active Camera Units/i }).closest(".admin-card") as HTMLElement;
+  await user.click(within(camerasCard).getAllByRole("button", { name: "Edit" })[0]);
+  const editInput = within(camerasCard).getByLabelText("Edit Camera Unit");
+  await user.keyboard("{Escape}");
+  expect(within(camerasCard).queryByLabelText("Edit Camera Unit")).not.toBeInTheDocument();
+
+  await user.click(within(camerasCard).getAllByRole("button", { name: "Edit" })[0]);
+  const editInput2 = within(camerasCard).getByLabelText("Edit Camera Unit");
+  await user.clear(editInput2);
+  await user.type(editInput2, "CAM-10{Enter}");
+  await within(camerasCard).findByText("CAM-10");
+
+  await user.click(screen.getByRole("button", { name: /Annotations Database/i }));
+  await user.click(screen.getByRole("button", { name: "Add Annotation" }));
+  const annoDialog = screen.getByRole("dialog", { name: "Add Annotation" });
+  expect(annoDialog).toHaveAttribute("aria-modal", "true");
+  expect(within(annoDialog).getByRole("checkbox", { name: "Single image observation" })).toBeInTheDocument();
+  await user.click(within(annoDialog).getByRole("button", { name: "Cancel" }));
+
+  failAudit = false;
+  await user.click(screen.getByRole("button", { name: "Refresh" }));
+  await user.click(screen.getByRole("button", { name: /Activity Log/i }));
+  await screen.findByText("Added CAM-1");
+  await user.click(screen.getByRole("button", { name: /^view$/i }));
+  const auditDialog = screen.getByRole("dialog", { name: "Audit Entry Details" });
+  expect(auditDialog).toHaveAttribute("aria-modal", "true");
 });

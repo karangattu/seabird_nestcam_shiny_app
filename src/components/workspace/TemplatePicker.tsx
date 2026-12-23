@@ -52,16 +52,22 @@ export function TemplatePicker({
   const [storageError, setStorageError] = useState(false);
   const [pinPopCount, setPinPopCount] = useState(0);
   const poppingPin = usePulse(pinPopCount, 260);
-  const { names, pinned } = useMemo(() => {
+  const { names, pinned, byLabel, pinnedSet } = useMemo(() => {
     const names = new Map<string, string>();
+    const byLabel = new Map<string, AnnotationTemplate>();
     const pinned: string[] = [];
+    const pinnedSet = new Set<string>();
     for (const template of templates) {
+      byLabel.set(template.label, template);
       names.set(template.label, shortNames ? shortTemplateName(template, targetSpecies) : template.label);
-      if (favorites.has(favoriteKey(template))) pinned.push(template.label);
+      if (favorites.has(favoriteKey(template))) {
+        pinned.push(template.label);
+        pinnedSet.add(template.label);
+      }
     }
-    return { names, pinned };
+    return { names, pinned, byLabel, pinnedSet };
   }, [templates, targetSpecies, shortNames, favorites]);
-  const current = templates.find((template) => template.label === selected);
+  const current = byLabel.get(selected);
   const isPinned = !!current && favorites.has(favoriteKey(current));
   const pinLabel = isPinned ? "Unpin template" : "Pin template";
 
@@ -142,7 +148,7 @@ export function TemplatePicker({
       {showRecent &&
         shortcuts(
           "Recent templates",
-          recent.filter((label) => !showPinned || !pinned.includes(label)),
+          recent.filter((label) => !showPinned || !pinnedSet.has(label)),
         )}
     </>
   );

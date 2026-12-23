@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Download } from "lucide-react";
+import { formatQualityLabel } from "@/lib/annotation-data";
 import { batchKey, coveredNames, type Batch, type Marker } from "@/lib/review";
 import { subscribeToDatabaseChanges } from "@/lib/realtime";
 import { ProgressNotice, readPages, useReviewProgress, type Decision, type Inventory } from "../ReviewProgress";
@@ -90,20 +91,21 @@ function download(rows: Coverage[]) {
 }
 
 function Counts({ title, values }: { title: string; values: string[] }) {
-  const counts = new Map<string, number>();
-  for (const name of values) if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const entries = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const name of values) if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [values]);
   return (
     <section>
       <h3>{title}</h3>
-      {!counts.size && <p>No records</p>}
-      {[...counts.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .map(([name, n]) => (
-          <div className="progress-count" key={name}>
-            <span>{name.replaceAll("_", " ")}</span>
-            <strong>{n}</strong>
-          </div>
-        ))}
+      {!entries.length && <p>No records</p>}
+      {entries.map(([name, n]) => (
+        <div className="progress-count" key={name}>
+          <span>{name.replaceAll("_", " ")}</span>
+          <strong>{n}</strong>
+        </div>
+      ))}
     </section>
   );
 }
@@ -150,25 +152,37 @@ export function ProgressTab() {
     () => summarize(progress?.inventories ?? [], rows, progress?.decisions ?? []),
     [progress?.inventories, rows, progress?.decisions],
   );
-  const matches = (row: Batch) =>
-    (!date || row.retrieval_date === date) &&
-    (row.camera_unit + " " + row.camera_location).toLowerCase().includes(filter.trim().toLowerCase());
-  const filtered = coverage.filter(matches);
-  const observations = rows.filter(matches);
-  const decisions = progress?.decisions.filter(matches) ?? [];
-  const flags = new Set(progress?.flags.map((flag) => flag.id));
-  const flagged = observations.filter((row) => flags.has(row.id));
+  const { filtered, observations, decisions, flagged, reviewerValues, speciesValues, qualityValues } = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    const matches = (row: Batch) =>
+      (!date || row.retrieval_date === date) &&
+      (!q || (row.camera_unit + " " + row.camera_location).toLowerCase().includes(q));
+    const filteredRows = coverage.filter(matches);
+    const obsRows = rows.filter(matches);
+    const decisionRows = progress?.decisions.filter(matches) ?? [];
+    const flagIds = new Set(progress?.flags.map((flag) => flag.id));
+    return {
+      filtered: filteredRows,
+      observations: obsRows,
+      decisions: decisionRows,
+      flagged: obsRows.filter((row) => flagIds.has(row.id)),
+      reviewerValues: [...obsRows, ...decisionRows].map((row) => row.reviewer_name),
+      speciesValues: obsRows.filter((row) => !isEmpty(row)).map((row) => row.species),
+      qualityValues: obsRows.map((row) => row.quality ?? ""),
+    };
+  }, [coverage, date, filter, progress?.decisions, progress?.flags, rows]);
 
   return (
     <section className="admin-card progress-panel" aria-label="Review progress">
       <div className="section-heading">
         <h2>Review progress</h2>
         <button
+          type="button"
           className="button button-secondary"
           disabled={!filtered.length || error}
           onClick={() => download(filtered)}
         >
-          <Download size={16} /> Export progress CSV
+          <Download size={16} aria-hidden="true" /> Export progress CSV
         </button>
       </div>
       <ProgressNotice />
@@ -182,6 +196,7 @@ export function ProgressTab() {
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <button
+          type="button"
           className="button"
           onClick={() => {
             setDate("");
@@ -194,7 +209,7 @@ export function ProgressTab() {
       {loading || progress?.loading ? (
         <p>Loading review data…</p>
       ) : error ? (
-        <p role="alert">Could not load observations. Check the connection and refresh.</p>
+        <p className="inline-error" role="alert">Could not load observations. Check the connection and refresh.</p>
       ) : (
         <>
           <div className="table-wrap">
@@ -253,12 +268,9 @@ export function ProgressTab() {
             totals.
           </p>
           <div className="progress-breakdown">
-            <Counts
-              title="Review actions by reviewer"
-              values={[...observations, ...decisions].map((row) => row.reviewer_name)}
-            />
-            <Counts title="Observations by species" values={observations.filter(row => !isEmpty(row)).map((row) => row.species)} />
-            <Counts title="Quality flags" values={observations.map((row) => row.quality ?? "")} />
+            <Counts title="Review actions by reviewer" values={reviewerValues} />
+            <Counts title="Observations by species" values={speciesValues} />
+            <Counts title="Quality flags" values={qualityValues} />
           </div>
           <h3>Second opinions ({flagged.length})</h3>
           {!flagged.length && <p>Flag a synced row in Saved annotations to request a second opinion.</p>}
@@ -266,9 +278,10 @@ export function ProgressTab() {
             <div className="progress-count" key={row.id}>
               <span className="ident">
                 {row.camera_unit} · {row.retrieval_date} · {row.start_filename} – {row.end_filename} · {row.species}{" "}
-                {row.behavior} {row.quality} · {row.reviewer_name}
+                {row.behavior} {row.quality ? formatQualityLabel(row.quality) : ""} · {row.reviewer_name}
               </span>
               <button
+                type="button"
                 className="button"
                 onClick={() =>
                   progress?.change({

@@ -46,7 +46,7 @@ export function FrameJump({
       <button className="button" type="submit">
         Go
       </button>
-      {miss && <small role="alert">No match in loaded frames.</small>}
+      {miss && <small className="inline-error" role="alert">No match in loaded frames.</small>}
     </form>
   );
 }

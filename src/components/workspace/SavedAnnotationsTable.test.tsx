@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ReviewProgressProvider } from "../ReviewProgress";
 import { SavedAnnotationsTable } from "./SavedAnnotationsTable";
 import type { SessionAnnotation } from "./types";
 
@@ -123,4 +124,42 @@ test("ticks the sync count badge when pending count changes and confirms CSV exp
     vi.advanceTimersByTime(650);
   });
   expect(exportBtn()).not.toHaveClass("action-confirmed");
+});
+
+test("formats quality labels and reflects second-opinion flag state", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/review_flags")) {
+        return Response.json([{ id: "row-flagged", reviewer_name: "REV" }]);
+      }
+      return Response.json([]);
+    }),
+  );
+
+  const row: SessionAnnotation = {
+    ...sampleRow("row-flagged"),
+    Quality: "good_placement",
+    syncState: "synced",
+    hasSynced: true,
+  };
+
+  render(
+    <ReviewProgressProvider>
+      <SavedAnnotationsTable
+        {...baseProps}
+        annotations={[row]}
+        visibleAnnotations={[row]}
+        onDeleteAnnotation={vi.fn()}
+      />
+    </ReviewProgressProvider>,
+  );
+
+  expect(screen.getByText("Seabird (Good Placement)")).toBeInTheDocument();
+  const flagBtn = screen.getByRole("button", { name: "Request second opinion" });
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(flagBtn).toHaveAttribute("aria-pressed", "true");
 });

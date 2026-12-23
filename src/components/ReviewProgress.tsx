@@ -176,7 +176,7 @@ export function ProgressNotice() {
   return (
     <div id="progress-status" className="progress-notice" role="status">
       {state.error} {state.pending > 0 && <span>{state.pending} progress change(s) pending</span>}
-      <button className="button" onClick={state.retry}>
+      <button type="button" className="button" onClick={state.retry}>
         Retry progress
       </button>
     </div>

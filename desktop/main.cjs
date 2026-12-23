@@ -642,22 +642,49 @@ function showStatusPage(title, message, { details = "", logPath = "", canRetry =
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)}</title>
     <style>
-      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f4f7f6; color: #172326; }
+      :root {
+        color-scheme: light dark;
+        --surface-soft: #f4f7f6;
+        --surface: #fff;
+        --surface-strong: #e9f0ed;
+        --ink: #172326;
+        --muted: #5f6f73;
+        --line: #d9e2df;
+        --sea: #1f6f78;
+        --btn-primary-bg: #1f6f78;
+        --btn-primary-hover: #15545c;
+        --shadow: 0 8px 28px rgba(23, 35, 38, 0.08);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --surface-soft: #0c1316;
+          --surface: #141f22;
+          --surface-strong: #1c2b30;
+          --ink: #e6eff1;
+          --muted: #9cb0b5;
+          --line: #28383d;
+          --sea: #3ba3ae;
+          --btn-primary-bg: #1d7580;
+          --btn-primary-hover: #155b63;
+          --shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+        }
+      }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--surface-soft); color: var(--ink); }
       main { min-height: 100vh; display: grid; place-items: center; padding: 32px; box-sizing: border-box; }
-      section { max-width: 560px; background: white; border: 1px solid #d9e2df; border-radius: 8px; padding: 28px; box-shadow: 0 8px 28px rgba(23, 35, 38, 0.08); }
-      .spinner { width: 28px; height: 28px; border: 3px solid #d9e2df; border-top-color: #1f6f78; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
+      section { max-width: 560px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 28px; box-shadow: var(--shadow); }
+      .spinner { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--sea); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
       @keyframes spin { to { transform: rotate(360deg); } }
       h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.2; }
       p { margin: 0; font-size: 15px; line-height: 1.5; }
-      .log-path { margin-top: 14px; color: #5f6f73; }
+      .log-path { margin-top: 14px; color: var(--muted); }
       code { word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-      pre { margin: 18px 0 0; max-height: 320px; overflow: auto; white-space: pre-wrap; border: 1px solid #d9e2df; border-radius: 6px; background: #f4f7f6; padding: 12px; color: #172326; font-size: 12px; line-height: 1.45; }
+      pre { margin: 18px 0 0; max-height: 320px; overflow: auto; white-space: pre-wrap; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-soft); padding: 12px; color: var(--ink); font-size: 12px; line-height: 1.45; }
       .actions { margin-top: 20px; display: flex; gap: 12px; }
-      .btn { display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: 500; border-radius: 6px; text-decoration: none; cursor: pointer; text-align: center; }
-      .btn-primary { background: #1f6f78; color: white; border: 1px solid #1f6f78; }
-      .btn-primary:hover { background: #15545c; }
-      .btn-secondary { background: #fff; color: #172326; border: 1px solid #d9e2df; }
-      .btn-secondary:hover { background: #e9f0ed; }
+      .btn { display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: 600; border-radius: 6px; text-decoration: none; cursor: pointer; text-align: center; }
+      .btn-primary { background: var(--btn-primary-bg); color: #fff; border: 1px solid var(--btn-primary-bg); }
+      .btn-primary:hover { background: var(--btn-primary-hover); border-color: var(--btn-primary-hover); }
+      .btn-secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+      .btn-secondary:hover { background: var(--surface-strong); }
     </style>
   </head>
   <body>
@@ -770,8 +797,8 @@ async function openLogsFolder() {
 }
 
 function escapeHtml(value) {
-  return value.replace(/[&<>"]/g, (character) => {
-    const replacements = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+  return String(value).replace(/[&<>"']/g, (character) => {
+    const replacements = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
     return replacements[character];
   });
 }

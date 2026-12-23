@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Check, TriangleAlert, Undo2 } from "lucide-react";
 import {
   formatCategoryLabel,
@@ -23,7 +23,15 @@ const ZoneSelect = memo(function ZoneSelect({
   onZoneChange,
 }: Pick<AnnotationFormProps, "zone" | "onZoneChange">) {
   const [open, setOpen] = useState(false);
-  const options = open ? ["UTC", ...Intl.supportedValuesOf("timeZone")] : [zone];
+  const options = open
+    ? Array.from(
+        new Set([
+          "UTC",
+          zone,
+          ...(typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : []),
+        ]),
+      )
+    : [zone];
   return (
     <label>
       Camera timezone
@@ -128,6 +136,7 @@ export function AnnotationForm({
   const templateApplied = usePulse(templateApplyCount, 420);
   const defaultsSaved = usePulse(defaultsSavedCount, 850);
   const showSaved = usePulse(saveCount, 1000);
+  const missingFieldSet = useMemo(() => new Set(missingFields), [missingFields]);
 
   useEffect(() => () => {
     if (nudgeTimerRef.current !== null) clearTimeout(nudgeTimerRef.current);
@@ -208,7 +217,7 @@ export function AnnotationForm({
             Camera Location
             <select
               className="ident"
-              aria-invalid={missingFields.includes("Camera Location")}
+              aria-invalid={missingFieldSet.has("Camera Location")}
               value={draft.cameraLocation}
               onChange={(event) => onUpdateDraft({ cameraLocation: event.currentTarget.value })}
             >
@@ -224,7 +233,7 @@ export function AnnotationForm({
             Camera Unit
             <select
               className="ident"
-              aria-invalid={missingFields.includes("Camera Unit")}
+              aria-invalid={missingFieldSet.has("Camera Unit")}
               value={draft.cameraUnit}
               onChange={(event) => onUpdateDraft({ cameraUnit: event.currentTarget.value })}
             >
@@ -242,7 +251,7 @@ export function AnnotationForm({
           Retrieval date
           <input
             type="date"
-            aria-invalid={missingFields.includes("Retrieval Date")}
+            aria-invalid={missingFieldSet.has("Retrieval Date")}
             value={draft.retrievalDate}
             onChange={(event) => onUpdateDraft({ retrievalDate: event.currentTarget.value })}
           />
@@ -253,7 +262,7 @@ export function AnnotationForm({
           Reviewer
           <input
             list="reviewer-options"
-            aria-invalid={missingFields.includes("Reviewer Name")}
+            aria-invalid={missingFieldSet.has("Reviewer Name")}
             value={draft.reviewerName}
             onChange={(event) => onUpdateDraft({ reviewerName: event.currentTarget.value })}
             placeholder="Name"
@@ -358,6 +367,7 @@ export function AnnotationForm({
                 <button
                   key={category}
                   className={draft.category === category ? "selected" : ""}
+                  aria-pressed={draft.category === category}
                   type="button"
                   onClick={() => onCategoryChange(category)}
                 >
@@ -373,13 +383,13 @@ export function AnnotationForm({
               <select
                 className={templateApplied ? "field-applied" : undefined}
                 disabled={draft.category === "empty"}
-                aria-invalid={missingFields.includes("Species")}
+                aria-invalid={missingFieldSet.has("Species")}
                 value={draft.species}
                 onChange={(event) => onUpdateDraft({ species: event.currentTarget.value })}
               >
                 <option value="">Select</option>
                 {draft.category === "empty" && !speciesChoices.length && (
-                  <option aria-invalid={missingFields.includes("Species")} value={draft.species}>
+                  <option aria-invalid={missingFieldSet.has("Species")} value={draft.species}>
                     Empty
                   </option>
                 )}
@@ -429,7 +439,7 @@ export function AnnotationForm({
             Behavior
             <select
               className={templateApplied ? "field-applied" : undefined}
-              aria-invalid={missingFields.includes("Behavior")}
+              aria-invalid={missingFieldSet.has("Behavior")}
               value={draft.behavior}
               onChange={(event) => onUpdateDraft({ behavior: event.currentTarget.value })}
             >

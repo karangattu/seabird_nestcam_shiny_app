@@ -125,5 +125,5 @@ export function downloadAnnotationsCsv(rowsToExport: DbAnnotation[], filenamePre
   downloadLink.href = objectUrl;
   downloadLink.download = `${filenamePrefix}-${new Date().toISOString().slice(0, 10)}.csv`;
   downloadLink.click();
-  URL.revokeObjectURL(objectUrl);
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { DynamicChoices } from "@/lib/annotation-data";
 import type { AnnotationFormState } from "./types";
 
@@ -24,16 +24,21 @@ export function AnnotationFormModal({
   onSubmit,
   onClose,
 }: AnnotationFormModalProps) {
+  const modalRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!isOpen) return;
+    modalRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const availableCategories = useMemo(() => {
     const cats = new Set<string>();
@@ -47,9 +52,18 @@ export function AnnotationFormModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "680px", width: "95%" }}>
+      <div
+        ref={modalRef}
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="annotation-modal-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: "680px", width: "95%" }}
+      >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-          <h3 style={{ margin: 0 }}>{form.id ? "Edit Annotation" : "Add Annotation"}</h3>
+          <h3 id="annotation-modal-title" style={{ margin: 0 }}>{form.id ? "Edit Annotation" : "Add Annotation"}</h3>
           <button
             className="icon-button"
             onClick={onClose}
@@ -241,6 +255,14 @@ export function AnnotationFormModal({
               />
             </label>
           </div>
+          <label className="modal-checkbox">
+            <input
+              type="checkbox"
+              checked={form.is_single_image === "true"}
+              onChange={(e) => onChange((f) => ({ ...f, is_single_image: e.target.checked ? "true" : "false" }))}
+            />
+            Single image observation
+          </label>
           <label>
             Notes
             <textarea

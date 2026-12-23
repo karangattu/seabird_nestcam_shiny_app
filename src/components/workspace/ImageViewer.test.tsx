@@ -56,3 +56,42 @@ test("animates adjustments popover opening and applies smooth zoom only after bu
   });
   expect(img()).not.toHaveClass("viewer-image--smooth-zoom");
 });
+
+test("exposes aria-pressed on mark buttons, aligns fullscreen close styling, and ignores shortcuts while a modal dialog is open", () => {
+  const onPlayingChange = vi.fn();
+  const second = { id: "2", name: "frame-2.jpg", url: "blob:2" } as LocalImage;
+  const { rerender } = render(
+    <>
+      <ImageViewer
+        {...baseProps}
+        images={[image, second]}
+        markedStartIndex={0}
+        onPlayingChange={onPlayingChange}
+      />
+      <dialog open data-testid="other-modal">
+        <p>Modal content</p>
+      </dialog>
+    </>,
+  );
+
+  expect(screen.getByRole("button", { name: "Start" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "End" })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: "Single" })).toHaveAttribute("aria-pressed", "false");
+
+  fireEvent.keyDown(window, { key: " " });
+  expect(onPlayingChange).not.toHaveBeenCalled();
+
+  rerender(
+    <ImageViewer
+      {...baseProps}
+      images={[image, second]}
+      markedStartIndex={0}
+      onPlayingChange={onPlayingChange}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Expand image" }));
+  const closeBtn = screen.getByRole("button", { name: "Close" });
+  expect(closeBtn).toHaveClass("button", "viewer-control-btn");
+  expect(screen.getByRole("button", { name: "Reset zoom in fullscreen" })).toBeInTheDocument();
+});

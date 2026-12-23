@@ -128,13 +128,13 @@ export function BulkEmptyDialog({
           <span className="eyebrow">Bulk Action</span>
           <h2 id="bulk-empty-dialog-title">Bulk-tag unreviewed photos as Empty</h2>
         </div>
-        <button className="icon-button" type="button" onClick={onClose} aria-label="Close bulk tag dialog">
+        <button className="icon-button" type="button" disabled={saving} onClick={onClose} aria-label="Close bulk tag dialog">
           <X size={20} aria-hidden="true" />
         </button>
       </div>
 
       <div className="help-dialog-body">
-        <label>
+        <label className="bulk-empty-checkbox">
           <input type="checkbox" checked={readExif} disabled={saving}
             onChange={event => setReadExif(event.currentTarget.checked)} /> Use camera timestamps (EXIF)
         </label>
@@ -233,8 +233,8 @@ export function BulkEmptyDialog({
       </div>
 
       <div className="help-dialog-footer bulk-empty-footer">
-        {error && <span role="alert">{error}</span>}
-        <button className="button" type="button" autoFocus onClick={onClose}>
+        {error && <span className="inline-error bulk-empty-error" role="alert">{error}</span>}
+        <button className="button" type="button" autoFocus disabled={saving} onClick={onClose}>
           Cancel
         </button>
         <button

@@ -63,6 +63,7 @@ export function SpeciesBehaviorsTab({
   const [bandedDraft, setBandedDraft] = useState<BandedItem>({ banded: "", notes: "" });
 
   const [newQualityValue, setNewQualityValue] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const filteredSpecies = useMemo(() => {
     const q = speciesSearch.trim().toLowerCase();
@@ -78,11 +79,13 @@ export function SpeciesBehaviorsTab({
 
   async function handleAddSpecies(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const species_code = newSpeciesCode.trim().toUpperCase();
     const common_name = newSpeciesCommon.trim();
     const scientific_name = newSpeciesScientific.trim();
     const category = newSpeciesCategory.trim();
     if (!species_code || !common_name || !category) return;
+    setSaving(true);
     try {
       onClearError();
       const payload = { species_code, common_name, scientific_name, category };
@@ -102,10 +105,13 @@ export function SpeciesBehaviorsTab({
       onRefreshTables(["species", "audit_logs"]);
     } catch (err) {
       onError(err, "Error adding species.");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleSaveSpeciesEdit(original: SpeciesItem) {
+    if (saving) return;
     const payload = {
       species_code: speciesDraft.species_code.trim().toUpperCase(),
       common_name: speciesDraft.common_name.trim(),
@@ -113,6 +119,7 @@ export function SpeciesBehaviorsTab({
       category: speciesDraft.category.trim(),
     };
     if (!payload.species_code || !payload.common_name || !payload.category) return;
+    setSaving(true);
     try {
       onClearError();
       const query = supabase.from("species").update(payload);
@@ -134,6 +141,8 @@ export function SpeciesBehaviorsTab({
       onRefreshTables(["species", "audit_logs"]);
     } catch (err) {
       onError(err, "Error updating species.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -163,8 +172,10 @@ export function SpeciesBehaviorsTab({
 
   async function handleAddBehavior(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const name = newBehaviorName.trim();
     if (!name) return;
+    setSaving(true);
     try {
       onClearError();
       const { error } = await supabase.from("behaviors").insert({ name });
@@ -181,14 +192,18 @@ export function SpeciesBehaviorsTab({
       onRefreshTables(["behaviors", "audit_logs"]);
     } catch (err) {
       onError(err, "Error adding behavior.");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleAddAge(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const age = newAgeLabel.trim();
     const code = newAgeCode.trim().toUpperCase();
     if (!age || !code) return;
+    setSaving(true);
     try {
       onClearError();
       const payload = { age, code };
@@ -207,12 +222,16 @@ export function SpeciesBehaviorsTab({
       onRefreshTables(["age", "audit_logs"]);
     } catch (err) {
       onError(err, "Error adding age.");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleSaveAgeEdit(original: AgeItem) {
+    if (saving) return;
     const payload = { age: ageDraft.age.trim(), code: ageDraft.code.trim().toUpperCase() };
     if (!payload.age || !payload.code) return;
+    setSaving(true);
     try {
       onClearError();
       const query = supabase.from("age").update(payload);
@@ -232,6 +251,8 @@ export function SpeciesBehaviorsTab({
       onRefreshTables(["age", "audit_logs"]);
     } catch (err) {
       onError(err, "Error updating age.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -259,9 +280,11 @@ export function SpeciesBehaviorsTab({
 
   async function handleAddBanded(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const banded = newBandedValue.trim();
     const notes = newBandedNotes.trim();
     if (!banded) return;
+    setSaving(true);
     try {
       onClearError();
       const payload = { banded, notes: notes || null };
@@ -280,12 +303,16 @@ export function SpeciesBehaviorsTab({
       onRefreshTables(["banded", "audit_logs"]);
     } catch (err) {
       onError(err, "Error adding banded option.");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleSaveBandedEdit(original: BandedItem) {
+    if (saving) return;
     const payload = { banded: bandedDraft.banded.trim(), notes: bandedDraft.notes.trim() || null };
     if (!payload.banded) return;
+    setSaving(true);
     try {
       onClearError();
       const query = supabase.from("banded").update(payload);
@@ -305,6 +332,8 @@ export function SpeciesBehaviorsTab({
       onRefreshTables(["banded", "audit_logs"]);
     } catch (err) {
       onError(err, "Error updating banded option.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -332,8 +361,10 @@ export function SpeciesBehaviorsTab({
 
   async function handleAddQuality(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const quality = newQualityValue.trim();
     if (!quality) return;
+    setSaving(true);
     try {
       onClearError();
       const { error } = await supabase.from("quality").insert({ quality });
@@ -350,6 +381,18 @@ export function SpeciesBehaviorsTab({
       onRefreshTables(["quality", "audit_logs"]);
     } catch (err) {
       onError(err, "Error adding quality flag.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleInlineKeyDown(event: React.KeyboardEvent, onSave: () => void, onCancel: () => void) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      onSave();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      onCancel();
     }
   }
 
@@ -391,6 +434,7 @@ export function SpeciesBehaviorsTab({
                             aria-label="Edit species code"
                             value={speciesDraft.species_code}
                             onChange={(e) => setSpeciesDraft((d) => ({ ...d, species_code: e.target.value }))}
+                            onKeyDown={(e) => handleInlineKeyDown(e, () => void handleSaveSpeciesEdit(spec), () => setEditingSpeciesKey(null))}
                           />
                         ) : (
                           <strong>{spec.species_code}</strong>
@@ -403,6 +447,7 @@ export function SpeciesBehaviorsTab({
                             aria-label="Edit common name"
                             value={speciesDraft.common_name}
                             onChange={(e) => setSpeciesDraft((d) => ({ ...d, common_name: e.target.value }))}
+                            onKeyDown={(e) => handleInlineKeyDown(e, () => void handleSaveSpeciesEdit(spec), () => setEditingSpeciesKey(null))}
                           />
                         ) : (
                           spec.common_name
@@ -415,6 +460,7 @@ export function SpeciesBehaviorsTab({
                             aria-label="Edit scientific name"
                             value={speciesDraft.scientific_name}
                             onChange={(e) => setSpeciesDraft((d) => ({ ...d, scientific_name: e.target.value }))}
+                            onKeyDown={(e) => handleInlineKeyDown(e, () => void handleSaveSpeciesEdit(spec), () => setEditingSpeciesKey(null))}
                           />
                         ) : (
                           spec.scientific_name || "—"
@@ -428,6 +474,7 @@ export function SpeciesBehaviorsTab({
                             aria-label="Edit species category"
                             value={speciesDraft.category}
                             onChange={(e) => setSpeciesDraft((d) => ({ ...d, category: e.target.value }))}
+                            onKeyDown={(e) => handleInlineKeyDown(e, () => void handleSaveSpeciesEdit(spec), () => setEditingSpeciesKey(null))}
                           />
                         ) : (
                           <span className={`pill-badge ${categoryBadgeClass(spec.category)}`}>
@@ -439,10 +486,10 @@ export function SpeciesBehaviorsTab({
                         <div className="row-action-links">
                           {isEditing ? (
                             <>
-                              <button type="button" className="edit-text-button" onClick={() => void handleSaveSpeciesEdit(spec)}>
+                              <button type="button" className="edit-text-button" disabled={saving} onClick={() => void handleSaveSpeciesEdit(spec)}>
                                 Save
                               </button>
-                              <button type="button" className="danger-text-button" onClick={() => setEditingSpeciesKey(null)}>
+                              <button type="button" className="danger-text-button" disabled={saving} onClick={() => setEditingSpeciesKey(null)}>
                                 Cancel
                               </button>
                             </>
@@ -511,6 +558,7 @@ export function SpeciesBehaviorsTab({
                             aria-label="Edit age code"
                             value={ageDraft.code}
                             onChange={(e) => setAgeDraft((d) => ({ ...d, code: e.target.value }))}
+                            onKeyDown={(e) => handleInlineKeyDown(e, () => void handleSaveAgeEdit(item), () => setEditingAgeKey(null))}
                           />
                         ) : (
                           <strong>{item.code}</strong>
@@ -523,6 +571,7 @@ export function SpeciesBehaviorsTab({
                             aria-label="Edit age label"
                             value={ageDraft.age}
                             onChange={(e) => setAgeDraft((d) => ({ ...d, age: e.target.value }))}
+                            onKeyDown={(e) => handleInlineKeyDown(e, () => void handleSaveAgeEdit(item), () => setEditingAgeKey(null))}
                           />
                         ) : (
                           item.age
@@ -532,10 +581,10 @@ export function SpeciesBehaviorsTab({
                         <div className="row-action-links">
                           {isEditing ? (
                             <>
-                              <button type="button" className="edit-text-button" onClick={() => void handleSaveAgeEdit(item)}>
+                              <button type="button" className="edit-text-button" disabled={saving} onClick={() => void handleSaveAgeEdit(item)}>
                                 Save
                               </button>
-                              <button type="button" className="danger-text-button" onClick={() => setEditingAgeKey(null)}>
+                              <button type="button" className="danger-text-button" disabled={saving} onClick={() => setEditingAgeKey(null)}>
                                 Cancel
                               </button>
                             </>
@@ -595,6 +644,7 @@ export function SpeciesBehaviorsTab({
                             aria-label="Edit banded value"
                             value={bandedDraft.banded}
                             onChange={(e) => setBandedDraft((d) => ({ ...d, banded: e.target.value }))}
+                            onKeyDown={(e) => handleInlineKeyDown(e, () => void handleSaveBandedEdit(item), () => setEditingBandedKey(null))}
                           />
                         ) : (
                           <strong>{item.banded}</strong>
@@ -607,6 +657,7 @@ export function SpeciesBehaviorsTab({
                             aria-label="Edit banded notes"
                             value={bandedDraft.notes}
                             onChange={(e) => setBandedDraft((d) => ({ ...d, notes: e.target.value }))}
+                            onKeyDown={(e) => handleInlineKeyDown(e, () => void handleSaveBandedEdit(item), () => setEditingBandedKey(null))}
                           />
                         ) : (
                           item.notes || "—"
@@ -616,10 +667,10 @@ export function SpeciesBehaviorsTab({
                         <div className="row-action-links">
                           {isEditing ? (
                             <>
-                              <button type="button" className="edit-text-button" onClick={() => void handleSaveBandedEdit(item)}>
+                              <button type="button" className="edit-text-button" disabled={saving} onClick={() => void handleSaveBandedEdit(item)}>
                                 Save
                               </button>
-                              <button type="button" className="danger-text-button" onClick={() => setEditingBandedKey(null)}>
+                              <button type="button" className="danger-text-button" disabled={saving} onClick={() => setEditingBandedKey(null)}>
                                 Cancel
                               </button>
                             </>
@@ -714,7 +765,7 @@ export function SpeciesBehaviorsTab({
                 ))}
               </datalist>
             </label>
-            <button type="submit" className="button button-primary">
+            <button type="submit" className="button button-primary" disabled={saving}>
               Add Species
             </button>
           </form>
@@ -733,7 +784,7 @@ export function SpeciesBehaviorsTab({
                 required
               />
             </label>
-            <button type="submit" className="button button-primary">
+            <button type="submit" className="button button-primary" disabled={saving}>
               Add Behavior
             </button>
           </form>
@@ -762,7 +813,7 @@ export function SpeciesBehaviorsTab({
                 required
               />
             </label>
-            <button type="submit" className="button button-primary">
+            <button type="submit" className="button button-primary" disabled={saving}>
               Add Age Code
             </button>
           </form>
@@ -790,7 +841,7 @@ export function SpeciesBehaviorsTab({
                 onChange={(e) => setNewBandedNotes(e.target.value)}
               />
             </label>
-            <button type="submit" className="button button-primary">
+            <button type="submit" className="button button-primary" disabled={saving}>
               Add Banded Option
             </button>
           </form>
@@ -809,7 +860,7 @@ export function SpeciesBehaviorsTab({
                 required
               />
             </label>
-            <button type="submit" className="button button-primary">
+            <button type="submit" className="button button-primary" disabled={saving}>
               Add Quality Flag
             </button>
           </form>
