@@ -8,6 +8,20 @@ export type ReleaseNote = {
 // so add an entry here in the same change that bumps the version in package.json.
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.5.8",
+    date: "2026-12-23",
+    highlights: [
+      {
+        title: "Consistent dark mode and visual polish",
+        body: "Aligned dark-mode palettes across the offline page, desktop settings and status screens, and user guide, matched pop-out viewer mark button colors to the main viewer, and refined keyboard focus indicators, error colors, and table layouts.",
+      },
+      {
+        title: "Viewer, offline, and dashboard reliability fixes",
+        body: "Preserved loaded review status when going offline, prevented non-image drops from clearing active images, isolated viewer shortcuts while modal dialogs are open, fixed desktop manual update error alerts, and improved dashboard modal accessibility and keyboard editing.",
+      },
+    ],
+  },
+  {
     version: "0.5.7",
     date: "2026-12-22",
     highlights: [
