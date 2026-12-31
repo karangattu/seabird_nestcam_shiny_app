@@ -233,7 +233,7 @@ export function DropdownsTab({
                   required
                 />
               </label>
-              <button type="submit" className="button button-primary">
+              <button type="submit" className="button button-secondary">
                 Add Camera Unit
               </button>
             </form>
@@ -252,7 +252,7 @@ export function DropdownsTab({
                   required
                 />
               </label>
-              <button type="submit" className="button button-primary">
+              <button type="submit" className="button button-secondary">
                 Add Camera Location
               </button>
             </form>
@@ -271,7 +271,7 @@ export function DropdownsTab({
                   required
                 />
               </label>
-              <button type="submit" className="button button-primary">
+              <button type="submit" className="button button-secondary">
                 Add Member
               </button>
             </form>

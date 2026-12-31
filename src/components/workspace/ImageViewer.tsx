@@ -19,7 +19,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePulse } from "@/lib/use-pulse";
 import { readPreference } from "./session";
-import { AppLogo } from "@/components/AppLogo";
 import { GlidingSeabird } from "./GlidingSeabird";
 import { PopoutViewerWindow } from "./PopoutViewerWindow";
 import { compactFileName, isTypingTarget, type ImageAdjustments, type ImportProgress, type LocalImage } from "./types";
@@ -352,7 +351,7 @@ export function ImageViewer({
 
   return (
     <>
-      <div className="viewer-panel">
+      <div className="viewer-panel" hidden={!images.length}>
         <div className="viewer-toolbar">
           <button
             className="icon-button"
@@ -434,23 +433,7 @@ export function ImageViewer({
               </div>
               {celebrate && <GlidingSeabird />}
             </>
-          ) : importProgress ? (
-            <div className="empty-state" role="status">
-              <progress aria-label={importProgress.label} className="loading-spinner" />
-              <strong>{importProgress.label}</strong>
-              <span>
-                {importProgress.total > 0
-                  ? `${importProgress.loaded.toLocaleString()} of ${importProgress.total.toLocaleString()} images`
-                  : "Contacting Synology NAS…"}
-              </span>
-            </div>
-          ) : (
-            <div className="empty-state">
-              <AppLogo size={160} />
-              <strong>Ready for review</strong>
-              <span>Local files stay in the browser until synced.</span>
-            </div>
-          )}
+          ) : null}
         </div>
 
         {popoutBlocked && (

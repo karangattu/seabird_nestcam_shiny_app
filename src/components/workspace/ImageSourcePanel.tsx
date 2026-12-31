@@ -1,5 +1,6 @@
 "use client";
 
+import { AppLogo } from "@/components/AppLogo";
 import { Camera, ChevronDown, ChevronUp, Server } from "lucide-react";
 import { useState } from "react";
 import { NasFolderPicker } from "@/components/NasFolderPicker";
@@ -89,7 +90,13 @@ export function ImageSourcePanel({
   }
 
   return (
-    <div>
+    <div className={imageCount ? "source-options" : "source-options source-start"}>
+      {!imageCount && (
+        <div className="source-intro">
+          <AppLogo size={100} />
+          <h2>Start a review</h2>
+        </div>
+      )}
       {imageCount > 0 && (
         <div className="source-expanded-header">
           <span>Image source ({sourceLabel})</span>
@@ -135,7 +142,7 @@ export function ImageSourcePanel({
             ? `${importProgress.loaded.toLocaleString()} / ${importProgress.total.toLocaleString()} files`
             : imageCount
               ? `${imageCount} files loaded`
-              : "JPG, PNG, or WebP"}
+              : "Drop or select JPG, PNG, or WebP"}
         </span>
       </label>
 
@@ -167,16 +174,14 @@ export function ImageSourcePanel({
           />
         </label>
         <button
-          className="button button-ghost"
+          className="button button-primary"
           type="button"
           onClick={onLoadSynologyImages}
           disabled={isLoadingSynology}
         >
           {isLoadingSynology ? (
             <progress aria-label="Loading NAS images" className="loading-spinner loading-spinner--sm" />
-          ) : (
-            <Server size={20} aria-hidden="true" />
-          )}
+          ) : null}
           {isLoadingSynology ? "Loading…" : "Load NAS images"}
         </button>
         <div className="nas-folder-source">
