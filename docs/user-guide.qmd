@@ -534,6 +534,12 @@ Select "Undo bulk empty" to remove the last bulk batch from the current session.
 
 An inventory lets the Progress tab measure coverage against the full retrieval.
 An inventory is the confirmed list of filenames for one camera and one retrieval date.
+
+![The Set inventory button in the loaded workspace.](guide-images/22-set-inventory.jpg){#fig-inventory fig-alt="Workspace top controls with the Set inventory button outlined"}
+
+In @fig-inventory the number marks the Set inventory button.
+The button is enabled after you load the complete folder and complete the Session fields.
+
 Select "Set inventory" only when the entire retrieval loads in the app.
 Confirmation replaces the ordered filename list for that camera and date.
 Photos and folder paths stay out of the shared inventory list.
@@ -546,6 +552,10 @@ Use these options to return to the last frame without reviewing it twice.
 
 ### Resume from the previous session card
 
+![The previous session card with the Resume review button.](guide-images/23-resume-session.jpg){#fig-resume-card fig-alt="Previous session card with the Resume review button outlined"}
+
+In @fig-resume-card the number marks the Resume review button.
+
 1. Return from Manage App to the workspace to keep your place in the same browser session.
 2. After you reopen the app, select "Resume review" on the previous session card.
 3. For local files, select the same files again after you select "Resume review".
@@ -556,6 +566,10 @@ Playback resumes in a paused state.
 The browser stores the last session on this device only.
 
 ### Resume from the latest saved annotation
+
+![The Resume latest button in the workspace.](guide-images/24-resume-latest.jpg){#fig-resume-latest fig-alt="Workspace toolbar with the Resume latest button outlined"}
+
+In @fig-resume-latest the number marks the Resume latest button.
 
 1. Select "Resume latest" after you load a folder.
 2. Select Unreviewed in the thumbnail strip to skip reviewed frames during review.
