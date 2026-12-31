@@ -29,8 +29,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6.0.2
 
-      - name: Setup Quarto
-        uses: quarto-dev/setup-quarto-action@v1
+      - name: Install Quarto
+        run: |
+          curl -fsSL -o quarto.deb https://github.com/quarto-dev/quarto-cli/releases/download/v1.11.10/quarto-1.11.10-linux-amd64.deb
+          sudo apt-get install -y ./quarto.deb
 
       - name: Render the user guide to HTML
         run: quarto render docs/user-guide.qmd --to html
