@@ -86,3 +86,50 @@ figcaption, .figure-caption {
   color: #0b4f4a;
 }
 hr { border-top: 1px solid #d7e3e0; }
+
+/* Keyboard keys */
+kbd, .kbd {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82em;
+  font-weight: 600;
+  color: #1f3a3d;
+  background-color: #eef4f3;
+  border: 1px solid #c5d6d3;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 0.05em 0.42em;
+  white-space: nowrap;
+}
+/* Part dividers */
+.part-heading {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #0b4f4a;
+  margin-top: 3em;
+  padding-top: 1.1em;
+  border-top: 3px solid #0b4f4a;
+  letter-spacing: 0.01em;
+}
+/* Callouts */
+.callout {
+  border-radius: 10px;
+  margin: 1.4em 0;
+}
+.callout.callout-style-default > .callout-header {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.callout-tip {
+  border-left: 4px solid #0f766e;
+}
+.callout-note {
+  border-left: 4px solid #3b6ea5;
+}
+.callout-caution {
+  border-left: 4px solid #b45309;
+}
+/* Quick task index */
+table td:first-child:only-child { white-space: normal; }
+
