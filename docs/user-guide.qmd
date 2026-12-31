@@ -613,6 +613,11 @@ In @fig-dark the number marks the theme button in the top bar.
 
 The dashboard edits the shared team lists, templates, and database rows.
 Select "Manage App" in the top bar to open the management dashboard.
+
+![The Manage App button in the workspace top bar.](guide-images/20-open-manage-app.jpg){#fig-open-manage-app fig-alt="Workspace top bar with the Manage App button outlined"}
+
+In @fig-open-manage-app the number marks the Manage App button in the top bar.
+
 Select "Back to Annotations" to return to the annotation workspace.
 Changes in this dashboard go to the shared database tables for the whole team.
 Type your name in the Admin / User field at the top right.
