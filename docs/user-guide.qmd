@@ -86,23 +86,25 @@ The web app opens from the team site address that your project maintainer gives 
 ### Enter the NAS settings at the first start
 
 At the first start, the desktop app shows an App Settings window.
-You enter the NAS values from your project maintainer in that window.
+Enter the NAS values from your project maintainer in that window.
 A NAS is a network storage device on your local network or VPN.
 The app uses the NAS account to read camera folders through File Station.
-File Station is the Synology app for file access through the NAS interface.
+File Station is the Synology app for file and folder access through the NAS interface.
 
-| Field | Required | Value to enter |
-|---|---|---|
-| NAS URL | Yes | The NAS address from your maintainer |
-| NAS port override | No | Leave the field blank if the NAS URL has a port |
-| NAS username | Yes | The dedicated app account from your maintainer |
-| NAS password | Yes | The password for that app account |
-| Default image folder | Yes | The camera folder path from your maintainer |
-| Allowed folder prefix | No | The parent path for camera folders. The default value is `/volume1` |
-| "Verify HTTPS certificates" | No | Keep the box selected unless your maintainer tells you to clear the box |
-| "Save these settings on this computer" | No | Keep the box selected to reuse the settings at the next start |
+![The App Settings window at first start. Numbered boxes mark each field.](guide-images/21-app-settings.jpg){#fig-settings fig-alt="App Settings window with numbered boxes on the NAS fields, checkboxes, and Save and Start button"}
 
-Select Save and Start after you complete each required field.
+In @fig-settings the numbers mean the following:
+
+1. NAS URL: enter the NAS address from your maintainer.
+2. NAS port override: if the NAS URL includes a port, leave this field blank. Otherwise, enter the port from your maintainer.
+3. NAS username: enter the dedicated app account from your maintainer.
+4. NAS password: enter the password for that app account.
+5. Default image folder: enter the camera folder path from your maintainer.
+6. Allowed folder prefix: enter the parent path for camera folders. The default value is `/volume1`.
+7. Verify HTTPS certificates: keep the box selected unless your maintainer tells you to clear the box.
+8. Save these settings on this computer: keep the box selected to reuse the settings at the next start.
+9. Save and Start: select this button after you complete each required field.
+
 The main app window opens after the local server starts.
 If you close the App Settings window before you save, the app quits.
 Open the app again and complete the window.
