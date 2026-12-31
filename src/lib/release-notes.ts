@@ -8,6 +8,20 @@ export type ReleaseNote = {
 // so add an entry here in the same change that bumps the version in package.json.
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.5.9",
+    date: "2026-12-31",
+    highlights: [
+      {
+        title: "Refreshed workspace design",
+        body: "Redesigned the empty workspace with a Start a review header, hid the empty viewer before images load, and refreshed the color palette, spacing, and panels across the workspace, viewer, and dashboard.",
+      },
+      {
+        title: "Clearer primary actions",
+        body: "Load NAS images is now the primary action in the source panel, and the dashboard add-form buttons use a calmer secondary style so the main actions stand out.",
+      },
+    ],
+  },
+  {
     version: "0.5.8",
     date: "2026-12-23",
     highlights: [
