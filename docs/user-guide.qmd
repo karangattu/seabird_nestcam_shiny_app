@@ -33,18 +33,18 @@ execute:
 
 ## What the app does
 
-Seabird NestCam Annotation helps a team review nest camera images and record observations together.
-A nest camera can produce thousands of frames for one retrieval.
-A retrieval is one set of images from one camera for one collection period.
-You open the images in the app and look for animal activity.
-A frame is one photo in the loaded folder.
-A sequence is a range of frames from a start frame to an end frame.
-An annotation is one saved row for a sequence or for one frame.
-Each annotation records the species and the behavior for that range.
-The app saves your row first on your computer.
-The app then sends the row to the shared team database in the background.
-Teammates see the reviewed state in their app after a successful send.
-No image needs a second review because the team shares the same rows.
+A nest camera produces many frames. You review the frames, mark animal activity, and save an annotation. The app shares that annotation with your team, so nobody reviews the same image twice.
+
+::: {.flow-steps}
+1. **Load a retrieval.** Open the images from one camera and one collection period.
+2. **Mark a sequence.** Choose a start frame and an end frame. For one photo, mark one frame.
+3. **Save an annotation.** Record the species, behavior, age, and notes.
+4. **Share with the team.** The app saves the row on your computer, then syncs it to the shared database. Teammates see what is reviewed.
+:::
+
+| Frame | Sequence | Annotation | Retrieval |
+|---|---|---|---|
+| One photo in the loaded folder. | A range of frames from a start frame to an end frame. | One saved row for one frame or one sequence. | One set of images from one camera and one collection period. |
 
 The screenshots in this guide show version [0.5.9]{.version-badge} of the web app.
 The sample nest images in the screenshots are illustrations for practice only.

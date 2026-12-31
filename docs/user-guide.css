@@ -181,3 +181,69 @@ table td:first-child:only-child { white-space: normal; }
   white-space: nowrap;
 }
 
+
+/* Four-step review flow */
+.flow-steps ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 1.6rem 0 1.8rem;
+  counter-reset: flow-step;
+}
+.flow-steps li {
+  counter-increment: flow-step;
+  position: relative;
+  margin: 0;
+  background-color: #f3faf8;
+  border: 1px solid #cfe7e2;
+  border-radius: 12px;
+  padding: 1.35rem 1rem 0.95rem;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: #2c4649;
+}
+.flow-steps li::before {
+  content: counter(flow-step);
+  position: absolute;
+  top: -0.8rem;
+  left: 0.85rem;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  background-color: #0f766e;
+  color: #ffffff;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-weight: 600;
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 3px #fdfefe;
+}
+.flow-steps li strong {
+  color: #0b4f4a;
+  font-weight: 600;
+}
+.flow-steps li:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  right: -1.02rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #0f766e;
+  font-family: 'Inter', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+@media (max-width: 820px) {
+  .flow-steps ol { grid-template-columns: 1fr; gap: 1.15rem; }
+  .flow-steps li:not(:last-child)::after {
+    content: "↓";
+    right: 50%;
+    top: auto;
+    bottom: -1.05rem;
+    transform: translateX(50%);
+  }
+}
