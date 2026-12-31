@@ -11,7 +11,7 @@
 		"build": "next build",
 		"start": "next start",
 		"check:synology": "node scripts/check-synology.mjs",
-		"docs:build": "quarto render docs/user-guide.qmd --to html",
+		"docs:build": "quarto render docs/user-guide.qmd --to html && quarto render docs/user-guide.qmd --to typst",
 		"db:backup": "node scripts/backup-supabase.mjs",
 		"db:ping": "node scripts/ping-supabase.mjs",
 		"db:seed": "node scripts/seed-supabase.mjs",

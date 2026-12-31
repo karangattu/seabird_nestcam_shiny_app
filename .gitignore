@@ -23,3 +23,6 @@ pnpm-debug.log*
 
 # Rendered by Quarto locally and by the Pages workflow. Do not commit.
 docs/user-guide.html
+docs/user-guide.pdf
+docs/user-guide.typ
+docs/.quarto/

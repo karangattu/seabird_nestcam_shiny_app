@@ -38,7 +38,7 @@ New to the project? Read the [User guide](docs/user-guide.qmd).
 - **Developers:** run the app from source, test the connections, and build an installer.
 
 The guide source is docs/user-guide.qmd (Quarto). Screenshots live in docs/guide-images/.
-Install Quarto, then run `npm run docs:build` to render docs/user-guide.html.
+Install Quarto, then run `npm run docs:build` to render docs/user-guide.html and docs/user-guide.pdf.
 The Pages workflow in .github/workflows/pages.yml renders and publishes the guide on each push to main that changes docs.
 Enable Pages once in the repository settings with Source: GitHub Actions.
 
