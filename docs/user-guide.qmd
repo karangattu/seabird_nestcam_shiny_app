@@ -716,19 +716,17 @@ Select Edit or Delete in the Action column for one row.
 
 ### Read the activity log
 
-![The top of the Activity Log tab with action, table, and user filters.](guide-images/19-manage-activity.jpg){#fig-audit fig-alt="Activity log filters and the audit table heading row"}
+![The Activity Log tab with sample audit rows.](guide-images/19-manage-activity.jpg){#fig-audit fig-alt="Activity log tab with sample rows and callouts on the tab, filters, and View button"}
 
-In @fig-audit the number marks the active tab in the dashboard tab row.
+In @fig-audit the numbers mean the following:
 
-The Activity Log tab shows the audit trail for shared changes.
-An audit log is a table with a record of each change.
-Filter the log by action: CREATE, UPDATE, or DELETE.
-Filter the log by table: annotations, cameras, locations, species, behaviors, age, banded, quality, team members, or templates.
-Filter the log by user name.
-Select "Export Audit CSV" to download the log rows as a CSV file.
+1. The Activity Log tab shows the shared audit trail.
+2. Use the search field or the lists to filter rows by action, table, or user.
+3. Select View in the Data column to open the Audit Entry Details dialog.
+
 The table shows Timestamp, User, Action, Target, Summary, and Data.
-Select View in the Data column to open the Audit Entry Details dialog.
 The dialog shows the record data for that log entry.
+Select "Export Audit CSV" to download the log rows as a CSV file.
 
 <div class="part-heading">Reference</div>
 
