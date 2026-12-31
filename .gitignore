@@ -20,3 +20,6 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 /tables needed
+
+# Rendered by Quarto locally and by the Pages workflow. Do not commit.
+docs/user-guide.html

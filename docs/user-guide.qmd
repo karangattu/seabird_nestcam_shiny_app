@@ -1,0 +1,671 @@
+---
+title: "How to use Seabird NestCam Annotation"
+subtitle: "A user guide for reviewers, team maintainers, and developers"
+date: "2026-12-30"
+date-format: "D MMMM YYYY"
+lang: en
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    theme: flatly
+    css: user-guide.css
+    standalone: true
+    self-contained: true
+execute:
+  echo: false
+---
+
+## What the app does
+
+Seabird NestCam Annotation helps a team review nest camera images and record observations together.
+A nest camera can produce thousands of frames for one retrieval.
+A retrieval is one set of images from one camera for one collection period.
+You open the images in the app and look for animal activity.
+A frame is one photo in the loaded folder.
+A sequence is a range of frames from a start frame to an end frame.
+An annotation is one saved row for a sequence or for one frame.
+Each annotation records the species and the behavior for that range.
+The app saves your row first on your computer.
+The app then sends the row to the shared team database in the background.
+Teammates see the reviewed state in their app after a successful send.
+No image needs a second review because the team shares the same rows.
+
+The screenshots in this guide show version 0.5.8 of the web app.
+The sample nest images in the screenshots are illustrations for practice only.
+Real project screenshots use real camera photos and real team lists.
+Red numbers on some screenshots mark the control that each step uses.
+
+## Start the app {#sec-start}
+
+### Install and open the desktop app
+
+1. Open the GitHub Releases page for this project.
+2. Download the Windows installer or the macOS disk image for your computer.
+3. Open the installer file and complete the installation steps.
+4. Open Seabird NestCam Annotation from your applications list.
+
+The desktop app starts a small local server on your computer.
+Keep the app window open while you annotate images.
+Close the app window to stop the local server and quit the app.
+The web app has no Server menu and has no local server window.
+
+### Enter the NAS settings at the first start
+
+At the first start, the desktop app shows an App Settings window.
+You enter the NAS values from your project maintainer in that window.
+A NAS is a network storage device on your local network or VPN.
+The app uses the NAS account to read camera folders through File Station.
+File Station is the Synology app for file access through the NAS interface.
+
+| Field | Required | Value to enter |
+|---|---|---|
+| NAS URL | Yes | The NAS address from your maintainer |
+| NAS port override | No | Leave the field blank if the NAS URL has a port |
+| NAS username | Yes | The dedicated app account from your maintainer |
+| NAS password | Yes | The password for that app account |
+| Default image folder | Yes | The camera folder path from your maintainer |
+| Allowed folder prefix | No | The parent path for camera folders. The default value is `/volume1` |
+| "Verify HTTPS certificates" | No | Keep the box selected unless your maintainer tells you to clear the box |
+| "Save these settings on this computer" | No | Keep the box selected to reuse the settings at the next start |
+
+Select Save and Start after you complete each required field.
+The main app window opens after the local server starts.
+If you close the App Settings window before you save, the app quits.
+Open the app again and complete the window.
+
+::: {.callout-caution}
+## The app has no login screen
+
+The reviewer name is a text field and the name is not a password.
+The setup in this guide uses public database policies for a trusted team.
+A maintainer must change the database policies before the app holds private data.
+Do not use a personal administrator account for the NAS app account.
+:::
+
+### Close the What's new dialog
+
+The app shows a What's new dialog when a new version first opens on a device.
+The dialog lists the changes in that version.
+Select Got it to close the dialog.
+You can open the same notes again from the Help dialog.
+
+![The What's new dialog for version 0.5.8. Number 1 marks the Got it button.](guide-images/01-whats-new.jpg){#fig-whatsnew fig-alt="What is new dialog with a Got it button"}
+
+## Load images {#sec-load}
+
+You can load local image files or images from the Synology NAS.
+The app accepts JPG, PNG, and WebP image files.
+Local files stay in the browser until you save an annotation from them.
+Load one retrieval at a time for clear progress counts.
+
+### Load local files
+
+1. Drag image files or a folder onto the image source panel.
+2. Or select "Add nest camera images" and select your files.
+3. Wait for the frame count to change to the number of loaded images.
+
+### Load images from the NAS
+
+1. Make sure that the folder path shows the starting folder from the setup step.
+2. Select "Browse folders" and select a folder, or type a folder path.
+3. Leave Page size at 300 unless your maintainer tells you to change the value.
+4. Select "Load NAS images".
+5. Watch the progress bar while the app indexes the images in the background.
+
+If the folder browser times out, make sure that you use the correct network or VPN.
+If you know the folder path, type the path and select "Load NAS images".
+If the import stops, select the retry action in the source panel and index the folder again.
+The source panel collapses after a successful load.
+Select "Change source" to load a different folder or different files.
+
+![The empty workspace with the two image source panels.](guide-images/02-empty-workspace.jpg){#fig-load-new fig-alt="Empty workspace with local file and NAS load controls"}
+
+In @fig-load-new the numbers mean the following:
+
+1. Select "Add nest camera images" to open the file picker for local files.
+2. Type the NAS folder path in the Folder path field.
+3. Select "Load NAS images" to load the images from that folder.
+4. Select "Browse folders" to pick a folder on the NAS.
+5. Select "Manage App" to open the management dashboard.
+
+![The workspace after the app loads eight sample images.](guide-images/03-loaded-workspace.jpg){#fig-loaded fig-alt="Workspace with a loaded sample image and the annotation form"}
+
+In @fig-loaded the numbers mean the following:
+
+1. Select "Change source" to load a different folder or different files.
+2. Select "Resume latest" to jump to the first frame after the latest saved annotation.
+3. Type a frame number, a filename, or a file date in the jump field and select Go.
+4. Select "No activity" to save the current frame or range as Empty.
+5. Select "Bulk tag empty" to group the unreviewed frames as Empty sequences.
+6. Select "Set inventory" only after the complete retrieval loads.
+
+## Use the image viewer
+
+The viewer shows the current frame, the filename, and the frame time.
+The frame time comes from the camera timestamp data in the image file first.
+That data is called EXIF data.
+If the file has no EXIF time, the viewer shows the file modification time.
+The viewer shows the time in the camera timezone from the Session section.
+The label "File modified" tells you that the viewer uses the file time.
+
+![The viewer controls under the current image.](guide-images/04-viewer-controls.jpg){#fig-viewer fig-alt="Viewer controls for playback, zoom, adjust, pop out, and expand"}
+
+In @fig-viewer the numbers mean the following:
+
+1. Select Play to play the loaded sequence forward frame by frame.
+2. Select the speed list to set the playback speed in frames per second.
+3. Use the minus button, the percent button, and the plus button to zoom the image.
+4. Select Adjust to open the brightness and contrast sliders.
+5. Select "Pop out" to move the image to a separate window.
+6. Select Expand to open the fullscreen viewer.
+7. Select the left arrow to show the previous image.
+8. Select the right arrow to show the next image.
+
+### Play and step through the sequence
+
+Select Play to start the preview from the current frame.
+Select Pause to stop the preview.
+The preview stops at the last frame in the current filter.
+Select a speed from the speed list before you play a long folder.
+Press Space to play or pause the preview from the keyboard.
+Press the left and right arrow keys to step one frame at a time.
+
+### Zoom and pan the image
+
+Hold Ctrl or Cmd and scroll to zoom the current image.
+Drag the image to pan while the image stays zoomed.
+Select the percent button to reset the zoom to 100 percent.
+Press 0 to reset the zoom from the keyboard.
+Double-click the image to open the fullscreen viewer.
+
+### Change brightness and contrast
+
+Select Adjust when a night frame looks too dark to review.
+Move the Brightness slider to make the image lighter or darker.
+Move the Contrast slider to separate dark and light areas in the image.
+Select Reset in the adjustment bar to return both values to 100 percent.
+A dot on the Adjust button shows that an adjustment is active.
+
+![The Adjust bar with the Brightness and Contrast sliders open.](guide-images/05-adjustments.jpg){#fig-adjust fig-alt="Brightness and contrast sliders in the Adjust bar"}
+
+In @fig-adjust the numbers mean the following:
+
+1. The first slider sets the brightness of the image.
+2. The second slider sets the contrast of the image.
+3. Select Reset to clear both adjustments.
+
+### Open the fullscreen viewer and the pop-out window
+
+Select Expand or double-click the image for the fullscreen viewer.
+The fullscreen bar shows the filename and the frame counter.
+The bar also has previous, next, zoom, and Close controls.
+Press Esc to exit the fullscreen viewer.
+Select "Pop out" to move the photo to a second monitor.
+Select Fullscreen in the pop-out window for a full-frame view.
+Select Dock in the pop-out window to return the image to the workspace.
+Close the pop-out window to return the image to the workspace as well.
+
+![The fullscreen viewer with the sample image and the top control bar.](guide-images/08-fullscreen-viewer.jpg){#fig-fullscreen fig-alt="Fullscreen viewer with frame controls and a Close button"}
+
+In @fig-fullscreen the numbers mean the following:
+
+1. The top left shows the filename and the frame position in the folder.
+2. The top right controls move through frames, change the zoom, and close the viewer.
+
+## Move through the folder
+
+Type a frame number in the jump field and select Go to open that frame.
+Type part of a filename in the jump field to open the first frame with that name.
+Type a file modification date as `YYYY-MM-DD` to open the first frame from that date.
+The jump search covers the frames that load in the app at that moment.
+If you interrupt a NAS import, select "Retry indexing" after the interruption.
+If the folder contents change on the NAS, load the folder again.
+
+Use the thumbnail strip under the viewer to open a frame by sight.
+Select a thumbnail to show that frame in the viewer.
+Select All to show every loaded frame in the strip.
+Select Unreviewed to show only frames with no saved annotation.
+Select Marked to show only the frames inside your current marks.
+Select "Next unreviewed" to jump to the next frame with no saved annotation.
+The Unreviewed filter also skips reviewed frames during playback.
+The Unreviewed filter also skips reviewed frames during a save that advances the viewer.
+
+## Mark a sequence {#sec-mark}
+
+Most annotations cover a range of frames.
+You mark the first frame and the last frame of the event.
+The app uses the two marks as the start filename and the end filename.
+
+1. Go to the first frame of the event.
+2. Press S or select Start to mark the start frame.
+3. Go to the last frame of the event with the arrow keys.
+4. Press E or select End to mark the end frame.
+5. For one frame only, go to that frame and press I or select Single.
+6. Select "Reset marks" to clear the start mark and the end mark.
+
+Press S a second time to clear the start mark.
+Press E a second time to clear the end mark.
+The text under the mark buttons shows the marked filename range.
+The Marked filter count shows the number of frames inside the marks.
+
+![A marked sequence from frame 1 to frame 3 in the sample folder.](guide-images/06-marked-sequence.jpg){#fig-marked fig-alt="Viewer with Start and End marks and a marked range of three frames"}
+
+In @fig-marked the numbers mean the following:
+
+1. The Start button marks or clears the start frame.
+2. The End button marks or clears the end frame.
+3. The Single button marks one frame as a single image observation.
+4. The Marked filter shows the frames inside the current marks.
+
+## Complete the annotation form {#sec-form}
+
+Complete the form on the right side of the workspace before you save.
+The Save button stays disabled until the required fields pass the form rules.
+The alert area lists each missing field by name.
+Select the missing field alert to jump to the first incomplete field.
+Expand and collapse a section without loss of your entries.
+
+![The annotation form with the Session, Target species, Data quality, Template, and Observation controls.](guide-images/07-annotation-form.jpg){#fig-form fig-alt="Annotation form filled with sample session and observation values"}
+
+In @fig-form the numbers mean the following:
+
+1. Complete the Session fields for the camera, the date, the timezone, and the reviewer.
+2. Select a Target species, then select Good Placement or Bad Placement for the data quality.
+3. Select a template, select the star button to pin the template, and complete the Observation fields below the template list.
+4. Select "Save annotation" to save the completed row.
+
+### Complete the Session section
+
+Select the Camera Location and the Camera Unit for this retrieval.
+Select the Retrieval Date for this retrieval.
+Select the camera timezone for the frame times.
+Type your reviewer name in the Reviewer field.
+A reviewed badge applies only to that location, that unit, that date, and that filename.
+Load one retrieval at a time and resolve duplicate filenames before you save.
+Select "Save current defaults" to remember the age, banded status, and quality values on this device.
+Select "Reset defaults" to clear those saved device defaults.
+Select "Reset Form" at the top of the panel to clear the active form inputs.
+
+### Limit the form to one species
+
+Select a target species to restrict the template list to that species.
+The species list in the Observation section follows the same limit.
+Recent template choices follow the same limit as well.
+Select All to clear the species limit and show the other species again.
+Banded defaults to no in the Observation section.
+A template is a saved set of form values for a common observation type.
+
+### Apply or pin a template
+
+Select a template to fill the species, age, behavior, and banded values.
+Select the star button beside the template list to pin the selected template for that species.
+Select a pin to apply the pinned template to the form.
+Select the filled star to unpin the selected template.
+Short template names keep the age code in the label.
+Short names also show Banded for a banded bird.
+Labels that your team writes in Manage App stay intact in the list.
+Pins and sidebar choices save in this browser on this device.
+
+### Set the data quality
+
+Select Good Placement when the camera position is correct.
+Select Bad Placement when the camera position or the image has a problem.
+Bad Placement opens extra buttons for specific camera issues.
+A specific issue is optional when you select Bad Placement.
+Select the same issue button again to return to Bad Placement.
+Select Good Placement to clear the specific issue.
+The app saves one quality value for each sequence.
+The app keeps the quality value selected for the next save.
+You also see placement change buttons for legacy start and end quality codes.
+
+### Complete the Observation section
+
+Expand the Observation section to edit the observation details.
+Select a category: Seabird, Native Bird, Predator, or Empty.
+Select the species for the sequence.
+Select the age code for the bird.
+Select the banded status for the bird.
+Select the behavior for the sequence.
+Species and behavior are required for an observation with Good Placement.
+Species and behavior are also required when you select no quality value.
+Category, age, and banded status are optional in most workflows.
+Complete those fields when your project protocol requires the values.
+
+### Edit the timestamps and notes
+
+Expand the Timestamps section to see the automatic start and end times.
+The viewer reads the original EXIF time from the image file if the file has that data.
+Times with a recorded offset show in the selected camera timezone.
+File modification times also show in the selected camera timezone.
+Without an offset, the app keeps the camera clock reading as shown in the file.
+The label "File modified" indicates a fallback to the file time.
+You can edit both times in the form before you save.
+Make sure that the end time is not before the start time.
+Make sure that a sequence with a long time span is correct for your protocol.
+Expand the Notes section and type a note for human readers.
+The note text goes into the saved row and into CSV exports.
+
+### Save the annotation
+
+Select "Save annotation" after you complete the required fields.
+You can also press Ctrl + Enter on Windows or Cmd + Enter on a Mac.
+Select the "Save and next unreviewed" box to skip reviewed frames after the save.
+The app moves to the frame after the end frame after a save.
+The saved row appears in the Saved annotations table under the workspace.
+
+| Field | Rule |
+|---|---|
+| Camera Location and Camera Unit | Both fields are required |
+| Retrieval Date | This field is required |
+| Reviewer Name | This field is required |
+| Species and Behavior | Required for Good Placement or no quality value |
+| Quality | Bad Placement records a camera problem. A specific issue is optional |
+| Template | Optional. A template fills common form values |
+| Category, Age, Banded, and Notes | Optional in most workflows. Follow your project protocol |
+
+## Read saved annotations and sync state {#sec-sync}
+
+Each save goes to the local browser storage first.
+The app then sends the annotation to Supabase in the background.
+Supabase is the hosted database and real-time sync service for the team data.
+Teammates see the reviewed state in the app after a successful send.
+The app retries unsynced rows on its own when the connection returns.
+
+![The Saved annotations table in the current session with sync actions.](guide-images/10-saved-annotations.jpg){#fig-saved fig-alt="Saved annotations table with Reset Session, Export CSV, and Undo last buttons"}
+
+In @fig-saved the numbers mean the following:
+
+1. The table lists the annotations from the current session on this device.
+2. The buttons reset the session, export the rows as CSV, undo the last row, and show the sync state.
+
+### Read the badge on each row
+
+| Badge | Meaning | Action |
+|---|---|---|
+| Synced | Supabase holds the row | No action is necessary |
+| Syncing | The app sends the row at that moment | Wait for the badge to change |
+| Pending or Offline | The app holds the row on this computer | Restore the network connection. The app retries on its own |
+| Failed | The last send attempt failed | Select "Retry sync" or "Sync now" in the header |
+
+Select the sync pill in the header to retry the send at once.
+Edit, delete, or undo actions on a synced row change the database row as well.
+Select the flag action on a synced row to request a second opinion.
+Open Manage App and then Progress to resolve a second opinion request.
+
+::: {.callout-caution}
+## Do not reset a session with unsynced rows
+
+If a row shows Pending or Failed, do not select "Reset Session".
+Reset Session clears unsynced local rows and drafts from the workspace view.
+Synced rows stay in Supabase after a reset.
+:::
+
+### Work with the saved rows
+
+Select Edit on a row to load the row values back into the form.
+Select Delete on a row to remove that annotation from the session.
+Select "Undo last" to remove the most recent saved row.
+Select "Export CSV" to download the session rows as a CSV file.
+Select the CSV button in the header to export the session rows as well.
+A CSV file is a plain text table that spreadsheet apps open.
+
+## Mark frames with no animal activity {#sec-empty}
+
+Use an Empty annotation when a frame or a range shows no animal activity.
+An Empty sequence counts toward review coverage.
+An Empty sequence does not count as a wildlife observation.
+
+### Save one Empty annotation with No activity
+
+1. For one frame, clear the marks and select "No activity".
+2. For a range, mark the first frame with S and the last frame with E.
+3. Select "No activity" and confirm the frame count in the dialog.
+4. Complete the Session fields before you select "No activity".
+
+The app saves one Empty annotation for the entire selection.
+That rule also applies when the selection spans a long time gap.
+The Empty row includes the timestamps, the data quality, and the notes.
+Age, banded status, and behavior stay blank in an Empty row.
+Select "Undo no activity" to remove the latest manual Empty entry for your reviewer and retrieval.
+
+![The Bulk tag empty dialog with the gap setting and the preview table.](guide-images/11-bulk-empty.jpg){#fig-bulk fig-alt="Bulk tag empty dialog with time gap presets and a preview table"}
+
+In @fig-bulk the numbers mean the following:
+
+1. The EXIF box reads the camera timestamps from the image files.
+2. The preset buttons and the number field set the time gap in minutes.
+3. The preview table lists each planned Empty sequence before you save.
+4. The confirm button saves the planned Empty sequences.
+
+### Save many Empty sequences with Bulk tag empty
+
+1. Save the wildlife sequences in the folder first.
+2. Connect to the network and load the shared reviews.
+3. Select "Bulk tag empty" while you stay online.
+4. Set the time gap in minutes. The default gap is two minutes.
+5. Read the preview table and confirm the frame and sequence counts.
+
+A gap greater than the threshold starts a new Empty sequence.
+A clock reset also starts a new sequence.
+A missing time also starts a new sequence.
+A reviewed frame also starts a new sequence.
+Local files use camera EXIF times when the files have that data.
+Local files fall back to file times when EXIF data is missing.
+NAS folders use file times by default for the bulk grouping.
+Enable EXIF for a NAS folder if copying changed the timestamps.
+That action downloads each image for the EXIF read.
+Select "Undo bulk empty" to remove the last bulk batch from the current session.
+
+## Confirm the inventory for a retrieval
+
+An inventory is the confirmed list of filenames for one camera and one retrieval date.
+Select "Set inventory" only when the entire retrieval loads in the app.
+Confirmation replaces the ordered filename list for that camera and date.
+Photos and folder paths stay out of the shared inventory list.
+The Progress tab uses the inventory for coverage totals.
+Without an inventory, the Progress tab shows Unknown for the coverage total.
+
+## Continue a review on another day {#sec-resume}
+
+### Resume from the previous session card
+
+Return from Manage App to the workspace to keep your place in the same browser session.
+After you reopen the app, select "Resume review" on the previous session card.
+For local files, select the same files again after you select "Resume review".
+The app compares filenames, file sizes, and modification times before the restore.
+The app restores the frame, the marks, the draft, and the filters after that comparison.
+Playback resumes in a paused state.
+The browser stores the last session on this device only.
+
+### Resume from the latest saved annotation
+
+Select "Resume latest" after you load a folder.
+The app refreshes the saved annotations for that camera and retrieval.
+The viewer jumps to the frame after the latest annotated capture time.
+Earlier gaps in the folder stay unreviewed after the jump.
+The app waits for the next NAS page if the target frame loads in a later page.
+Select Unreviewed in the thumbnail strip to skip reviewed frames during review.
+
+## Change the sidebar for this device
+
+Select the sidebar settings button beside "Reset Form".
+The button opens the Sidebar settings panel.
+Your choices save in this browser on this device.
+
+![The Sidebar settings panel with density, open-by-default, and show choices.](guide-images/09-sidebar-settings.jpg){#fig-sidebar fig-alt="Sidebar settings panel open over the annotation form"}
+
+In @fig-sidebar the numbers mean the following:
+
+1. Select Compact or Expanded to change the density of the sidebar.
+2. Select the "Open by default" boxes for sections that open at the start.
+3. Select the "Show" boxes for controls that stay visible in the sidebar.
+
+The Show boxes control the Target species list.
+The Show boxes also control the Data quality buttons.
+The Show boxes control pinned templates and recent templates.
+The Show boxes control short template names in the template list.
+Hide a control in this panel when you do not use that control.
+The setting affects this browser only and does not change team data.
+
+## Get help in the app and switch dark mode
+
+Press ? in the workspace to open the Help dialog at any time.
+The dialog gives a quick start list for the daily workflow.
+The dialog also covers sync states, keyboard shortcuts, and viewer tools.
+Scroll inside the dialog to read the viewer and management notes.
+Select "What's new" in the dialog to reopen the release notes.
+Select Got it or press Esc to close the dialog.
+Shortcuts do not fire while you type in a form field.
+
+![The in-app Help dialog with the quick start steps and shortcut list.](guide-images/12-help-dialog.jpg){#fig-help fig-alt="Help dialog with quick start steps, sync notes, and keyboard shortcuts"}
+
+Select the Dark button in the top bar for dark mode.
+Dark mode reduces glare during night frame review.
+The button label changes to Light in dark mode.
+Select the button again to return to the light theme.
+
+![The workspace in dark mode with the Light button in the top bar.](guide-images/13-dark-mode.jpg){#fig-dark fig-alt="Workspace in dark mode"}
+
+In @fig-dark the number marks the theme button in the top bar.
+
+## Manage App {#sec-manage}
+
+Select "Manage App" in the top bar to open the management dashboard.
+Select "Back to Annotations" to return to the annotation workspace.
+Changes in this dashboard go to the shared database tables for the whole team.
+Type your name in the Admin / User field at the top right.
+The dashboard records that name in audit log entries.
+That name is an audit label only and the name is not a password.
+Select Refresh to reload the shared lists in the dashboard.
+
+### Review progress in the Progress tab
+
+![The Progress tab with coverage filters, the coverage table, and counts.](guide-images/14-manage-progress.jpg){#fig-progress fig-alt="Progress tab with coverage table and summary cards"}
+
+In @fig-progress the numbers mean the following:
+
+1. The Progress tab is the active tab in the dashboard tab row.
+2. Select "Export progress CSV" to download the coverage table as a CSV file.
+
+Filter the table by camera or location.
+Filter the table by retrieval date.
+Select "Clear filters" to show all cameras and all dates again.
+The table shows Camera, Location, Retrieved, Reviewed, Remaining, Total, Coverage, and Observations.
+Coverage counts unique frames in confirmed inventories.
+Overlapping ranges count once in the coverage totals.
+The cards below the table count review actions by reviewer.
+The cards also count observations by species and quality flags.
+The Second opinions section lists each flagged row with a Resolve button.
+Select Resolve after you review a flagged observation with a teammate.
+
+### Edit shared lists in the Camera Units tab
+
+![The Camera Units, Locations and Team tab with lists and add forms.](guide-images/15-manage-dropdowns.jpg){#fig-dropdowns fig-alt="Camera units, locations, and team member lists with add forms"}
+
+In @fig-dropdowns the numbers mean the following:
+
+1. The Camera Units tab is the active tab in the dashboard tab row.
+2. Type in a filter field to narrow a long list by text.
+3. Complete an add form on the right to add a new value to the shared list.
+
+The tab has a list of active camera units.
+The tab also has a list of camera locations.
+The tab also has a list of team members and reviewers.
+Select Edit beside a value to change that value for the whole team.
+Select Delete beside a value to remove that value for the whole team.
+The Bulk Import / Batch Upload card below the lists adds many values at one time.
+All reviewers see new values after a refresh of the app.
+
+### Edit species and attributes
+
+![The Species, Behaviors and Attributes tab with the configured species table.](guide-images/16-manage-species.jpg){#fig-species fig-alt="Configured species table with code, names, and category"}
+
+In @fig-species the number marks the active tab in the dashboard tab row.
+
+The Configured Species table lists each species code.
+The table also shows the common name and the scientific name.
+The table also shows the category for each species.
+Select Edit or Delete in the Action column for a species row.
+The same tab has a Configured Behaviors list below the species table.
+The same tab also has Age Codes and Banded Options lists.
+The same tab also has a Quality Flags list for data quality values.
+Add forms on the tab create a species, a behavior, an age code, a banded option, or a quality flag.
+
+### Create reusable annotation templates
+
+![The Annotation Templates tab with the template table.](guide-images/17-manage-templates.jpg){#fig-templates fig-alt="Annotation templates table with label, category, species, and action columns"}
+
+In @fig-templates the number marks the active tab in the dashboard tab row.
+
+The Annotation Templates table lists each template label.
+The table also shows the category, species, age, behavior, and banded values.
+The table also shows the template notes and the Action column.
+Select Edit beside a template to change the template values.
+Select Delete beside a template to remove the template for the team.
+Complete the Create New Template form below the table to add a template.
+A template fills the workspace form with one selection in the template list.
+
+### Search the synced annotations database
+
+![The top of the Annotations Database tab with search, filters, and export.](guide-images/18-manage-annotations.jpg){#fig-annodb fig-alt="Annotations database filters for search, camera, location, and category"}
+
+In @fig-annodb the numbers mean the following:
+
+1. The Annotations Database tab is the active tab in the dashboard tab row.
+2. Type in the search field to narrow the rows by text.
+3. Select "Export CSV" to download annotation rows as a CSV file.
+
+The tab heading is Synced Annotations Database.
+The tab shows the page number and the count of rows on the page.
+Filter the rows by camera unit or by camera location.
+Filter the rows by category or by retrieval date.
+Select "Add Annotation" to create a database row without the workspace form.
+Select the checkbox on a row to add the row to a selected group.
+The selected group bar exports the selected rows or deletes the selected rows.
+Use Previous page and Next page to move through long result lists.
+Select Edit or Delete in the Action column for one row.
+
+### Read the activity log
+
+![The top of the Activity Log tab with action, table, and user filters.](guide-images/19-manage-activity.jpg){#fig-audit fig-alt="Activity log filters and the audit table heading row"}
+
+In @fig-audit the number marks the active tab in the dashboard tab row.
+
+The Activity Log tab shows the audit trail for shared changes.
+An audit log is a table with a record of each change.
+Filter the log by action: CREATE, UPDATE, or DELETE.
+Filter the log by table: annotations, cameras, locations, species, behaviors, age, banded, quality, team members, or templates.
+Filter the log by user name.
+Select "Export Audit CSV" to download the log rows as a CSV file.
+The table shows Timestamp, User, Action, Target, Summary, and Data.
+Select View in the Data column to open the Audit Entry Details dialog.
+The dialog shows the record data for that log entry.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Left arrow and Right arrow | Previous image or next image |
+| S | Mark or clear the start image |
+| E | Mark or clear the end image |
+| I | Toggle single image mode for the current frame |
+| Space | Play or pause the sequence preview |
+| Ctrl + Enter or Cmd + Enter | Save a complete annotation and advance |
+| Ctrl + scroll or Cmd + scroll | Zoom the image |
+| Double-click | Open the fullscreen viewer |
+| 0 | Reset the zoom |
+| Esc | Close the fullscreen viewer or a dialog |
+| ? | Open the Help guide |
+
+## Desktop menus and updates
+
+The desktop app has a Server menu and a Help menu in the app menu bar.
+Select Server and then Settings to change the NAS settings.
+Select Server and then Restart Server to restart the local server.
+Select Server and then Open Server Log to open the `server.log` file.
+Select Help and then "Check for Updates..." to get the latest app version.
+Close the app window to quit the app and stop the local server.
+If the local server does not start, the error page shows recent log lines and the log path.
+Send the `server.log` file to your project maintainer for help with a server fault.

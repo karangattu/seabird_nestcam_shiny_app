@@ -31,15 +31,15 @@ Back up the database and apply the [additive progress migration](supabase/migrat
 
 ## Documentation
 
-New to the project? Read the [Beginner guide](docs/GETTING_STARTED.md).
+New to the project? Read the [User guide](docs/user-guide.qmd).
 
-- **Reviewers:** install the app, enter the NAS settings, and record annotations (Path A in the guide).
-- **Maintainers:** create the Supabase project and the NAS app account once (Path B in the guide).
-- **Developers:** run the app from source, test the connections, and build an installer (Path C in the guide).
+- **Reviewers:** install the app, enter the NAS settings, and record annotations.
+- **Maintainers:** create the Supabase project and the NAS app account once.
+- **Developers:** run the app from source, test the connections, and build an installer.
 
-The guide source is docs/GETTING_STARTED.md.
-Run npm run docs:build to render docs/GETTING_STARTED.html for GitHub Pages.
-The Pages workflow in .github/workflows/pages.yml renders and publishes the guide on each push to main.
+The guide source is docs/user-guide.qmd (Quarto). Screenshots live in docs/guide-images/.
+Install Quarto, then run `npm run docs:build` to render docs/user-guide.html.
+The Pages workflow in .github/workflows/pages.yml renders and publishes the guide on each push to main that changes docs.
 Enable Pages once in the repository settings with Source: GitHub Actions.
 
 ---
