@@ -532,19 +532,41 @@ Select "Undo bulk empty" to remove the last bulk batch from the current session.
 
 ## Confirm the inventory for a retrieval {#sec-inventory}
 
-An inventory lets the Progress tab measure coverage against the full retrieval.
-An inventory is the confirmed list of filenames for one camera and one retrieval date.
+An inventory is a saved checklist of filenames for one camera and one retrieval date.
+A retrieval is one set of images from one camera and one collection period.
+Think of the inventory as a class list: you write the list once, then mark attendance against it many times.
 
 ![The Set inventory button in the loaded workspace.](guide-images/22-set-inventory.jpg){#fig-inventory fig-alt="Workspace top controls with the Set inventory button outlined"}
 
 In @fig-inventory the number marks the Set inventory button.
-The button is enabled after you load the complete folder and complete the Session fields.
 
-Select "Set inventory" only when the entire retrieval loads in the app.
-Confirmation replaces the ordered filename list for that camera and date.
-Photos and folder paths stay out of the shared inventory list.
-The Progress tab uses the inventory for coverage totals.
-Without an inventory, the Progress tab shows Unknown for the coverage total.
+Use "Set inventory" once per camera and retrieval date, after you load the complete retrieval.
+The Progress tab then compares your saved annotations against that checklist.
+Only filenames are shared, not photos or folder paths.
+
+Here is an example. Suppose Camera KDOFAW015 produced 1,000 photos on 14 August 2026.
+
+1. Load all 1,000 photos from that folder and wait until the full folder has loaded.
+2. Complete Camera Location, Camera Unit, Retrieval Date, and Reviewer in the Session section.
+3. Select "Set inventory" and confirm.
+
+Now the team has a checklist of 1,000 filenames. Later, suppose your saved annotations cover 600 of those filenames. The Progress tab then shows:
+
+| Measure | Result in this example |
+|---|---|
+| Reviewed | 600 |
+| Remaining | 400 |
+| Total | 1,000 |
+| Coverage | 60% |
+
+A filename counts as reviewed when a saved annotation range covers it. Both animal observations and Empty or No activity records count. Opening an image on screen does not count as reviewed.
+
+Do not select "Set inventory" every day or after every batch of annotations. The Progress table updates on its own as annotations sync. Select it again only when these cases apply:
+
+- You selected it while only part of the folder was loaded, so the checklist is wrong.
+- Files were added to or removed from that retrieval, so the file set changed.
+
+Selecting it again replaces the previous list for that camera and date. Until you set an inventory, annotations still save and sync normally, but Progress shows Unknown for Total and Coverage.
 
 ## Continue a review on another day {#sec-resume}
 
