@@ -490,8 +490,8 @@ In @fig-sidebar the numbers mean the following:
 
 1. The outer box is the Sidebar settings panel itself.
 2. Select Compact or Expanded to change the density of the sidebar.
-2. Select the "Open by default" boxes for sections that open at the start.
-3. Select the "Show" boxes for controls that stay visible in the sidebar.
+3. Select the "Open by default" boxes for sections that open at the start.
+4. Select the "Show" boxes for controls that stay visible in the sidebar.
 
 The Show boxes control the Target species list.
 The Show boxes also control the Data quality buttons.
@@ -504,13 +504,13 @@ The setting affects this browser only and does not change team data.
 
 Press ? in the workspace to open the Help dialog at any time.
 The dialog gives a quick start list for the daily workflow.
-The dialog also covers sync states, keyboard shortcuts, and viewer tools.
+The dialog also covers keyboard shortcuts and viewer tools.
 Scroll inside the dialog to read the viewer and management notes.
 Select "What's new" in the dialog to reopen the release notes.
 Select Got it or press Esc to close the dialog.
 Shortcuts do not fire while you type in a form field.
 
-![The in-app Help dialog with the quick start steps and shortcut list.](guide-images/12-help-dialog.jpg){#fig-help fig-alt="Help dialog with quick start steps, sync notes, and keyboard shortcuts"}
+![The in-app Help dialog with the quick start steps and shortcut list.](guide-images/12-help-dialog.jpg){#fig-help fig-alt="Help dialog with quick start steps and keyboard shortcuts"}
 
 Select the Dark button in the top bar for dark mode.
 Dark mode reduces glare during night frame review.
