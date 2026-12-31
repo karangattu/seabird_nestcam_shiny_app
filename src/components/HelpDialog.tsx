@@ -1,6 +1,6 @@
 "use client";
 
-import { Cloud, HelpCircle, Keyboard, SlidersHorizontal, X } from "lucide-react";
+import { HelpCircle, Keyboard, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { openWhatsNew } from "@/components/WhatsNewDialog";
 
@@ -130,23 +130,6 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
               </div>
             </li>
           </ol>
-        </section>
-
-        <section className="help-section">
-          <h3>
-            <Cloud size={18} aria-hidden="true" />
-            <span>Auto-Sync &amp; Offline Mode</span>
-          </h3>
-          <div className="help-callout">
-            <p>
-              Every annotation saves to your browser immediately (zero wait time) and automatically syncs to Supabase. Row badges show <strong>Synced</strong>, <strong>Syncing…</strong>, <strong>Pending</strong>, or <strong>Failed</strong>.
-            </p>
-            <ul>
-              <li>If you go offline or hit a temporary error, unsynced rows stay queued locally and retry automatically when your connection returns (or when you click <strong>Retry sync</strong> / <strong>Sync now</strong>).</li>
-              <li><strong>Edit</strong>, <strong>Delete</strong>, or <strong>Undo last</strong> on a synced row updates or removes that record in Supabase too.</li>
-              <li><strong>Reset Session</strong> clears only the local workspace view and unsynced drafts — already-synced annotations remain safely stored in Supabase.</li>
-            </ul>
-          </div>
         </section>
 
         <section className="help-section">

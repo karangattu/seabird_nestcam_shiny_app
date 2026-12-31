@@ -742,7 +742,7 @@ test("opens Help guide via button and ? key, isolates viewer shortcuts while ope
 
   await user.click(screen.getByRole("button", { name: "Help" }));
   expect(screen.getByRole("heading", { name: "How Seabird NestCam Works" })).toBeInTheDocument();
-  expect(screen.getByText(/Auto-Sync & Offline Mode/i)).toBeInTheDocument();
+  expect(screen.getByText(/Keyboard Shortcuts/i)).toBeInTheDocument();
 
   // Pressing S while Help is open must NOT mark Start on the viewer underneath
   act(() => {
