@@ -256,20 +256,27 @@ In @fig-fullscreen the numbers mean the following:
 
 Use the jump field and the thumbnails to find the frame that you want.
 
+![The jump field and Go button in the workspace.](guide-images/25-jump-field.jpg){#fig-jump fig-alt="Workspace jump field filled with 002 beside the Go button"}
+
+In @fig-jump the number marks the jump field and the Go button.
+
 1. Type a frame number in the jump field and select Go to open that frame.
 2. Type part of a filename in the jump field to open the first frame with that name.
 3. Type a file modification date as `YYYY-MM-DD` to open the first frame from that date.
+
 The jump search covers the frames that load in the app at that moment.
 If you interrupt a NAS import, select "Retry indexing" after the interruption.
 If the folder contents change on the NAS, load the folder again.
 
 Use the thumbnail strip under the viewer to open a frame by sight.
 
-1. Select a thumbnail to show that frame in the viewer.
-2. Select All to show every loaded frame in the strip.
-3. Select Unreviewed to show only frames with no saved annotation.
-4. Select Marked to show only the frames inside your current marks.
-5. Select "Next unreviewed" to jump to the next frame with no saved annotation.
+![The thumbnail filters, Next unreviewed button, and thumbnails.](guide-images/26-thumbnail-filters.jpg){#fig-thumbnails fig-alt="Thumbnail filters for All, Unreviewed, and Marked beside Next unreviewed and image thumbnails"}
+
+In @fig-thumbnails the numbers mean the following:
+
+1. Use All to show every loaded frame. Use Unreviewed to show frames with no saved annotation, and Marked to show frames inside your current marks.
+2. Select "Next unreviewed" to jump to the next frame with no saved annotation.
+3. Select a thumbnail to show that frame in the viewer.
 
 ::: {.callout-tip}
 ## Unreviewed skips reviewed frames
