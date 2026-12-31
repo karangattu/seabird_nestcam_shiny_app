@@ -150,14 +150,16 @@ kbd, .kbd {
   font-size: 1.05rem;
   font-weight: 600;
 }
-.callout-tip {
-  border-left: 4px solid #0f766e;
+/* Use the same thin border on all callout sides. */
+.callout.callout-style-default {
+  border-left: 1px solid #dedfe1;
 }
-.callout-note {
-  border-left: 4px solid #3b6ea5;
-}
-.callout-caution {
-  border-left: 4px solid #b45309;
+.callout.callout-style-default.callout-tip,
+.callout.callout-style-default.callout-note,
+.callout.callout-style-default.callout-caution,
+.callout.callout-style-default.callout-warning,
+.callout.callout-style-default.callout-important {
+  border-left-color: #dedfe1;
 }
 /* Quick task index */
 table td:first-child:only-child { white-space: normal; }
