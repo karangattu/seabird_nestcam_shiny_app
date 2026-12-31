@@ -748,19 +748,3 @@ These keys work in the workspace when you are not typing in a field.
 | [0]{.kbd} | Reset the zoom |
 | [Esc]{.kbd} | Close the fullscreen viewer or a dialog |
 | [?]{.kbd} | Open the Help guide |
-
-## Desktop menus and updates {#sec-desktop}
-
-::: {.callout-note}
-## Desktop app only
-These menus appear only in the desktop app.
-:::
-
-The desktop app has a Server menu and a Help menu in the app menu bar.
-Select Server and then Settings to change the NAS settings.
-Select Server and then Restart Server to restart the local server.
-Select Server and then Open Server Log to open the `server.log` file.
-Select Help and then "Check for Updates..." to get the latest app version.
-Close the app window to quit the app and stop the local server.
-If the local server does not start, the error page shows recent log lines and the log path.
-Send the `server.log` file to your project maintainer for help with a server fault.
