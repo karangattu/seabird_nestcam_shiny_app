@@ -1,5 +1,6 @@
 ---
 title: "How to use Seabird NestCam Annotation"
+author: "Karan"
 date: "2026-12-31"
 date-format: "D MMMM YYYY"
 lang: en
