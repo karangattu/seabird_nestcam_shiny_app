@@ -1,6 +1,5 @@
 ---
 title: "How to use Seabird NestCam Annotation"
-subtitle: "A user guide for reviewers, team maintainers, and developers"
 date: "2026-12-30"
 date-format: "D MMMM YYYY"
 lang: en
@@ -74,15 +73,6 @@ Select Save and Start after you complete each required field.
 The main app window opens after the local server starts.
 If you close the App Settings window before you save, the app quits.
 Open the app again and complete the window.
-
-::: {.callout-caution}
-## The app has no login screen
-
-The reviewer name is a text field and the name is not a password.
-The setup in this guide uses public database policies for a trusted team.
-A maintainer must change the database policies before the app holds private data.
-Do not use a personal administrator account for the NAS app account.
-:::
 
 ### Close the What's new dialog
 
@@ -498,7 +488,8 @@ Your choices save in this browser on this device.
 
 In @fig-sidebar the numbers mean the following:
 
-1. Select Compact or Expanded to change the density of the sidebar.
+1. The outer box is the Sidebar settings panel itself.
+2. Select Compact or Expanded to change the density of the sidebar.
 2. Select the "Open by default" boxes for sections that open at the start.
 3. Select the "Show" boxes for controls that stay visible in the sidebar.
 
