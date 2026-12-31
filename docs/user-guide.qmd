@@ -31,7 +31,7 @@ The app then sends the row to the shared team database in the background.
 Teammates see the reviewed state in their app after a successful send.
 No image needs a second review because the team shares the same rows.
 
-The screenshots in this guide show version 0.5.8 of the web app.
+The screenshots in this guide show version 0.5.9 of the web app.
 The sample nest images in the screenshots are illustrations for practice only.
 Real project screenshots use real camera photos and real team lists.
 Red numbers on some screenshots mark the control that each step uses.
@@ -81,7 +81,7 @@ The dialog lists the changes in that version.
 Select Got it to close the dialog.
 You can open the same notes again from the Help dialog.
 
-![The What's new dialog for version 0.5.8. Number 1 marks the Got it button.](guide-images/01-whats-new.jpg){#fig-whatsnew fig-alt="What is new dialog with a Got it button"}
+![The What's new dialog for version 0.5.9. Number 1 marks the Got it button.](guide-images/01-whats-new.jpg){#fig-whatsnew fig-alt="What is new dialog with a Got it button"}
 
 ## Load images {#sec-load}
 
@@ -89,6 +89,9 @@ You can load local image files or images from the Synology NAS.
 The app accepts JPG, PNG, and WebP image files.
 Local files stay in the browser until you save an annotation from them.
 Load one retrieval at a time for clear progress counts.
+Before you load images, the logo and the Start a review heading sit above the source controls.
+Before you load images, the logo and the Start a review heading sit above the source controls.
+Before you load images, the logo and the Start a review heading sit above the source controls.
 
 ### Load local files
 
@@ -595,7 +598,7 @@ The table also shows the category, species, age, behavior, and banded values.
 The table also shows the template notes and the Action column.
 Select Edit beside a template to change the template values.
 Select Delete beside a template to remove the template for the team.
-Complete the Create New Template form below the table to add a template.
+Complete the Create New Template form on the right side of the table to add a template.
 A template fills the workspace form with one selection in the template list.
 
 ### Search the synced annotations database
