@@ -13,6 +13,20 @@ format:
     standalone: true
     self-contained: true
     lightbox: true
+  typst:
+    mainfont: "Inter"
+    codefont: "IBM Plex Mono"
+    font-paths:
+      - fonts
+brand:
+  typography:
+    base:
+      family: "Inter"
+    headings:
+      family: "Source Serif 4"
+      weight: 600
+    monospace:
+      family: "IBM Plex Mono"
 execute:
   echo: false
 ---
