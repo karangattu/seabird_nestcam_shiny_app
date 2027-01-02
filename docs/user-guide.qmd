@@ -55,7 +55,7 @@ A nest camera can leave you with hundreds or thousands of photos from a single c
 | Annotation | One saved row covering a single frame or a sequence. |
 | Retrieval | One set of images from one camera and one collection period. |
 
-These screenshots show version [0.5.9]{.version-badge} of the app using illustration frames for practice. Your own workspace will show real camera photos and team lists. Red numbers in the screenshots match the legend directly below each image.
+These screenshots show version [0.5.9]{.version-badge} of the app with generated sample frames for practice. Your own workspace will show your project's camera photos and team lists. Red numbers in the screenshots match the legend directly below each image.
 
 If you want a printable copy, download the [PDF version](user-guide.pdf).
 
@@ -314,7 +314,7 @@ A template fills in common combinations of species, age, behavior, and banded st
 2. Click the star icon beside the dropdown to pin that template for the active species.
 3. Click any pinned pill below the dropdown to apply it with a single click. Click the filled star to unpin it.
 
-When **Short template names** is enabled in **Sidebar settings**, auto-generated labels are shortened (for example, `AHY · In`, dropping the species prefix if you already picked a Target species, keeping the exact age code, and adding `Banded` when applicable). Custom labels written by your team in **Manage App** stay unchanged. Pins save in your browser on this device.
+When **Short template names** is enabled in **Sidebar settings**, auto-generated labels are shortened (for example, `AHY · Sight`, dropping the species prefix if you already picked a Target species, keeping the exact age code, and adding `Banded` when applicable). Custom labels written by your team in **Manage App** stay unchanged. Pins save in your browser on this device.
 
 ### Set the data quality
 
